@@ -4,9 +4,8 @@
 中文輸入、同事不用終端機能不能自己完成第一個任務。
 全部用拋棄式 repo，不碰正式專案、不建 release。
 
-> 注意：目前還沒有 release / dist tag。同事文件與 install 腳本裡
-> 「sync dist tag」的寫法在發版前會誤導人，試用前應先改成
-> 「clone repo + 需要 Go 建置」，或等決定發版後再給同事。
+> 注意：目前還沒有 release / dist tag，安裝方式是 clone repo +
+> 用 Go 建置；文件與 install 腳本已如此標示。
 
 ## A. 你自己先驗（約 15 分鐘）
 
