@@ -468,7 +468,7 @@ func (a *app) runSchedule(s *Schedule, slot string) error {
 		a.store.Save()
 		return err
 	}
-	t, err := a.executeTask(bot, s.Prompt, nil, "", false)
+	t, err := a.executeTaskOpts(bot, s.Prompt, nil, "", execOptions{source: "schedule"})
 	execRec.TaskID = t.ID
 	if err != nil {
 		execRec.Status = "failed"
@@ -513,8 +513,18 @@ func (a *app) cmdDaemon(args []string) error {
 			}
 			ran++
 		}
+		for _, p := range a.store.State.Patrols {
+			if !p.Enabled || p.NextRun.IsZero() || p.NextRun.After(now) {
+				continue
+			}
+			run := a.runPatrol(p, false)
+			if run.Result != "ok" {
+				a.printf("patrol %s: %s — %s", p.Name, run.Result, run.Detail)
+			}
+			ran++
+		}
 		if once {
-			a.printf("daemon --once: ran %d due schedule(s)", ran)
+			a.printf("daemon --once: ran %d due schedule(s)/patrol(s)", ran)
 			return nil
 		}
 		time.Sleep(interval)
@@ -609,7 +619,7 @@ func (a *app) cmdUsage() error {
 	byBot := map[string]int{}
 	for _, t := range a.store.State.Tasks {
 		byBot[t.BotID]++
-		if t.Usage != nil && t.Usage.Source == "pi" {
+		if t.Usage != nil && (t.Usage.Source == "pi" || t.Usage.Source == "demo-simulated") {
 			measured++
 			if t.Usage.InputTokens != nil {
 				inTok += *t.Usage.InputTokens
@@ -630,7 +640,7 @@ func (a *app) cmdUsage() error {
 			"cost_usd": cost, "tasks_by_bot": byBot})
 		return nil
 	}
-	a.printf("Tasks: %d (measured by Pi: %d, usage unavailable: %d)", len(a.store.State.Tasks), measured, unmeasured)
+	a.printf("Tasks: %d (measured: %d, usage unavailable: %d)", len(a.store.State.Tasks), measured, unmeasured)
 	if measured == 0 {
 		a.printf("Tokens/cost: unavailable (no Pi-measured tasks yet; HerdingCats does not fabricate usage)")
 	} else {

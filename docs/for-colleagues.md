@@ -1,0 +1,48 @@
+# HerdingCats for colleagues — 2-minute start
+
+You don't need to manage Bots. You just ask.
+
+## Easiest: double-click (Windows)
+
+Install creates a **HerdingCats 貓咪團隊** desktop shortcut.
+Double-click it and a Traditional-Chinese web UI opens in your browser:
+one big input box — type in Chinese what you want help with. Click
+example chips or Bot cards, drag/drop or paste files and images,
+type @ to hand off to a Bot. Enter never sends while you're composing
+Chinese characters (Shift+Enter for newline).
+
+Prefer terminal? `herdingcats open` opens the same UI; bare
+`herdingcats` opens the web UI on Windows, friendly home elsewhere.
+
+## 3 steps (terminal)
+
+```sh
+# 1. Install (from the repo, or sync the dist tag)
+git clone https://github.com/ytingchou/herdingcats.git && cd herdingcats
+./install.sh            # Windows: .\install.ps1
+
+# 2. Open it — auto-setup, friendly home screen
+herdingcats
+
+# 3. Ask for anything — routing is automatic
+herdingcats ask "fix this bug: login times out"
+herdingcats ask "overdue Jira issues?"
+herdingcats ask "weekly report"
+```
+
+## Good to know
+
+- `herdingcats health` — is everything OK? Does anything need me?
+- `herdingcats preset list` — one-command setup by job (frontend-dev,
+  java-dev, data, pm…): `herdingcats preset use pm`
+- `herdingcats inbox list` — decisions waiting for you, in one place.
+  Bots batch non-urgent stuff here instead of interrupting you.
+- In a Git repo, code tasks automatically run in an isolated worktree;
+  your checkout is never touched. `herdingcats review <task>` shows diffs.
+- No Pi installed? DEMO mode still shows the full workflow, no tokens.
+- A colleague shared a team pack? One command:
+  `herdingcats import-pack <pack>` then `herdingcats`.
+- `herdingcats tour` — 2-minute guided tour.
+
+Defaults are already on: patrol checks, budget guardrail, auto-retry,
+supervised trust. Nothing to configure unless you want to.

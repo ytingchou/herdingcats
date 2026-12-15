@@ -82,6 +82,23 @@ Tasks & workers:
   worktree list|show <task-id>|cleanup <task-id> --yes [--force]
   review <task-id> [--note "path:line comment"]... [--commit-message]
   inbox list|show <id>|approve <id>|reject <id>|answer <id> "<text>"
+  interrupt <bot> "<urgent>" [--task <id>]   Checkpoint current task, run urgent, resume
+  stack list                               Interrupt checkpoints (push/pop)
+  trust show <bot>|approve <task-id>|reject <task-id>|revoke <bot>
+  evidence show <task-id>|add <task-id> --note "..."|--file <path>
+  budget set --per-task <tokens> --per-day <tokens> [--group <id>] | budget show
+  patrol create --name <n> --cron "<expr>" --check <type> [--bot <id>]
+  patrol list|run <name>|history           Silent unless anomaly
+  run flags: --evidence-cmd "<cmd>" --waive-evidence "<reason>" --route cheap-first
+
+Easy mode (no Bot management needed):
+  herdingcats                              Friendly home screen (auto-init)
+  ask "<anything>"                         Auto-route to the right Bot/Group
+  preset list|use <name>                   One-command setup by job
+  health                                   One-screen plain-language status
+  share [dest] | import-pack <path>        Team pack for colleagues
+  tour                                     2-minute guided tour (demo, no tokens)
+  open [--no-browser] [--lan]              Local web UI (browser, zh-TW, loopback+token)
 
 Hosts (SSH), registries (Git), schedules, memory:
   host add <name> <ssh-target>|list|doctor <name>|remove <name>
@@ -97,19 +114,20 @@ Hosts (SSH), registries (Git), schedules, memory:
   config show
 
 Environment: HERDINGCATS_HOME (default ~/.herdingcats), HERDINGCATS_DEMO=1 forces demo runtime,
-HERDINGCATS_BELL=1 rings the terminal bell on new inbox items. @<bot-id> mentions in
+HERDINGCATS_BELL=1 rings the terminal bell on new inbox items.
+HERDINGCATS_DEMO_TOKENS=<n> simulates labeled demo token usage for budget tests. @<bot-id> mentions in
 group chat, messages, and Bot replies hand off a delegated task to that Bot.
 Exit codes: 0 ok, 1 error, 2 usage error.
 `
 
 func Main(args []string, in io.Reader, out, errw io.Writer) int {
-	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+	if len(args) > 0 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprint(out, usageText)
 		return 0
 	}
 	store, err := OpenStore()
 	if err != nil {
-		fmt.Fprintln(errw, "error:", err)
+		fmt.Fprintln(errw, "error:", friendlyError(err))
 		return 1
 	}
 	unlock, _ := store.Lock()
@@ -120,6 +138,21 @@ func Main(args []string, in io.Reader, out, errw io.Writer) int {
 		return 1
 	}
 	a := &app{store: store, in: in, out: out, errw: errw}
+	if len(args) == 0 {
+		// Double-click friendly: on Windows, bare exe opens the web UI.
+		if runtime.GOOS == "windows" && os.Getenv("HERDINGCATS_NO_BROWSER") != "1" {
+			if err := a.cmdOpen(nil); err != nil {
+				fmt.Fprintln(errw, "error:", friendlyError(err))
+				return 1
+			}
+			return 0
+		}
+		if err := a.cmdHome(); err != nil {
+			fmt.Fprintln(errw, "error:", err)
+			return 1
+		}
+		return 0
+	}
 	_, flags := parseArgs(args[1:])
 	a.json = flags["json"] == "true"
 	if err := a.dispatch(args[0], args[1:]); err != nil {
@@ -188,6 +221,34 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdInbox(args)
 	case "race":
 		return a.cmdRace(args)
+	case "interrupt":
+		return a.cmdInterrupt(args)
+	case "stack":
+		return a.cmdStack(args)
+	case "trust":
+		return a.cmdTrust(args)
+	case "evidence":
+		return a.cmdEvidence(args)
+	case "budget":
+		return a.cmdBudget(args)
+	case "patrol":
+		return a.cmdPatrol(args)
+	case "ask":
+		return a.cmdAsk(args)
+	case "preset":
+		return a.cmdPreset(args)
+	case "health":
+		return a.cmdHealth(args)
+	case "share":
+		return a.cmdShare(args)
+	case "import-pack":
+		return a.cmdImportPack(args)
+	case "tour":
+		return a.cmdTour(args)
+	case "home":
+		return a.cmdHome()
+	case "open":
+		return a.cmdOpen(args)
 	case "host":
 		return a.cmdHost(args)
 	case "registry":
@@ -273,28 +334,42 @@ func (a *app) cmdStatus() error {
 
 // execOptions controls one task execution (v0.2: worktree/source/race).
 type execOptions struct {
-	forceDemo bool
-	worktree  bool
-	repo      string
-	source    string
-	raceID    string
+	forceDemo     bool
+	worktree      bool
+	repo          string
+	source        string
+	raceID        string
+	evidenceCmd   string
+	waiveEvidence string
+	route         string
 }
 
 // runRuntime executes one Bot objective via Pi RPC (cwd = worktree when set)
 // or the labeled demo runtime. Safe to call from goroutines: it touches no
 // store state.
-func (a *app) runRuntime(bot *Bot, objective, workDir string, forceDemo bool) (result string, usage *Usage, mode string, runErr error) {
+func (a *app) runRuntime(bot *Bot, objective, workDir string, forceDemo bool) (string, *Usage, string, error) {
+	return a.runRuntimeModel(bot, objective, workDir, forceDemo, bot.Model)
+}
+
+func (a *app) runRuntimeModel(bot *Bot, objective, workDir string, forceDemo bool, model string) (result string, usage *Usage, mode string, runErr error) {
 	pi := PiCapability()
 	usePi := pi.Installed && !forceDemo && os.Getenv("HERDINGCATS_DEMO") != "1"
 	if usePi {
 		res, err := RunPiRPC(BotInstructions(bot)+"\n\n## Task\n\n"+objective,
-			PiOptions{Model: bot.Model, Name: "herdingcats-" + bot.ID, WorkDir: workDir})
+			PiOptions{Model: model, Name: "herdingcats-" + bot.ID, WorkDir: workDir})
 		if res != nil {
 			return res.Text, res.Usage, "pi-rpc", err
 		}
 		return "", &Usage{Source: "unavailable"}, "pi-rpc", err
 	}
-	return RunDemo(bot, objective), &Usage{Source: "unavailable"}, "demo", nil
+	if fail := os.Getenv("HERDINGCATS_DEMO_FAIL_MODELS"); fail != "" {
+		for _, m := range strings.Split(fail, ",") {
+			if strings.TrimSpace(m) == model {
+				return "", &Usage{Source: "unavailable"}, "demo", fmt.Errorf("demo runtime simulated failure for model %q (HERDINGCATS_DEMO_FAIL_MODELS)", model)
+			}
+		}
+	}
+	return RunDemo(bot, objective), demoUsage(), "demo", nil
 }
 
 // prepareTask creates a Queued task (validating the repo first when a
@@ -317,7 +392,9 @@ func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID stri
 		Objective: objective, Status: "Queued", Attempts: 1,
 		CreatedAt: now, UpdatedAt: now, Model: bot.Model,
 		Source: opts.source, RaceID: opts.raceID,
+		EvidenceCmd: opts.evidenceCmd, EvidenceWaiver: opts.waiveEvidence, Route: opts.route,
 	}
+	a.applyTrustGate(bot, t, opts.worktree)
 	if parent != nil {
 		t.ParentID = parent.ID
 		t.RootID = parent.RootID
@@ -366,15 +443,25 @@ func (a *app) applyResult(bot *Bot, t *Task, w *Worker, result string, usage *Us
 	t.Result = result
 	t.Usage = usage
 	a.store.Transition(t, "Verifying")
-	// Acceptance: non-empty result, preserved as evidence. Agent completion
-	// alone is not treated as verified success for code tasks; the review
-	// loop (herdingcats review) is the human verification step.
 	if strings.TrimSpace(result) == "" {
 		t.Error = "empty result from runtime"
 		a.store.Transition(t, "Failed")
 		a.syncInbox()
+	} else if gateErr := a.evidenceGate(t); gateErr != nil {
+		t.Error = gateErr.Error()
+		if strings.HasPrefix(gateErr.Error(), "evidence command failed") {
+			a.store.Transition(t, "Failed")
+		} else {
+			a.store.Transition(t, "WaitingForHuman")
+		}
+		a.syncInbox()
+	} else if bErr := a.checkPerTaskBudget(t); bErr != nil {
+		t.Error = bErr.Error()
+		a.store.Transition(t, "Failed")
+		a.syncInbox()
 	} else {
 		a.store.Transition(t, "Completed")
+		a.syncInbox()
 	}
 	a.store.Audit("task.complete", fmt.Sprintf("%s bot=%s status=%s", t.ID, bot.ID, t.Status))
 	a.store.Save()
@@ -416,13 +503,59 @@ func (a *app) executeTaskOpts(bot *Bot, objective string, parent *Task, groupID 
 // runTaskSync runs an existing Queued (or already Running, e.g. resumed
 // from WaitingForHuman) task in place.
 func (a *app) runTaskSync(bot *Bot, t *Task, forceDemo bool) error {
+	if err := a.checkBudgetBeforeRun(bot, t); err != nil {
+		if t.Status == "Queued" || t.Status == "Ready" {
+			a.store.Transition(t, "WaitingForHuman")
+		}
+		t.Error = err.Error()
+		a.addInboxItem(&InboxItem{Kind: "budget", TaskID: t.ID, BotID: bot.ID,
+			Title: "Budget guardrail refused task for " + bot.ID, Body: err.Error(),
+			SourceKey: "budget:" + t.ID})
+		a.store.Save()
+		return err
+	}
 	_, _, mode, _ := a.runtimeMode(forceDemo)
 	w, err := a.startWorker(bot, t, mode)
 	if err != nil {
 		return err
 	}
 	started := time.Now()
-	result, usage, _, runErr := a.runRuntime(bot, t.Objective, t.Worktree, forceDemo)
+	objective := t.Objective
+	if a.trustLevel(bot.ID) == "propose-only" {
+		objective = "PROPOSE-ONLY (trust ladder): do not make irreversible changes; " +
+			"propose the change with evidence for human approval.\n\n" + objective
+	}
+	models := []string{bot.Model}
+	if t.Route == "cheap-first" && len(bot.Models) > 1 {
+		models = bot.Models
+	}
+	var result string
+	var usage *Usage
+	var runErr error
+	for i, model := range models {
+		result, usage, _, runErr = a.runRuntimeModel(bot, objective, t.Worktree, forceDemo, model)
+		status := "completed"
+		if runErr != nil {
+			status = "failed"
+		}
+		t.ModelAttempts = append(t.ModelAttempts, ModelAttempt{Model: model, Status: status, Error: errString(runErr)})
+		t.Model = model
+		if runErr == nil || i == len(models)-1 {
+			break
+		}
+		a.store.Audit("route.fallback", fmt.Sprintf("%s model %s failed, trying %s", t.ID, model, models[i+1]))
+	}
+	// auto-retry once (no-management default) on runtime failure, unless routing already tried
+	if runErr != nil && len(models) == 1 && os.Getenv("HERDINGCATS_NO_AUTO_RETRY") != "1" {
+		t.Attempts++
+		a.store.Audit("task.auto_retry", t.ID)
+		result, usage, _, runErr = a.runRuntimeModel(bot, objective, t.Worktree, forceDemo, models[0])
+		st := "completed"
+		if runErr != nil {
+			st = "failed"
+		}
+		t.ModelAttempts = append(t.ModelAttempts, ModelAttempt{Model: models[0], Status: st, Error: errString(runErr)})
+	}
 	return a.applyResult(bot, t, w, result, usage, runErr, started)
 }
 
@@ -446,7 +579,7 @@ func (a *app) cmdRun(args []string) error {
 		return err
 	}
 	t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, flags["group"],
-		execOptions{forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true", repo: flags["repo"], source: "run"})
+		execOptions{forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true", repo: flags["repo"], source: "run", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"]})
 	if a.json {
 		a.printJSON(t)
 		if err == nil && t != nil {
@@ -477,7 +610,7 @@ func (a *app) cmdChat(args []string) error {
 		return err
 	}
 	if len(pos) >= 2 {
-		t, err := a.executeTask(bot, strings.Join(pos[1:], " "), nil, "", flags["demo"] == "true")
+		t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"]})
 		if a.json {
 			a.printJSON(t)
 			if err == nil && t != nil {
@@ -514,7 +647,7 @@ func (a *app) cmdChat(args []string) error {
 		if line == "" {
 			continue
 		}
-		t, err := a.executeTask(bot, line, nil, "", flags["demo"] == "true")
+		t, err := a.executeTaskOpts(bot, line, nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"]})
 		if err != nil {
 			a.printf("error: %v", err)
 			continue
@@ -611,6 +744,10 @@ func (a *app) cmdDelegate(args []string) error {
 	if err != nil {
 		return err
 	}
+	child.EvidenceCmd = flags["evidence-cmd"]
+	child.EvidenceWaiver = firstNonEmpty(flags["waive-evidence"], flags["no-evidence"], parent.EvidenceWaiver)
+	child.Route = flags["route"]
+	a.applyTrustGate(toBot, child, child.Worktree != "")
 	a.store.Save()
 	// activate target Bot on demand
 	done, runErr := a.runExistingTask(toBot, child, flags["demo"] == "true")
@@ -734,7 +871,7 @@ func (a *app) cmdTask(args []string) error {
 			a.printf("(no tasks yet — try: herdingcats run assistant \"Hello\")")
 		}
 		for _, t := range a.store.State.Tasks {
-			a.printf("%s [%s] bot=%s depth=%d source=%s %s", t.ID, t.Status, t.BotID, t.Depth, t.Source, truncate(t.Objective, 70))
+			a.printf("%s [%s] bot=%s depth=%d source=%s evidence=%s %s", t.ID, t.Status, t.BotID, t.Depth, t.Source, evidenceLabel(t), truncate(t.Objective, 60))
 		}
 		return nil
 	case "show", "cancel", "retry", "fork", "logs":
@@ -752,6 +889,13 @@ func (a *app) cmdTask(args []string) error {
 			} else {
 				a.printf("Task %s [%s] bot=%s depth=%d attempts=%d", t.ID, t.Status, t.BotID, t.Depth, t.Attempts)
 				a.printf("Objective: %s", t.Objective)
+				a.printf("Evidence: %s  Trust: %s needs_approval=%v approved=%v", evidenceLabel(t), t.TrustLevel, t.NeedsApproval, t.Approved)
+				for _, e := range t.Evidence {
+					a.printf("  [%s] %s", e.Kind, e.Summary)
+				}
+				if len(t.ModelAttempts) > 0 {
+					a.printf("Model attempts: %+v", t.ModelAttempts)
+				}
 				if t.ParentID != "" {
 					a.printf("Parent: %s  Root: %s  Chain: %v", t.ParentID, t.RootID, t.Chain)
 				}

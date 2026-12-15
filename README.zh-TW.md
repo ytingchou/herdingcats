@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.2.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.3.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -20,6 +20,19 @@
 </div>
 
 ---
+
+## 🚀 三步驟開始（不用管 Bot）
+
+```sh
+./install.sh              # 1. 安裝（Windows: .\install.ps1，會建桌面捷徑）
+# 2. 雙擊桌面「HerdingCats 貓咪團隊」（或打 herdingcats open）
+# 3. 用中文打你想請 Bot 幫忙的事，例如：幫我修登入逾時的 bug
+herdingcats ask "修這個 bug"   # 終端機也可以，自動派工
+```
+
+新同事先看 [docs/for-colleagues.zh-TW.md](docs/for-colleagues.zh-TW.md)
+或跑 `herdingcats tour`。依工作一鍵設定：`herdingcats preset list`。
+分享你的設定：`herdingcats share`，同事一句 import 就好。
 
 HerdingCats 讓每位工程師建立、管理、分享與協調自己的持久 AI Bot 團隊：
 會把工作委派給前端／Python／Java 工程師的架構師、獨立的 code reviewer、
@@ -60,6 +73,13 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
   （`HERDINGCATS_BELL=1`）
 - **Agent race**（v0.2）— 同一目標同時給 2–5 個 Bot 平行執行，比較
   狀態／耗時／diff 後選贏家：`race --bots a,b,c "..."`
+- **插單堆疊**（v0.3）— 緊急任務先 checkpoint 目前工作、處理完自動接回
+- **信任階梯**（v0.3）— propose-only → supervised → autonomous，自主權用核准賺
+- **證據門**（v0.3）— 改 code 的任務要有 diff／證據指令通過／明確 waiver 才算完成
+- **成本守門 + model 路由**（v0.3）— 每任務／每日 token 預算，便宜 model 先上
+- **巡邏 Bot**（v0.3）— 定時檢查失敗任務／stale worktree／Jira 逾期，沒事不吵你
+- **本機網頁介面**（v0.3）— `herdingcats open`／雙擊桌面捷徑：繁中瀏覽器介面、loopback+token、中文選字不誤送、@ 選 Bot、拖放貼上附件、inbox 與任務頁，免 Electron
+- **易用層**（v0.3）— 裸打 `herdingcats` 首頁、`ask` 自動派工、preset、health、團隊包分享、tour
 
 ### ⚙️ 執行層：Herdr + Pi
 - **互動 Worker** — Pi TUI 跑在 Herdr workspace/pane 裡，你隨時可以
@@ -282,10 +302,12 @@ go vet ./... && go test ./...
 | 架構與安全 | [docs/architecture.md](docs/architecture.md) · [docs/security.md](docs/security.md) |
 | 疑難排解 | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | v0.2 功能 | [docs/v0.2-features.md](docs/v0.2-features.md) |
+| v0.3 功能 | [docs/v0.3-features.md](docs/v0.3-features.md) |
+| 同事快速上手 | [docs/for-colleagues.zh-TW.md](docs/for-colleagues.zh-TW.md) |
 
 ## 專案狀態
 
-**v0.2.0。** 已實作並測試：完整 CLI、12 Bot + 6 群組、
+**v0.3.0。** 已實作並測試：完整 CLI、12 Bot + 6 群組、
 持久任務／訊息、委派上限、排程、Git registry、SSH 主機管理、記憶、
 週報、Jira Data Center 唯讀 client、Pi RPC + Herdr adapter（能力查核、
 fake fixture 測試）、Pi extension bridge。

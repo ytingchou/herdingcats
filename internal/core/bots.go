@@ -77,10 +77,11 @@ func ParseBotYAML(data []byte, dir string) (*Bot, error) {
 	}
 	b.Role = getStr(spec, "role")
 	rt := getMap(spec, "runtime")
-	b.Model = getStr(rt, "model")
-	if b.Model == "" {
-		b.Model = "inherit"
+	b.Models = getStrSlice(rt, "model")
+	if len(b.Models) == 0 {
+		b.Models = []string{"inherit"}
 	}
+	b.Model = b.Models[0]
 	b.Thinking = getStr(rt, "thinking")
 	if b.Thinking == "" {
 		b.Thinking = "medium"

@@ -23,3 +23,9 @@ See `docs/feature-ideas-from-orca.md`: webhook/file/Jira triggers,
 project binding + multi-repo tasks, stuck detection + assignee handoff,
 rate-limit recovery, jump-anywhere fuzzy finder, chat<->terminal
 continuity, per-Bot MEMORY.md sync.
+
+## v0.3 — original five + ease of use ✅ implemented
+
+Interrupt stack, trust ladder, evidence gate, cost guardrail + model
+routing, patrol Bots; bare-command home, ask auto-routing, presets,
+health, share/import-pack, tour. See `docs/v0.3-features.md`.

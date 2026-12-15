@@ -1,10 +1,23 @@
-# Status — v0.2.0 (2026-12-15)
+# Status — v0.3.0 (2026-12-15)
 
 Classification per spec section 31. Environment: Linux VM, Go 1.27.5,
 Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- v0.3 original five: interrupt stack (checkpoint push/pop/resume,
+  depth 5), trust ladder (supervised default, promote/demote/revoke,
+  propose-only prompt+gate), evidence gate (diff/command/waiver,
+  failing command fails task), budget guardrail (reported usage only)
+  + cheap-first model routing, patrol Bots (silent unless anomaly).
+- v0.3 local web UI: loopback+token server, zh-TW embedded UI,
+  IME composition guard, @mention autocomplete, upload/attachments,
+  inbox/tasks/health API (httptest-tested); Windows double-click +
+  desktop shortcut (shortcut creation untested on real Windows).
+- v0.3 ease-of-use: bare-command friendly home (auto-init, zh-TW/en,
+  non-tty safe), ask auto-routing + auto-worktree, presets by job,
+  no-management defaults, health, share/import-pack roundtrip, tour,
+  friendly errors. Tested in v03_test.go + easy_test.go.
 - v0.2 top-5 (Orca gap analysis): parallel worktree lifecycle
   (`run --worktree --repo`, `worktree list|show|cleanup`, dirty/unmerged
   cleanup refusal, invalid repo fails pre-task), review loop (`review`
@@ -58,8 +71,8 @@ unverified by construction, never simulated.
 - Memory: token search, no FTS5/embeddings; context handoff policy
   documented, checkpoint tool exists, automation not wired.
 - Registry: no tag/SHA pinning, rollback, or version compare yet.
-- Acceptance verification: non-empty result + evidence preservation;
-  configurable acceptance checks are next.
+- Acceptance verification: evidence gate implemented v0.3; richer
+  configurable acceptance checks still next.
 - Remote execution: host management/probe only; remote worker lifecycle
   and reconnect reconciliation not yet.
 - v0.2 partials: demo runtime makes no file changes, so worktree diffs
@@ -73,3 +86,8 @@ unverified by construction, never simulated.
   per-Bot concurrency enforcement, Jira writes, artifact manager UI,
   web dashboard, OS service installation for daemon, sandbox isolation
   (not claimed), provider capability discovery beyond Pi detection.
+
+- v0.3 partials: trust propose-only is prompt-level + workflow gate, not
+  sandbox; budget cannot enforce when Pi reports no usage; ask routing
+  is keyword rules, not LLM intent; patrol jira-overdue needs real Jira
+  config to validate; home screen choice prompt only on a real tty.

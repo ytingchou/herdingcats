@@ -232,6 +232,14 @@ func (a *app) cmdWorktree(args []string) error {
 		if t == nil {
 			return fmt.Errorf("task %q not found", pos[0])
 		}
+		if t.NeedsApproval && !t.Approved {
+			// supervised/propose-only: the explicit --yes is the human approval
+			t.Approved = true
+			t.NeedsApproval = false
+			a.store.Audit("trust.cleanup_approved", t.ID)
+			a.store.Save()
+			a.printf("[trust] cleanup approval recorded for task %s (bot %s, %s)", t.ID, t.BotID, t.TrustLevel)
+		}
 		note, err := a.cleanupWorktree(t, flags["force"] == "true")
 		if err != nil {
 			return err
@@ -322,7 +330,7 @@ func (a *app) cmdReview(args []string) error {
 			objective += "- " + n + "\n"
 		}
 		objective += "\nOriginal objective: " + t.Objective
-		child, err := a.prepareTask(bot, objective, t, t.GroupID, execOptions{source: "review"})
+		child, err := a.prepareTask(bot, objective, t, t.GroupID, execOptions{source: "review", waiveEvidence: t.EvidenceWaiver})
 		if err != nil {
 			return err
 		}
@@ -592,6 +600,11 @@ func (a *app) syncInbox() int {
 		added++
 	}
 	for _, t := range a.store.State.Tasks {
+		if t.NeedsApproval && !t.Approved && t.Status == "Completed" {
+			add(&InboxItem{Kind: "approval", TaskID: t.ID, BotID: t.BotID,
+				Title: "Trust approval needed: " + t.BotID + " task result",
+				Body:  truncate(t.Objective, 300), SourceKey: "trust:" + t.ID})
+		}
 		switch t.Status {
 		case "WaitingForHuman":
 			add(&InboxItem{Kind: "question", TaskID: t.ID, BotID: t.BotID,
@@ -690,6 +703,10 @@ func (a *app) cmdInbox(args []string) error {
 		}
 		switch args[0] {
 		case "approve":
+			if task != nil && task.NeedsApproval {
+				task.Approved = true
+				task.NeedsApproval = false
+			}
 			it.Status = "approved"
 			it.ResolvedAt = time.Now()
 			a.store.Audit("inbox.approve", it.ID)
@@ -759,7 +776,7 @@ func (a *app) cmdInbox(args []string) error {
 			var done *Task
 			var runErr error
 			if task != nil {
-				child, err := a.prepareTask(bot, objective, task, task.GroupID, execOptions{source: "inbox"})
+				child, err := a.prepareTask(bot, objective, task, task.GroupID, execOptions{source: "inbox", waiveEvidence: task.EvidenceWaiver})
 				if err != nil {
 					return err
 				}
@@ -866,7 +883,9 @@ func (a *app) cmdRace(args []string) error {
 	for _, bot := range bots {
 		t, err := a.prepareTask(bot, objective, nil, "", execOptions{
 			forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true",
-			repo: flags["repo"], source: "race", raceID: race.ID})
+			repo: flags["repo"], source: "race", raceID: race.ID,
+			evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]),
+			route: flags["route"]})
 		if err != nil {
 			race.Status = "completed"
 			a.store.Save()
@@ -980,6 +999,20 @@ func (a *app) pickRace(r *Race, winnerID string, cleanupYes bool) error {
 	}
 	if !found {
 		return fmt.Errorf("bot %q is not a racer in %s (racers: %s)", winnerID, r.ID, strings.Join(r.BotIDs, ","))
+	}
+	for _, id := range r.TaskIDs {
+		t := a.store.FindTask(id)
+		if t != nil && t.BotID == winnerID && t.TrustLevel == "propose-only" && t.NeedsApproval && !t.Approved {
+			a.addInboxItem(&InboxItem{Kind: "approval", TaskID: t.ID, BotID: t.BotID,
+				Title: "Trust approval needed before race pick counts as mergeable",
+				Body:  truncate(t.Objective, 300), SourceKey: "trust:" + t.ID})
+			a.store.Save()
+			return fmt.Errorf("winner %s is propose-only and task %s needs approval first — approve it: herdingcats trust approve %s (or inbox approve), then pick again", winnerID, t.ID, t.ID)
+		}
+		if t != nil && t.BotID == winnerID && t.NeedsApproval {
+			t.Approved = true // supervised-write: human pick is the approval
+			t.NeedsApproval = false
+		}
 	}
 	r.Winner = winnerID
 	r.Status = "picked"

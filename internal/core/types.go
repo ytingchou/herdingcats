@@ -1,11 +1,11 @@
-// Package core implements HerdingCats v0.2.0: a local-first, Git-native,
+// Package core implements HerdingCats v0.3.0: a local-first, Git-native,
 // multi-agent Bot platform built on Herdr (interactive) and Pi (runtime).
 // Stdlib only by design; see .agent/DECISIONS.md.
 package core
 
 import "time"
 
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -26,6 +26,7 @@ type Bot struct {
 	Role               string            `json:"role,omitempty"`
 	Tags               []string          `json:"tags,omitempty"`
 	Model              string            `json:"model,omitempty"`
+	Models             []string          `json:"models,omitempty"` // cheap->expensive routing list
 	Thinking           string            `json:"thinking,omitempty"`
 	Skills             []string          `json:"skills,omitempty"`
 	Capabilities       []string          `json:"required_capabilities,omitempty"`
@@ -50,37 +51,47 @@ type Group struct {
 }
 
 type Task struct {
-	ID              string    `json:"id"`
-	ParentID        string    `json:"parent_id,omitempty"`
-	RootID          string    `json:"root_id,omitempty"`
-	BotID           string    `json:"bot_id"`
-	GroupID         string    `json:"group_id,omitempty"`
-	Objective       string    `json:"objective"`
-	Acceptance      []string  `json:"acceptance,omitempty"`
-	Status          string    `json:"status"`
-	Priority        int       `json:"priority,omitempty"`
-	Attempts        int       `json:"attempts"`
-	Depth           int       `json:"depth"`
-	Chain           []string  `json:"chain,omitempty"` // bot ids from root to this task, for cycle checks
-	IdempotencyKey  string    `json:"idempotency_key,omitempty"`
-	WorkerID        string    `json:"worker_id,omitempty"`
-	Host            string    `json:"host,omitempty"`
-	Model           string    `json:"model,omitempty"`
-	Result          string    `json:"result,omitempty"`
-	Error           string    `json:"error,omitempty"`
-	Artifacts       []string  `json:"artifacts,omitempty"`
-	Usage           *Usage    `json:"usage,omitempty"`
-	Source          string    `json:"source,omitempty"` // run|delegate|mention|review|inbox|race|schedule|group
-	Repo            string    `json:"repo,omitempty"`
-	BaseCommit      string    `json:"base_commit,omitempty"`
-	Branch          string    `json:"branch,omitempty"`
-	Worktree        string    `json:"worktree,omitempty"`
-	WorktreeRemoved bool      `json:"worktree_removed,omitempty"`
-	RaceID          string    `json:"race_id,omitempty"`
-	RaceOutcome     string    `json:"race_outcome,omitempty"` // winner|loser
-	DurationMS      int64     `json:"duration_ms,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID              string         `json:"id"`
+	ParentID        string         `json:"parent_id,omitempty"`
+	RootID          string         `json:"root_id,omitempty"`
+	BotID           string         `json:"bot_id"`
+	GroupID         string         `json:"group_id,omitempty"`
+	Objective       string         `json:"objective"`
+	Acceptance      []string       `json:"acceptance,omitempty"`
+	Status          string         `json:"status"`
+	Priority        int            `json:"priority,omitempty"`
+	Attempts        int            `json:"attempts"`
+	Depth           int            `json:"depth"`
+	Chain           []string       `json:"chain,omitempty"` // bot ids from root to this task, for cycle checks
+	IdempotencyKey  string         `json:"idempotency_key,omitempty"`
+	WorkerID        string         `json:"worker_id,omitempty"`
+	Host            string         `json:"host,omitempty"`
+	Model           string         `json:"model,omitempty"`
+	Result          string         `json:"result,omitempty"`
+	Error           string         `json:"error,omitempty"`
+	Artifacts       []string       `json:"artifacts,omitempty"`
+	Usage           *Usage         `json:"usage,omitempty"`
+	Source          string         `json:"source,omitempty"` // run|delegate|mention|review|inbox|race|schedule|group
+	Repo            string         `json:"repo,omitempty"`
+	BaseCommit      string         `json:"base_commit,omitempty"`
+	Branch          string         `json:"branch,omitempty"`
+	Worktree        string         `json:"worktree,omitempty"`
+	WorktreeRemoved bool           `json:"worktree_removed,omitempty"`
+	RaceID          string         `json:"race_id,omitempty"`
+	RaceOutcome     string         `json:"race_outcome,omitempty"` // winner|loser
+	DurationMS      int64          `json:"duration_ms,omitempty"`
+	Evidence        []Evidence     `json:"evidence,omitempty"`
+	EvidenceCmd     string         `json:"evidence_cmd,omitempty"`
+	EvidenceWaiver  string         `json:"evidence_waiver,omitempty"`
+	Route           string         `json:"route,omitempty"`
+	ModelAttempts   []ModelAttempt `json:"model_attempts,omitempty"`
+	TrustLevel      string         `json:"trust_level,omitempty"`
+	NeedsApproval   bool           `json:"needs_approval,omitempty"`
+	Approved        bool           `json:"approved,omitempty"`
+	TrustVerdict    string         `json:"trust_verdict,omitempty"`
+	BudgetNote      string         `json:"budget_note,omitempty"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
 }
 
 type Message struct {
@@ -188,17 +199,96 @@ type Registry struct {
 }
 
 type State struct {
-	Seq        int          `json:"seq"`
-	Tasks      []*Task      `json:"tasks"`
-	Messages   []*Message   `json:"messages"`
-	Workers    []*Worker    `json:"workers"`
-	Hosts      []*Host      `json:"hosts"`
-	Schedules  []*Schedule  `json:"schedules"`
-	Executions []*Execution `json:"executions"`
-	Memories   []*Memory    `json:"memories"`
-	Registries []*Registry  `json:"registries"`
-	Inbox      []*InboxItem `json:"inbox,omitempty"`
-	Races      []*Race      `json:"races,omitempty"`
+	Seq         int            `json:"seq"`
+	Tasks       []*Task        `json:"tasks"`
+	Messages    []*Message     `json:"messages"`
+	Workers     []*Worker      `json:"workers"`
+	Hosts       []*Host        `json:"hosts"`
+	Schedules   []*Schedule    `json:"schedules"`
+	Executions  []*Execution   `json:"executions"`
+	Memories    []*Memory      `json:"memories"`
+	Registries  []*Registry    `json:"registries"`
+	Inbox       []*InboxItem   `json:"inbox,omitempty"`
+	Races       []*Race        `json:"races,omitempty"`
+	Checkpoints []*Checkpoint  `json:"checkpoints,omitempty"`
+	Trust       []*TrustRecord `json:"trust,omitempty"`
+	Budgets     []*Budget      `json:"budgets,omitempty"`
+	Patrols     []*Patrol      `json:"patrols,omitempty"`
+	PatrolRuns  []*PatrolRun   `json:"patrol_runs,omitempty"`
+}
+
+type Evidence struct {
+	ID        string    `json:"id"`
+	Kind      string    `json:"kind"` // diff|command|note|file|waiver|result
+	Summary   string    `json:"summary"`
+	Detail    string    `json:"detail,omitempty"`
+	ExitCode  *int      `json:"exit_code,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+type ModelAttempt struct {
+	Model  string `json:"model"`
+	Status string `json:"status"`
+	Error  string `json:"error,omitempty"`
+}
+type Checkpoint struct {
+	ID           string    `json:"id"`
+	BotID        string    `json:"bot_id"`
+	TaskID       string    `json:"task_id"`
+	UrgentTaskID string    `json:"urgent_task_id,omitempty"`
+	Objective    string    `json:"objective"`
+	Progress     string    `json:"progress,omitempty"`
+	ResultSoFar  string    `json:"result_so_far,omitempty"`
+	Status       string    `json:"status"`
+	Depth        int       `json:"depth"`
+	CreatedAt    time.Time `json:"created_at"`
+	PoppedAt     time.Time `json:"popped_at,omitempty"`
+}
+type TrustEvent struct {
+	TaskID    string    `json:"task_id,omitempty"`
+	Verdict   string    `json:"verdict"`
+	Level     string    `json:"level"`
+	Note      string    `json:"note,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+type TrustRecord struct {
+	BotID      string       `json:"bot_id"`
+	Level      string       `json:"level"` // propose-only|supervised-write|autonomous
+	Approvals  int          `json:"approvals"`
+	Rejections int          `json:"rejections"`
+	Threshold  int          `json:"threshold"`
+	History    []TrustEvent `json:"history,omitempty"`
+	UpdatedAt  time.Time    `json:"updated_at"`
+}
+type Budget struct {
+	GroupID       string    `json:"group_id,omitempty"`
+	PerTaskTokens int64     `json:"per_task_tokens,omitempty"`
+	PerDayTokens  int64     `json:"per_day_tokens,omitempty"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+type Patrol struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Cron      string    `json:"cron"`
+	Timezone  string    `json:"timezone"`
+	Check     string    `json:"check"`
+	BotID     string    `json:"bot_id,omitempty"`
+	Repo      string    `json:"repo,omitempty"`
+	Days      int       `json:"days,omitempty"`
+	Threshold int       `json:"threshold,omitempty"`
+	Enabled   bool      `json:"enabled"`
+	NextRun   time.Time `json:"next_run,omitempty"`
+	LastRun   time.Time `json:"last_run,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+type PatrolRun struct {
+	ID        string    `json:"id"`
+	PatrolID  string    `json:"patrol_id"`
+	Name      string    `json:"name"`
+	Result    string    `json:"result"` // ok|anomaly|error
+	Detail    string    `json:"detail,omitempty"`
+	InboxID   string    `json:"inbox_id,omitempty"`
+	TaskID    string    `json:"task_id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Task state machine (spec section 11). Terminal: Completed, Cancelled.
@@ -208,10 +298,10 @@ var transitions = map[string][]string{
 	"Ready":                {"Running", "Paused", "WaitingForHuman", "Cancelled"},
 	"Running":              {"WaitingForAgent", "WaitingForHuman", "WaitingForDependency", "Verifying", "Paused", "Completed", "Failed", "Cancelled"},
 	"WaitingForAgent":      {"Running", "Failed", "Cancelled"},
-	"WaitingForHuman":      {"Running", "Queued", "Failed", "Cancelled"},
+	"WaitingForHuman":      {"Running", "Queued", "Verifying", "Failed", "Cancelled"},
 	"WaitingForDependency": {"Ready", "Running", "Cancelled", "Failed"},
-	"Paused":               {"Queued", "Cancelled"},
-	"Verifying":            {"Completed", "Failed", "Running"},
+	"Paused":               {"Queued", "Running", "Cancelled"},
+	"Verifying":            {"Completed", "Failed", "Running", "WaitingForHuman"},
 	"Failed":               {"Queued", "Cancelled"},
 	"Recovering":           {"Queued", "Failed"},
 	"Completed":            {},

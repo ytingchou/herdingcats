@@ -1,0 +1,117 @@
+package core
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func testWeb(t *testing.T) (*webServer, http.Handler) {
+	t.Helper()
+	a, _ := testApp(t)
+	ws := &webServer{app: a, token: "test-token"}
+	return ws, ws.handler()
+}
+
+func webReq(h http.Handler, method, path, body, token string) *httptest.ResponseRecorder {
+	var r *http.Request
+	if body != "" {
+		r = httptest.NewRequest(method, path, strings.NewReader(body))
+	} else {
+		r = httptest.NewRequest(method, path, nil)
+	}
+	if token != "" {
+		r.Header.Set("X-HC-Token", token)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	return rec
+}
+
+func TestWebTokenRequiredAndBotsList(t *testing.T) {
+	_, h := testWeb(t)
+	if rec := webReq(h, "GET", "/api/bots", "", ""); rec.Code != 401 {
+		t.Fatalf("no token: code=%d", rec.Code)
+	}
+	if rec := webReq(h, "GET", "/", "", ""); rec.Code != 401 {
+		t.Fatalf("page no token: code=%d", rec.Code)
+	}
+	rec := webReq(h, "GET", "/api/bots", "", "test-token")
+	if rec.Code != 200 {
+		t.Fatalf("bots code=%d body=%s", rec.Code, rec.Body)
+	}
+	var bots []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &bots); err != nil || len(bots) != 12 {
+		t.Fatalf("bots=%d err=%v", len(bots), err)
+	}
+	rec = webReq(h, "GET", "/?token=test-token", "", "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "想請 Bot 團隊幫什麼忙") {
+		t.Fatalf("page code=%d", rec.Code)
+	}
+}
+
+func TestWebAskRoutingAndInboxApprove(t *testing.T) {
+	ws, h := testWeb(t)
+	rec := webReq(h, "POST", "/api/ask", `{"text":"Jira 有哪些逾期工單？"}`, "test-token")
+	if rec.Code != 200 {
+		t.Fatalf("ask code=%d body=%s", rec.Code, rec.Body)
+	}
+	var resp map[string]any
+	json.Unmarshal(rec.Body.Bytes(), &resp)
+	if resp["bot"] != "jira-pm" {
+		t.Fatalf("ask routed to %v", resp["bot"])
+	}
+	// inbox approve via API
+	a := ws.app
+	task, _ := a.prepareTask(mustBot(t, a, "architect"), "deploy?", nil, "", execOptions{source: "run"})
+	a.store.Transition(task, "WaitingForHuman")
+	a.syncInbox()
+	var item *InboxItem
+	for _, it := range a.store.State.Inbox {
+		if it.TaskID == task.ID && it.Status == "open" {
+			item = it
+		}
+	}
+	if item == nil {
+		t.Fatal("inbox item missing")
+	}
+	rec = webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, "test-token")
+	if rec.Code != 200 {
+		t.Fatalf("inbox approve code=%d body=%s", rec.Code, rec.Body)
+	}
+	if item.Status != "approved" || task.Status != "Completed" {
+		t.Fatalf("item=%s task=%s", item.Status, task.Status)
+	}
+	rec = webReq(h, "GET", "/api/health", "", "test-token")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "inbox_open") {
+		t.Fatalf("health code=%d body=%s", rec.Code, rec.Body)
+	}
+}
+
+func mustBot(t *testing.T, a *app, id string) *Bot {
+	t.Helper()
+	b, err := FindBot(a.store.Home, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestWebUIIMEAndZhTW(t *testing.T) {
+	for _, want := range []string{
+		"compositionstart", "compositionend", "isComposing", "keyCode!==229",
+		"Shift+Enter", "想請 Bot 團隊幫什麼忙？用中文打就好",
+		"修 bug", "寫週報", "查 Jira", "需要你", "一切正常",
+		"mentionList", "paste", "dragover", "preview",
+	} {
+		if !strings.Contains(webHTML, want) {
+			t.Errorf("web UI missing %q", want)
+		}
+	}
+	// Enter handler must guard on composing state, not send unconditionally
+	if !strings.Contains(webHTML, "!composing&&!e.isComposing") {
+		t.Error("IME composition guard missing in Enter handler")
+	}
+}

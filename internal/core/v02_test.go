@@ -65,7 +65,7 @@ func TestWorktreeLifecycleAndCleanupRefusal(t *testing.T) {
 		t.Fatal("task created despite invalid repo")
 	}
 	// valid worktree run
-	task, err := a.executeTaskOpts(bot, "design the thing", nil, "", execOptions{forceDemo: true, worktree: true, repo: repo, source: "run"})
+	task, err := a.executeTaskOpts(bot, "design the thing", nil, "", execOptions{forceDemo: true, worktree: true, repo: repo, source: "run", waiveEvidence: "demo test, no file changes"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestReviewNoteFollowUpAndCommitMessage(t *testing.T) {
 	a, buf := testApp(t)
 	repo := testGitRepo(t)
 	bot, _ := FindBot(a.store.Home, "python-engineer")
-	task, err := a.executeTaskOpts(bot, "add feature", nil, "", execOptions{forceDemo: true, worktree: true, repo: repo})
+	task, err := a.executeTaskOpts(bot, "add feature", nil, "", execOptions{forceDemo: true, worktree: true, repo: repo, waiveEvidence: "demo test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestInboxApproveAnswerReject(t *testing.T) {
 func TestRaceParallelAndPick(t *testing.T) {
 	a, buf := testApp(t)
 	repo := testGitRepo(t)
-	if err := a.cmdRace([]string{"--bots", "architect,code-reviewer", "--worktree", "--repo", repo, "--demo", "design the orders API"}); err != nil {
+	if err := a.cmdRace([]string{"--bots", "architect,code-reviewer", "--worktree", "--repo", repo, "--demo", "--waive-evidence", "demo race, no file changes", "design the orders API"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(a.store.State.Races) != 1 {

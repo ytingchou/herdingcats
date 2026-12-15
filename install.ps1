@@ -16,5 +16,18 @@ if (Get-Command go -ErrorAction SilentlyContinue) {
 }
 Write-Host "Installed: $Exe"
 if ($env:PATH -notlike "*$Dest*") { Write-Host "Add $Dest to your PATH." }
+# Desktop shortcut for colleagues: double-click opens the web UI.
+try {
+    $Desktop = [Environment]::GetFolderPath("Desktop")
+    $WshShell = New-Object -ComObject WScript.Shell
+    $Shortcut = $WshShell.CreateShortcut((Join-Path $Desktop "HerdingCats 貓咪團隊.lnk"))
+    $Shortcut.TargetPath = $Exe
+    $Shortcut.WorkingDirectory = $env:USERPROFILE
+    $Shortcut.Description = "HerdingCats - your AI Bot team (opens in browser)"
+    $Shortcut.Save()
+    Write-Host "Desktop shortcut created: HerdingCats 貓咪團隊 (double-click to open)"
+} catch {
+    Write-Host "Could not create desktop shortcut (continuing): $_"
+}
 & $Exe init
 & $Exe doctor

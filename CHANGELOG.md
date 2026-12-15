@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.3.0 — original five + ease-of-use layer
+
+- Interrupt stack: `interrupt <bot> "<urgent>"` checkpoints the current
+  task, runs urgent, resumes with context; `stack list`; depth limit 5.
+- Trust ladder: propose-only -> supervised-write (default) -> autonomous;
+  `trust show|approve|reject|revoke`; prompt-level + workflow gate,
+  not a sandbox.
+- Evidence gate: worktree/code tasks need diff, passing
+  `--evidence-cmd`, manual evidence, or `--waive-evidence`; failing
+  evidence command fails the task with output attached.
+- Cost guardrail + model routing: `budget set|show` (reported usage
+  only, never fabricated), `runtime.model` list + `--route cheap-first`
+  fallback with recorded attempts.
+- Patrol Bots: `patrol create|list|run|history`, silent unless anomaly
+  (failed-tasks, stale-worktrees, inbox-backlog, jira-overdue,
+  git-stale-branches); daemon runs due patrols.
+- Local web UI: `herdingcats open` (loopback+token, zh-TW, IME-safe,
+  @mention autocomplete, attachments, inbox/tasks/health pages);
+  Windows bare exe opens it, install.ps1 desktop shortcut.
+- Ease of use: bare `herdingcats` friendly home (auto-init, zh-TW/en),
+  `ask` auto-routing + auto-worktree, `preset list|use` by job,
+  no-management defaults ON, `health`, team-pack `share`/`import-pack`,
+  `tour`, friendly errors. README rewritten colleague-first;
+  docs/for-colleagues.md + zh-TW, docs/v0.3-features.md.
+
 ## v0.2.0 — Orca top-5: worktrees, review, @mentions, inbox, race
 
 - Parallel worktree lifecycle: `run --worktree --repo <path>` (branch

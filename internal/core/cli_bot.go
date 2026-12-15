@@ -442,7 +442,7 @@ func (a *app) cmdGroup(args []string) error {
 		userMsg := strings.Join(pos[1:], " ")
 		objective := fmt.Sprintf("[Group %s, coordinator %s, members %s] %s",
 			g.ID, g.Coordinator, strings.Join(g.Members, ","), userMsg)
-		t, err := a.executeTask(coord, objective, nil, g.ID, flags["demo"] == "true")
+		t, err := a.executeTaskOpts(coord, objective, nil, g.ID, execOptions{forceDemo: flags["demo"] == "true", source: "group", waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"])})
 		if a.json {
 			a.printJSON(t)
 			if err == nil {

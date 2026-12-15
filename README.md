@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.2.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.3.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -18,6 +18,21 @@ Your own AI Bot team — local-first, Git-native, built on
 [Documentation](#documentation)
 
 </div>
+
+---
+
+## 🚀 Start in 3 steps (no Bot management)
+
+```sh
+./install.sh              # 1. install (Windows: .\install.ps1, creates desktop shortcut)
+# 2. double-click "HerdingCats 貓咪團隊" on the desktop (or run: herdingcats open)
+# 3. type in Chinese what you want — e.g. 幫我修登入逾時的 bug
+herdingcats ask "fix this bug"   # terminal works too, routing is automatic
+```
+
+New colleague? Read [docs/for-colleagues.md](docs/for-colleagues.md) or run
+`herdingcats tour`. Setup by job: `herdingcats preset list`.
+Share your setup: `herdingcats share` → colleagues run one import command.
 
 ---
 
@@ -64,6 +79,22 @@ delegate work to another Bot without you copy-pasting between terminals.
   terminal bell (`HERDINGCATS_BELL=1`)
 - **Agent race** (v0.2) — same objective to 2–5 Bots in parallel, compare
   status/duration/diff, pick a winner: `race --bots a,b,c "..."`
+- **Interrupt stack** (v0.3) — urgent task checkpoints the current one,
+  runs, then resumes it with context: `interrupt <bot> "urgent: ..."`
+- **Trust ladder** (v0.3) — propose-only → supervised → autonomous;
+  autonomy is earned with approved results, revocable in one command
+- **Evidence gate** (v0.3) — code tasks complete only with a diff,
+  passing evidence command, or explicit waiver; no evidence, no done
+- **Cost guardrail + model routing** (v0.3) — per-task/day token budgets,
+  cheap model first with fallback on failure
+- **Patrol Bots** (v0.3) — scheduled checks (failed tasks, stale
+  worktrees/branches, Jira overdue), silent unless anomaly
+- **Local web UI** (v0.3) — `herdingcats open` / double-click desktop shortcut:
+  zh-TW browser UI, loopback + token, IME-safe Enter, @mention autocomplete,
+  drag/drop/paste attachments, inbox + tasks pages, no Electron
+- **Ease of use** (v0.3) — bare `herdingcats` home screen, `ask`
+  auto-routing, presets by job, `health`, team-pack `share`/`import-pack`,
+  guided `tour` — colleagues never manage Bots
 
 ### ⚙️ Execution: Herdr + Pi
 - **Interactive workers** — Pi TUI inside a Herdr workspace/pane; jump in
@@ -296,10 +327,12 @@ offline and in restricted corporate environments.
 | Architecture & security | [docs/architecture.md](docs/architecture.md) · [docs/security.md](docs/security.md) |
 | Troubleshooting | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | v0.2 features | [docs/v0.2-features.md](docs/v0.2-features.md) |
+| v0.3 features | [docs/v0.3-features.md](docs/v0.3-features.md) |
+| For colleagues | [docs/for-colleagues.md](docs/for-colleagues.md) · [繁中](docs/for-colleagues.zh-TW.md) |
 
 ## Project status
 
-**v0.2.0.** Implemented and tested: full CLI, 12 Bots + 6 Groups,
+**v0.3.0.** Implemented and tested: full CLI, 12 Bots + 6 Groups,
 durable tasks/messages, delegation limits, scheduler, Git registry, SSH
 host management, memory, weekly report, Jira Data Center read-only
 client, Pi RPC + Herdr adapters (capability-checked, fake-fixture

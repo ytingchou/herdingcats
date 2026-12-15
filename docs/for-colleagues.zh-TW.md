@@ -1,0 +1,46 @@
+# HerdingCats 同事快速上手 — 2 分鐘
+
+你不用管 Bot，直接問就好。
+
+## 最簡單：雙擊就好（Windows）
+
+安裝後桌面會有「HerdingCats 貓咪團隊」捷徑，**雙擊**就會在瀏覽器打開
+繁體中文介面：一個大輸入框，用中文打你想請 Bot 幫忙的事就好。
+可以點範例、點 Bot 卡片直接聊、拖放或貼上檔案／圖片，
+輸入 @ 可以選 Bot 交棒。中文選字按 Enter 不會誤送（Shift+Enter 換行）。
+
+不想用瀏覽器？終端機打 `herdingcats open` 也會開同一個介面；
+`herdingcats` 裸打在 Windows 直接開網頁、其他系統顯示友善首頁。
+
+## 三步驟（終端機版）
+
+```sh
+# 1. 安裝（clone repo，或 sync dist tag）
+git clone https://github.com/ytingchou/herdingcats.git && cd herdingcats
+./install.sh            # Windows: .\install.ps1
+
+# 2. 打開它 — 自動設定、友善首頁
+herdingcats
+
+# 3. 問任何事 — 自動派給對的 Bot
+herdingcats ask "修這個 bug：登入逾時"
+herdingcats ask "Jira 有哪些逾期工單？"
+herdingcats ask "產生週報"
+```
+
+## 好用的小事
+
+- `herdingcats health` — 一切正常嗎？有沒有需要我處理的？
+- `herdingcats preset list` — 依工作一鍵設定（frontend-dev、
+  java-dev、data、pm…）：`herdingcats preset use pm`
+- `herdingcats inbox list` — 需要你決定的事集中在這裡，
+  Bot 不會一直打斷你。
+- 在 Git repo 裡，改 code 的任務自動開隔離 worktree，
+  不碰你的工作目錄。`herdingcats review <task>` 看 diff。
+- 沒裝 Pi？DEMO 模式也能看完整流程，不花 token。
+- 同事分享了團隊包？一句搞定：
+  `herdingcats import-pack <pack>`，然後 `herdingcats`。
+- `herdingcats tour` — 2 分鐘導覽。
+
+預設都開好了：巡邏檢查、預算守門、自動重試、supervised 信任等級。
+不用設定，除非你想。
