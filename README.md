@@ -1,45 +1,161 @@
-# HerdingCats
+<div align="center">
+
+# 🐱 HerdingCats
 
 **Herding autonomous AI Bots is like herding cats. Now you have a tool for it.**
 
-Your own AI Bot team, local-first and Git-native — built on Herdr + Pi Coding Agent.
+Your own AI Bot team — local-first, Git-native, built on
+[Herdr](https://github.com/herdrdev/herdr) + Pi Coding Agent.
 
-HerdingCats lets every software engineer create, manage, share, and orchestrate
-persistent AI Bots: an architect that delegates to frontend/python/java
-engineers, an independent code reviewer, a verification engineer, a Jira
-project manager, a weekly reporter, an automation bot — 12 built-in Bots
-and 6 Bot Groups out of the box, all customizable as plain files
-(`bot.yaml` + `SOUL.md` + `AGENTS.md`) and shareable through ordinary Git
-repositories.
+[![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
+[![Status](https://img.shields.io/badge/status-v0.1.0%20vertical%20slice-orange)](#project-status)
+[![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
-- **Local-first, lightweight:** one Go executable, no Docker/Kubernetes/
-  Redis/PostgreSQL/SaaS, no GPU, no Electron. Works in restricted corporate
-  networks and from an internal Git mirror.
-- **Real integrations, honestly reported:** interactive workers run Pi TUI
-  inside Herdr; headless workers use Pi RPC (`pi --mode rpc`, JSONL).
-  `herdingcats doctor` capability-checks Git/Herdr/Pi/SSH and never fakes
-  success — without Pi, a clearly labeled DEMO runtime lets you evaluate
-  the full workflow without consuming tokens.
-- **Durable everything:** tasks, bot-to-bot messages, schedules, memory,
-  and audit history persist across restarts (`~/.herdingcats`).
-- **Safe delegation:** depth, cycle, fan-out, and duplicate limits are
-  enforced in code, not just prompts. Credentials are rejected in Bot
-  definitions; provider config is reused from Pi, never duplicated.
+[English](README.md) · [繁體中文](README.zh-TW.md) ·
+[Getting Started](docs/getting-started.md) ·
+[Create Your First Bot](docs/create-your-first-bot.md) ·
+[Documentation](#documentation)
+
+</div>
+
+---
+
+HerdingCats lets every software engineer create, manage, share, and
+orchestrate their own persistent AI Bot team: an architect that delegates
+to frontend / Python / Java engineers, an independent code reviewer, a
+verification engineer, a Jira project manager, a weekly reporter, an
+automation bot — **12 built-in Bots and 6 Bot Groups out of the box**,
+all defined as plain files (`bot.yaml` + `SOUL.md` + `AGENTS.md`) and
+shareable through ordinary Git repositories.
+
+A Bot is a persistent identity, not a permanently running LLM process.
+Workers start on demand, tasks and messages are durable, and a Bot can
+delegate work to another Bot without you copy-pasting between terminals.
+
+## Features
+
+### 🤖 Bots & Bot Groups
+- **12 built-in Bots** — assistant, architect, UI/UX designer, frontend /
+  Python / Java / Airflow engineers, Jira PM, weekly reporter, code
+  reviewer, verification engineer, automation (see [table](#built-in-bots))
+- **6 built-in Bot Groups** — engineering, Python/Java full-stack, data
+  engineering, project management, design & quality teams
+- **Create Bots four ways** — interactive wizard, clone an existing Bot,
+  generate from a natural-language description, or install from a Git
+  registry; no code required
+- **Plain-file definitions** — `bot.yaml` + `SOUL.md` + `AGENTS.md` +
+  skills/examples, with schema validation and useful error messages
+
+### 🐈 Multi-agent collaboration
+- **Bot-to-Bot delegation** — a Bot hands a child task to another Bot,
+  which activates on demand; the originator can keep working or wait
+- **Durable message bus** — direct/group messages, mentions, review
+  requests, progress reports, human-approval requests, deduplication
+- **Safety limits enforced in code** — delegation depth, cycle
+  detection, fan-out caps, duplicate-execution prevention, retries
+- **Pi extension bridge** — Bots get tools such as `list_bots`,
+  `delegate_task`, `request_review`, `report_progress`, `request_human`
+
+### ⚙️ Execution: Herdr + Pi
+- **Interactive workers** — Pi TUI inside a Herdr workspace/pane; jump in
+  and continue the conversation yourself at any time
+- **Headless workers** — Pi RPC mode (`pi --mode rpc`, strict JSONL) with
+  structured events, cancellation, timeouts, and usage reporting
+- **Capability-checked, never faked** — `herdingcats doctor` probes Git /
+  Herdr / Pi / SSH; without Pi, a clearly labeled **DEMO runtime** lets
+  you evaluate the full workflow without consuming tokens
+- **Reuse your Pi setup** — existing providers (including LiteLLM),
+  models, extensions, and skills are inherited; HerdingCats never asks
+  you to duplicate credentials, and Bot definitions containing credential
+  literals are rejected
+
+### 📋 Tasks, memory & scheduling
+- **Durable tasks** — enforced state machine (queued → running →
+  waiting-for-human → verifying → completed/failed), dependencies,
+  priorities, idempotency keys, fork/retry/cancel, audit history
+- **Persistent memory** — global / project / Bot / group / task scopes
+  stored outside LLM history, searchable and exportable
+- **Cron scheduling** — timezone-aware (Asia/Taipei built in),
+  pause/resume, missed-run and duplicate-execution protection, execution
+  history; no LLM needs to stay awake to watch the clock
+- **Weekly reports** — generated from HerdingCats tasks + Git evidence,
+  in Traditional Chinese or English, distinguishing implemented vs.
+  tested vs. verified work
+
+### 🌐 Sharing, hosts & integrations
+- **Git-native registry** — share Bots, Groups, and skills through any
+  Git repo (GitHub, GitLab, internal mirrors, local folders, offline);
+  search, preview, install, export, import, lock file included
+- **SSH remote hosts** — reuse your existing `~/.ssh/config`; host
+  capability discovery and health checks, host-key verification preserved
+- **Jira Data Center** — read-only client with capability detection and
+  pagination (JQL search); writes are preview-and-approve by design
+- **Usage tracking** — tokens/cost when the provider reports them;
+  unavailable metrics stay "unavailable", never fabricated
+
+### 🔒 Local-first by design
+- **One Go executable, zero dependencies** — no Docker, Kubernetes,
+  Redis, PostgreSQL, SaaS, GPU, or Electron; no mandatory central server
+- **Works in restricted corporate networks** — install from an internal
+  Git mirror; Windows 10/11 and Linux x64
+- **Recoverable** — atomic state writes with backup recovery under
+  `~/.herdingcats`; tasks, messages, schedules, and memory survive restarts
+
+## How it works
+
+```mermaid
+flowchart LR
+    You([You]) --> CLI[HerdingCats CLI / TUI]
+    CLI --> Core[Bot · Group · Task · Message Bus<br/>Scheduler · Memory · Registry]
+    Core -->|headless| RPC[Pi RPC worker]
+    Core -->|interactive| Herdr[Herdr workspace / pane]
+    Herdr --> PiTUI[Pi TUI worker]
+    Core -->|SSH| Remote[Remote host<br/>Herdr + Pi]
+    Core --> Git[(Git registry<br/>share Bots & Groups)]
+    RPC --> Delegate{Delegate to<br/>another Bot}
+    PiTUI --> Delegate
+    Delegate --> Core
+```
+
+Core concepts stay separate: a **Bot** is a persistent identity, a
+**Task** is a durable unit of work, a **Worker** is an execution
+instance, a **Session** is a bounded model conversation, a **Workspace**
+is an isolated execution environment, and a **Bot Group** is a team of
+Bots that can communicate and collaborate.
+
+## Requirements
+
+| Component | Required? | Notes |
+|---|---|---|
+| HerdingCats binary | ✅ | Single executable, Windows/Linux x64 |
+| Git | ✅ | Worktrees, registries, sharing |
+| Pi Coding Agent | Recommended | Headless RPC + interactive TUI; DEMO runtime without it |
+| Herdr | Recommended | Interactive workers in workspaces/panes |
+| SSH | Optional | Remote workers; reuses your existing SSH config |
+| Docker / DB / SaaS / GPU | ❌ Never | Local-first by design |
 
 ## Quick start
 
 ```sh
-git clone <repository-url> && cd herdingcats
-./install.sh            # Windows: .\install.ps1
-herdingcats init            # installs 12 Bots + 6 Groups into ~/.herdingcats
-herdingcats doctor          # check Git / Herdr / Pi / SSH
+git clone https://github.com/ytingchou/herdingcats.git
+cd herdingcats
+./install.sh              # Windows: .\install.ps1
+
+herdingcats init          # installs 12 Bots + 6 Groups into ~/.herdingcats
+herdingcats doctor        # capability-check Git / Herdr / Pi / SSH
 herdingcats bot list
 herdingcats chat assistant "Hello, help me plan my week"
 herdingcats run architect "Review this API design"
 herdingcats group chat engineering-team "Design a paginated orders API"
 ```
 
-## Create and share your own Bot
+> No Pi yet? Everything above still runs on the labeled DEMO runtime, so
+> you can explore Bots, delegation, tasks, and schedules token-free.
+
+## Examples
+
+Create and share your own Bot:
 
 ```sh
 herdingcats bot create --from-description "Senior Python engineer specializing in FastAPI"
@@ -50,15 +166,15 @@ herdingcats registry search python
 herdingcats bot install team/backend-engineer
 ```
 
-## Delegate between Bots
+Delegate between Bots:
 
 ```sh
-herdingcats run architect "Design the orders API"          # note the task id
+herdingcats run architect "Design the orders API"   # note the task id
 herdingcats delegate --from architect --to code-reviewer --task <id> "Review the design"
 herdingcats task list
 ```
 
-## Schedule recurring work
+Schedule recurring work:
 
 ```sh
 herdingcats schedule create --cron "0 9 * * 5" --bot weekly-reporter \
@@ -66,18 +182,145 @@ herdingcats schedule create --cron "0 9 * * 5" --bot weekly-reporter \
 herdingcats daemon
 ```
 
+A Bot definition is just files:
+
+```yaml
+# bots/backend-engineer/bot.yaml
+apiVersion: herdingcats/v1
+kind: Bot
+metadata:
+  id: backend-engineer
+  name: Backend Engineer
+  version: 1.0.0
+spec:
+  runtime:
+    type: pi
+    model: inherit        # reuse your Pi provider/model config
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills: [spring-boot, api-design, testing]
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  permissions:
+    read: allow
+    write: workspace
+    gitPush: ask
+    externalWrite: ask
+```
+
+## Built-in Bots
+
+| Bot | ID | What it does |
+|---|---|---|
+| General Assistant | `assistant` | Chat, writing, translation, brainstorming, research |
+| Software Architect | `architect` | System/API/DB design, ADRs, trade-offs, task decomposition |
+| UI/UX Designer | `uiux-designer` | UX, wireframes, design systems, accessibility |
+| Frontend Engineer | `frontend-engineer` | React / Next.js / TypeScript / Tailwind |
+| Python Engineer | `python-engineer` | FastAPI, SQLAlchemy, async, pytest |
+| Java Engineer | `java-engineer` | Spring Boot, JPA, Maven/Gradle, JUnit |
+| Airflow Engineer | `airflow-engineer` | DAGs, scheduling, backfills, idempotency |
+| Jira Project Manager | `jira-pm` | Jira Data Center: JQL, backlog, sprints, reports |
+| Weekly Reporter | `weekly-reporter` | Evidence-based weekly reports (zh-TW / en) |
+| Code Reviewer | `code-reviewer` | Independent diff review with severity + evidence |
+| Verification Engineer | `verification-engineer` | Test planning, acceptance checks, evidence |
+| Automation Bot | `automation` | Natural language → scheduled tasks & reminders |
+
+Built-in Groups: `engineering-team`, `python-fullstack-team`,
+`java-fullstack-team`, `data-engineering-team`,
+`project-management-team`, `design-quality-team`.
+
+## CLI overview
+
+```text
+herdingcats init | doctor | version | status | tui
+herdingcats bot list|show|create|clone|validate|export|import|install|remove
+herdingcats chat <bot> [message]        herdingcats run <bot> "<task>"
+herdingcats group list|show|create|chat
+herdingcats delegate --from <bot> --to <bot> --task <id> "<objective>"
+herdingcats task list|show|cancel|retry|fork|logs
+herdingcats host add|list|doctor|remove          # SSH hosts
+herdingcats registry add|list|search|sync        # Git registries
+herdingcats schedule create|list|pause|resume|run|history
+herdingcats memory add|search|list|export
+herdingcats usage | report weekly | jira doctor|search
+```
+
+Most commands support `--json` for automation. Exit codes: `0` ok,
+`1` error, `2` usage error.
+
+## Building from source
+
+```sh
+git clone https://github.com/ytingchou/herdingcats.git
+cd herdingcats
+go vet ./... && go test ./...
+./scripts/build.sh        # cross-compiles Windows + Linux into dist/
+```
+
+Go standard library only — zero external dependencies, so builds work
+offline and in restricted corporate environments.
+
 ## Documentation
 
-Start with [docs/getting-started.md](docs/getting-started.md) and
-[docs/create-your-first-bot.md](docs/create-your-first-bot.md).
-繁體中文：[README.zh-TW.md](README.zh-TW.md) ·
-[docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md)
+| Topic | Doc |
+|---|---|
+| Getting started | [docs/getting-started.md](docs/getting-started.md) · [繁中](docs/getting-started.zh-TW.md) |
+| Create your first Bot | [docs/create-your-first-bot.md](docs/create-your-first-bot.md) · [繁中](docs/create-your-first-bot.zh-TW.md) |
+| Bot configuration | [docs/bot-configuration.md](docs/bot-configuration.md) |
+| Bot Groups & communication | [docs/bot-groups.md](docs/bot-groups.md) · [docs/bot-communication.md](docs/bot-communication.md) |
+| Share your Bot / Git registry | [docs/share-your-bot.md](docs/share-your-bot.md) · [docs/git-registry.md](docs/git-registry.md) |
+| Herdr / Pi integration | [docs/herdr-integration.md](docs/herdr-integration.md) · [docs/pi-integration.md](docs/pi-integration.md) |
+| SSH hosts | [docs/ssh-hosts.md](docs/ssh-hosts.md) |
+| Memory & context | [docs/memory-and-context.md](docs/memory-and-context.md) |
+| Automation & weekly reports | [docs/automation.md](docs/automation.md) · [docs/weekly-reporter.md](docs/weekly-reporter.md) |
+| Jira Data Center | [docs/jira-data-center.md](docs/jira-data-center.md) |
+| Architecture & security | [docs/architecture.md](docs/architecture.md) · [docs/security.md](docs/security.md) |
+| Troubleshooting | [docs/troubleshooting.md](docs/troubleshooting.md) |
 
-## Status
+## Project status
 
-v0.1.0 vertical slice: CLI, 12 Bots, 6 Groups, durable tasks/messages,
-delegation limits, scheduler, Git registry, SSH host management, memory,
-weekly report, Jira Data Center read-only client, Pi RPC + Herdr adapters
-(capability-checked). See `.agent/STATUS.md` for the honest
-implemented / partial / not-implemented classification, and
-`docs/integration-contracts.md` for verified Herdr/Pi interfaces.
+**v0.1.0 — first vertical slice.** Implemented and tested: full CLI,
+12 Bots + 6 Groups, durable tasks/messages, delegation limits, scheduler,
+Git registry, SSH host management, memory, weekly report, Jira Data
+Center read-only client, Pi RPC + Herdr adapters (capability-checked,
+fake-fixture tested), Pi extension bridge.
+
+Honestly partial: full-screen TUI, remote worker lifecycle/reconnect,
+registry version pinning/rollback, Pi/OpenCode activity adapters for
+weekly reports. Live Pi/Herdr integration still needs validation on a
+machine where both are installed — HerdingCats reports that instead of
+faking it. See [`.agent/STATUS.md`](.agent/STATUS.md) for the full
+implemented / partial / not-implemented classification and
+[`ROADMAP.md`](ROADMAP.md) for what's next.
+
+## Contributing
+
+Issues and pull requests are welcome. Please read [`AGENTS.md`](AGENTS.md)
+first — the short version: never invent Herdr/Pi APIs (verify against the
+installed binary or docs), keep the Go stdlib-only rule, never put
+credentials in Bot definitions, label demo execution as DEMO, and run
+`go vet ./... && go test ./...` before submitting.
+
+## Security
+
+Bot definitions must never contain credentials — validation rejects
+credential literals, provider config stays in Pi, secrets are redacted
+from logs and reports, SSH host-key verification is preserved, and
+child Bots cannot exceed the original task's authorization. Details in
+[docs/security.md](docs/security.md).
+
+## License
+
+License to be decided by the project owner. Until a `LICENSE` file is
+added, all rights are reserved by default.
+
+---
+
+<div align="center">
+
+🐱 *HerdingCats — because your Bots were never going to herd themselves.*
+
+</div>

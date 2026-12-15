@@ -1,48 +1,306 @@
-# HerdingCats
+<div align="center">
+
+# 🐱 HerdingCats
 
 **管一群自主 AI Bot 就像趕貓。現在你有工具了。**
 
-你自己的 AI Bot 團隊，local-first、Git-native — 以 Herdr + Pi Coding Agent 打造。
+你自己的 AI Bot 團隊 — local-first、Git-native，
+以 [Herdr](https://github.com/herdrdev/herdr) + Pi Coding Agent 打造。
 
-HerdingCats 讓每位工程師建立、管理、分享與協調自己的持久 AI Bot：會把工作
-委派給前端／Python／Java 工程師的架構師、獨立的 code reviewer、驗證
-工程師、Jira 專案經理、週報 Bot、自動化 Bot — 內建 12 個 Bot 與 6 個
-Bot 群組，全部是可自訂的純檔案（`bot.yaml` + `SOUL.md` + `AGENTS.md`），
+[![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
+[![Status](https://img.shields.io/badge/status-v0.1.0%20vertical%20slice-orange)](#專案狀態)
+[![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
+
+[English](README.md) · [繁體中文](README.zh-TW.md) ·
+[快速上手](docs/getting-started.zh-TW.md) ·
+[建立你的第一個 Bot](docs/create-your-first-bot.zh-TW.md) ·
+[文件](#文件)
+
+</div>
+
+---
+
+HerdingCats 讓每位工程師建立、管理、分享與協調自己的持久 AI Bot 團隊：
+會把工作委派給前端／Python／Java 工程師的架構師、獨立的 code reviewer、
+驗證工程師、Jira 專案經理、週報 Bot、自動化 Bot — **內建 12 個 Bot 與
+6 個 Bot 群組**，全部以純檔案定義（`bot.yaml` + `SOUL.md` + `AGENTS.md`），
 可透過一般 Git repo 分享。
 
-- **Local-first、輕量：** 單一 Go 執行檔，不需要 Docker／Kubernetes／
-  Redis／PostgreSQL／SaaS／GPU／Electron；可在受限的企業網路與內部
-  Git mirror 使用。
-- **真實整合、誠實回報：** 互動 worker 在 Herdr 內跑 Pi TUI；headless
-  worker 用 Pi RPC（`pi --mode rpc`，JSONL）。`herdingcats doctor` 會實際
-  檢查 Git／Herdr／Pi／SSH，絕不假裝成功 — 沒有 Pi 時使用明確標示的
-  DEMO runtime，可完整體驗流程而不消耗 token。
-- **一切持久化：** 任務、Bot 間訊息、排程、記憶與稽核紀錄都存在
-  `~/.herdingcats`，重開機不遺失。
-- **安全委派：** 深度、循環、fan-out 與重複委派限制由程式強制執行，
-  不只是 prompt。Bot 定義禁止嵌入憑證；模型 provider 設定直接沿用 Pi。
+Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動、任務與訊息
+都持久保存，Bot 之間可以直接委派工作，不用你在終端機之間複製貼上。
+
+## 主要功能
+
+### 🤖 Bot 與 Bot 群組
+- **12 個內建 Bot** — 通用助理、架構師、UI/UX 設計師、前端／Python／
+  Java／Airflow 工程師、Jira PM、週報、code reviewer、驗證工程師、
+  自動化 Bot（見[下表](#內建-bot)）
+- **6 個內建 Bot 群組** — 工程團隊、Python/Java 全端、資料工程、
+  專案管理、設計與品質團隊
+- **四種建立方式** — 互動精靈、clone 現有 Bot、用自然語言描述生成、
+  從 Git registry 安裝；不用寫程式
+- **純檔案定義** — `bot.yaml` + `SOUL.md` + `AGENTS.md` + skills／範例，
+  含 schema 驗證與清楚的錯誤訊息
+
+### 🐈 多代理協作
+- **Bot 間委派** — Bot 把子任務交給另一個 Bot，對方需要時才啟動；
+  原 Bot 可繼續其他工作或等待
+- **持久訊息匯流排** — 直接／群組訊息、mention、review 請求、進度回報、
+  人工核准請求、去重
+- **程式強制的安全上限** — 委派深度、循環偵測、fan-out 上限、
+  防重複執行、重試限制，不是只靠 prompt
+- **Pi extension bridge** — Bot 可用 `list_bots`、`delegate_task`、
+  `request_review`、`report_progress`、`request_human` 等工具
+
+### ⚙️ 執行層：Herdr + Pi
+- **互動 Worker** — Pi TUI 跑在 Herdr workspace/pane 裡，你隨時可以
+  切進去接手對話
+- **Headless Worker** — Pi RPC 模式（`pi --mode rpc`，嚴格 JSONL），
+  結構化事件、取消、逾時、用量回報
+- **能力查核、絕不假裝** — `herdingcats doctor` 檢查 Git／Herdr／Pi／SSH；
+  沒有 Pi 時用明確標示的 **DEMO runtime** 評估完整流程，不消耗 token
+- **沿用你的 Pi 設定** — 既有 provider（含 LiteLLM）、model、extension、
+  skill 直接繼承；不要求複製憑證，Bot 定義裡寫入憑證字面值會被拒絕
+
+### 📋 任務、記憶與排程
+- **持久任務** — 強制狀態機（排隊 → 執行 → 等人工 → 驗證 → 完成／失敗）、
+  相依性、優先級、冪等鍵、fork／retry／cancel、稽核歷史
+- **持久記憶** — 全域／專案／Bot／群組／任務範圍，存在 LLM 歷史之外，
+  可搜尋、可匯出
+- **Cron 排程** — 支援時區（內建 Asia/Taipei）、暫停／恢復、
+  防錯過與防重複執行、執行歷史；不用 LLM 醒著看時鐘
+- **週報** — 依 HerdingCats 任務 + Git 證據生成，繁中／英文，
+  區分已實作／已測試／已驗證
+
+### 🌐 分享、主機與整合
+- **Git-native registry** — 用任何 Git repo 分享 Bot、群組與 skill
+  （GitHub、GitLab、內部鏡像、本機資料夾、離線）；搜尋、預覽、安裝、
+  匯出、匯入、lock file
+- **SSH 遠端主機** — 沿用既有 `~/.ssh/config`；能力發現與健康檢查，
+  保留 host key 驗證
+- **Jira Data Center** — 唯讀 client，能力偵測與分頁（JQL 搜尋）；
+  寫入操作預設先預覽再核准
+- **用量追蹤** — provider 有回報才顯示 token／成本；沒有就顯示
+  unavailable，絕不編造
+
+### 🔒 Local-first 設計
+- **單一 Go 執行檔、零相依** — 不需要 Docker、Kubernetes、Redis、
+  PostgreSQL、SaaS、GPU、Electron，也不需要中央伺服器
+- **受限企業網路可用** — 可從內部 Git 鏡像安裝；Windows 10/11 與
+  Linux x64
+- **可回復** — 狀態原子寫入 + 備份回復（`~/.herdingcats`）；
+  任務、訊息、排程、記憶重開機都在
+
+## 運作方式
+
+```mermaid
+flowchart LR
+    You([你]) --> CLI[HerdingCats CLI / TUI]
+    CLI --> Core[Bot · 群組 · 任務 · 訊息匯流排<br/>排程 · 記憶 · Registry]
+    Core -->|headless| RPC[Pi RPC worker]
+    Core -->|互動| Herdr[Herdr workspace / pane]
+    Herdr --> PiTUI[Pi TUI worker]
+    Core -->|SSH| Remote[遠端主機<br/>Herdr + Pi]
+    Core --> Git[(Git registry<br/>分享 Bot 與群組)]
+    RPC --> Delegate{委派給<br/>另一個 Bot}
+    PiTUI --> Delegate
+    Delegate --> Core
+```
+
+核心概念分開：**Bot** 是持久身分、**Task** 是持久工作單位、
+**Worker** 是執行實例、**Session** 是有界的模型對話、
+**Workspace** 是隔離的執行環境、**Bot Group** 是能溝通協作的團隊。
+
+## 系統需求
+
+| 元件 | 需要嗎 | 說明 |
+|---|---|---|
+| HerdingCats 執行檔 | ✅ | 單一執行檔，Windows/Linux x64 |
+| Git | ✅ | Worktree、registry、分享 |
+| Pi Coding Agent | 建議 | Headless RPC + 互動 TUI；沒有可用 DEMO runtime |
+| Herdr | 建議 | 在 workspace/pane 跑互動 Worker |
+| SSH | 選用 | 遠端 Worker；沿用既有 SSH 設定 |
+| Docker／DB／SaaS／GPU | ❌ 永遠不用 | Local-first 設計 |
 
 ## 快速開始
 
 ```sh
-git clone <repository-url> && cd herdingcats
-./install.sh            # Windows: .\install.ps1
-herdingcats init            # 安裝 12 個 Bot + 6 個群組到 ~/.herdingcats
-herdingcats doctor          # 檢查 Git / Herdr / Pi / SSH
+git clone https://github.com/ytingchou/herdingcats.git
+cd herdingcats
+./install.sh              # Windows: .\install.ps1
+
+herdingcats init          # 安裝 12 個 Bot + 6 個群組到 ~/.herdingcats
+herdingcats doctor        # 檢查 Git / Herdr / Pi / SSH
 herdingcats bot list
-herdingcats chat assistant "你好，幫我規劃這週工作"
-herdingcats group chat engineering-team "設計一個分頁訂單 API"
+herdingcats chat assistant "Hello, help me plan my week"
+herdingcats run architect "Review this API design"
+herdingcats group chat engineering-team "Design a paginated orders API"
 ```
 
-## 建立與分享自己的 Bot
+> 還沒裝 Pi？上面全部都能用標示 DEMO 的 runtime 跑，
+> 先把 Bot、委派、任務、排程摸熟，不花 token。
+
+## 範例
+
+建立與分享自己的 Bot：
 
 ```sh
-herdingcats bot create --from-description "專精 FastAPI 的資深 Python 工程師"
+herdingcats bot create --from-description "Senior Python engineer specializing in FastAPI"
 herdingcats bot clone assistant my-assistant
 herdingcats bot export my-assistant my-assistant.zip
 herdingcats registry add team ~/team-bots        # 或 Git URL
+herdingcats registry search python
 herdingcats bot install team/backend-engineer
 ```
 
-文件：[docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md) ·
-[docs/create-your-first-bot.zh-TW.md](docs/create-your-first-bot.zh-TW.md)
+Bot 之間委派：
+
+```sh
+herdingcats run architect "Design the orders API"   # 記下 task id
+herdingcats delegate --from architect --to code-reviewer --task <id> "Review the design"
+herdingcats task list
+```
+
+排程 recurring 工作：
+
+```sh
+herdingcats schedule create --cron "0 9 * * 5" --bot weekly-reporter \
+  --prompt "Summarize my engineering work this week" --tz Asia/Taipei
+herdingcats daemon
+```
+
+Bot 定義就是檔案：
+
+```yaml
+# bots/backend-engineer/bot.yaml
+apiVersion: herdingcats/v1
+kind: Bot
+metadata:
+  id: backend-engineer
+  name: Backend Engineer
+  version: 1.0.0
+spec:
+  runtime:
+    type: pi
+    model: inherit        # 沿用你的 Pi provider/model 設定
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills: [spring-boot, api-design, testing]
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  permissions:
+    read: allow
+    write: workspace
+    gitPush: ask
+    externalWrite: ask
+```
+
+## 內建 Bot
+
+| Bot | ID | 做什麼 |
+|---|---|---|
+| 通用助理 | `assistant` | 對話、寫作、翻譯、腦力激盪、研究 |
+| 軟體架構師 | `architect` | 系統／API／DB 設計、ADR、取捨分析、任務拆解 |
+| UI/UX 設計師 | `uiux-designer` | UX、wireframe、設計系統、無障礙 |
+| 前端工程師 | `frontend-engineer` | React / Next.js / TypeScript / Tailwind |
+| Python 工程師 | `python-engineer` | FastAPI、SQLAlchemy、async、pytest |
+| Java 工程師 | `java-engineer` | Spring Boot、JPA、Maven/Gradle、JUnit |
+| Airflow 工程師 | `airflow-engineer` | DAG、排程、backfill、冪等 |
+| Jira 專案經理 | `jira-pm` | Jira Data Center：JQL、backlog、sprint、報表 |
+| 週報 Bot | `weekly-reporter` | 有證據的週報（繁中／英文） |
+| Code Reviewer | `code-reviewer` | 獨立 diff review，含嚴重度與證據 |
+| 驗證工程師 | `verification-engineer` | 測試規劃、驗收檢查、證據 |
+| 自動化 Bot | `automation` | 自然語言 → 排程任務與提醒 |
+
+內建群組：`engineering-team`、`python-fullstack-team`、
+`java-fullstack-team`、`data-engineering-team`、
+`project-management-team`、`design-quality-team`。
+
+## CLI 一覽
+
+```text
+herdingcats init | doctor | version | status | tui
+herdingcats bot list|show|create|clone|validate|export|import|install|remove
+herdingcats chat <bot> [message]        herdingcats run <bot> "<task>"
+herdingcats group list|show|create|chat
+herdingcats delegate --from <bot> --to <bot> --task <id> "<objective>"
+herdingcats task list|show|cancel|retry|fork|logs
+herdingcats host add|list|doctor|remove          # SSH 主機
+herdingcats registry add|list|search|sync        # Git registry
+herdingcats schedule create|list|pause|resume|run|history
+herdingcats memory add|search|list|export
+herdingcats usage | report weekly | jira doctor|search
+```
+
+多數指令支援 `--json`。Exit codes：`0` 成功、`1` 錯誤、`2` 用法錯誤。
+
+## 從原始碼建置
+
+```sh
+git clone https://github.com/ytingchou/herdingcats.git
+cd herdingcats
+go vet ./... && go test ./...
+./scripts/build.sh        # 交叉編譯 Windows + Linux 到 dist/
+```
+
+只用 Go 標準函式庫 — 零外部相依，離線與受限企業環境都能建置。
+
+## 文件
+
+| 主題 | 文件 |
+|---|---|
+| 快速上手 | [docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md) · [EN](docs/getting-started.md) |
+| 建立第一個 Bot | [docs/create-your-first-bot.zh-TW.md](docs/create-your-first-bot.zh-TW.md) · [EN](docs/create-your-first-bot.md) |
+| Bot 設定 | [docs/bot-configuration.md](docs/bot-configuration.md) |
+| Bot 群組與溝通 | [docs/bot-groups.md](docs/bot-groups.md) · [docs/bot-communication.md](docs/bot-communication.md) |
+| 分享 Bot / Git registry | [docs/share-your-bot.md](docs/share-your-bot.md) · [docs/git-registry.md](docs/git-registry.md) |
+| Herdr / Pi 整合 | [docs/herdr-integration.md](docs/herdr-integration.md) · [docs/pi-integration.md](docs/pi-integration.md) |
+| SSH 主機 | [docs/ssh-hosts.md](docs/ssh-hosts.md) |
+| 記憶與 context | [docs/memory-and-context.md](docs/memory-and-context.md) |
+| 自動化與週報 | [docs/automation.md](docs/automation.md) · [docs/weekly-reporter.md](docs/weekly-reporter.md) |
+| Jira Data Center | [docs/jira-data-center.md](docs/jira-data-center.md) |
+| 架構與安全 | [docs/architecture.md](docs/architecture.md) · [docs/security.md](docs/security.md) |
+| 疑難排解 | [docs/troubleshooting.md](docs/troubleshooting.md) |
+
+## 專案狀態
+
+**v0.1.0 — 第一個垂直切片。** 已實作並測試：完整 CLI、12 Bot + 6 群組、
+持久任務／訊息、委派上限、排程、Git registry、SSH 主機管理、記憶、
+週報、Jira Data Center 唯讀 client、Pi RPC + Herdr adapter（能力查核、
+fake fixture 測試）、Pi extension bridge。
+
+誠實標示部分完成：全螢幕 TUI、遠端 Worker 生命週期／重連、
+registry 版本 pinning／rollback、週報的 Pi/OpenCode 活動 adapter。
+真實 Pi/Herdr 整合仍需在兩者都安裝的機器上驗證 — HerdingCats 會誠實
+回報，不假裝。完整分類見 [`.agent/STATUS.md`](.agent/STATUS.md)，
+下一步見 [`ROADMAP.md`](ROADMAP.md)。
+
+## 貢獻
+
+歡迎 issue 與 pull request。請先讀 [`AGENTS.md`](AGENTS.md) — 重點：
+不要發明 Herdr/Pi API（以安裝的 binary 或文件查證）、維持 Go
+stdlib-only、Bot 定義不放憑證、DEMO 執行要標示、提交前跑
+`go vet ./... && go test ./...`。
+
+## 安全
+
+Bot 定義絕不含憑證 — 驗證會拒絕憑證字面值，provider 設定留在 Pi，
+log 與報表自動遮罩，SSH host key 驗證保留，子 Bot 不能超出原任務授權。
+詳見 [docs/security.md](docs/security.md)。
+
+## 授權
+
+授權方式待專案擁有者決定。在加入 `LICENSE` 檔案之前，
+預設保留所有權利。
+
+---
+
+<div align="center">
+
+🐱 *HerdingCats — 因為你的 Bot 不會自己把自己趕好。*
+
+</div>
