@@ -8,7 +8,7 @@ git clone <repository-url> && cd herdingcats
 .\install.ps1         # Windows PowerShell
 ```
 
-企業／離線環境：從內部 Git mirror clone，或 sync `dist-v<version>` tag
+企業／離線環境：從內部 Git mirror clone 建置（dist tag 尚未發布）
 （只含預編譯 binary + README + SHA256SUMS）。執行前先驗證 checksum。
 
 ## 第一次執行

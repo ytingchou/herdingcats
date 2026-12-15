@@ -11,7 +11,7 @@ elif [ -f ./herdingcats-linux-amd64 ]; then
   cp ./herdingcats-linux-amd64 "$DEST/herdingcats"; chmod +x "$DEST/herdingcats"
 else
   echo "error: Go not found and no prebuilt herdingcats-linux-amd64 present." >&2
-  echo "Install Go, or sync the dist tag containing prebuilt binaries." >&2
+  echo "Install Go to build from source (no release/dist tag published yet), or ask the project owner for a prebuilt binary." >&2
   exit 1
 fi
 echo "Installed: $DEST/herdingcats"

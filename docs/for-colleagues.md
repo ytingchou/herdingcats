@@ -17,7 +17,7 @@ Prefer terminal? `herdingcats open` opens the same UI; bare
 ## 3 steps (terminal)
 
 ```sh
-# 1. Install (from the repo, or sync the dist tag)
+# 1. Install (clone the repo and build with Go; no release published yet)
 git clone https://github.com/ytingchou/herdingcats.git && cd herdingcats
 ./install.sh            # Windows: .\install.ps1
 

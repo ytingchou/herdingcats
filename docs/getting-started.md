@@ -9,7 +9,8 @@ git clone <repository-url> && cd herdingcats
 ```
 
 Corporate/offline: clone from your internal Git mirror, or sync the
-`dist-v<version>` tag which contains only prebuilt binaries + README +
+`dist-v<version>` tag (not published yet — build from source for now)
+which will contain only prebuilt binaries + README +
 SHA256SUMS (no source history). Verify checksums before running.
 
 ## First run

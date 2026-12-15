@@ -15,7 +15,7 @@
 ## 三步驟（終端機版）
 
 ```sh
-# 1. 安裝（clone repo，或 sync dist tag）
+# 1. 安裝（clone repo 後用 Go 建置；目前尚未發布 release）
 git clone https://github.com/ytingchou/herdingcats.git && cd herdingcats
 ./install.sh            # Windows: .\install.ps1
 

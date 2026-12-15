@@ -11,7 +11,7 @@ if (Get-Command go -ErrorAction SilentlyContinue) {
 } elseif (Test-Path .\herdingcats-windows-amd64.exe) {
     Copy-Item .\herdingcats-windows-amd64.exe $Exe -Force
 } else {
-    Write-Error "Go not found and no prebuilt herdingcats-windows-amd64.exe present. Install Go, or sync the dist tag."
+    Write-Error "Go not found and no prebuilt herdingcats-windows-amd64.exe present. Install Go to build from source (no release/dist tag published yet), or ask the project owner for a prebuilt binary."
     exit 1
 }
 Write-Host "Installed: $Exe"
