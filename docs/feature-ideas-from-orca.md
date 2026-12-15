@@ -83,3 +83,49 @@ corporate-network friendly.
   mobile app/emulator, dictation, computer-use desktop driving,
   cloud VMs. HerdingCats stays a lightweight terminal tool; Herdr
   provides panes, Pi provides the agent.
+
+## Round 2 (2026-12-15): more Orca ideas + original suggestions
+
+### Still worth taking from Orca
+- **Any-CLI-agent runtime (BYOA)**: generic command-template runtime so a
+  Bot can run on Pi today and another CLI agent tomorrow, capability-checked.
+- **Per-Bot MCP/tool config + access requests**: each Bot declares its
+  tools; new tool access goes through the needs-you inbox for approval.
+- **Publishable results**: task results as a self-contained HTML/Markdown
+  bundle you can open/share, not a path on the Bot's machine.
+- **Upcoming runs + attention state in status/TUI**: next schedule per
+  Bot, quiet Bots folded, blocked Bots highlighted (terminal attention ring).
+- **PR/check feedback loop**: failing CI checks or review comments become
+  follow-up tasks automatically (where network policy allows).
+- **Bot avatar/persona cards in the registry**: shareable identity cards
+  (name, mascot, soul summary, skills, permissions) for team registries.
+
+### Original suggestions (tailored to interrupt-driven, multi-project work)
+1. **Interrupt stack for Bots (ReturnStack bridge)**: urgent task preempts
+   a running Bot with a checkpoint; when done, the Bot resumes exactly
+   where it left off. Bots get the same anti-interruption protection as you.
+2. **Trust ladder / shadow mode**: a Bot starts propose-only; after N
+   human-approved successes it earns write access per project. Autonomy
+   is earned with evidence, revocable in one command.
+3. **Evidence gate**: no task completes without attached evidence (diff,
+   test output, or explicit "not tested"); verification Bot auto-reviews
+   before anything is mergeable.
+4. **Cost guardrail + model routing**: per-task/group/day token budgets,
+   cheap model first, escalate only on failure; stop before burning quota.
+5. **Patrol Bots (silent unless anomaly)**: scheduled checks for failed
+   Airflow DAGs, overdue Jira, stale branches — no news means no message.
+6. **Meeting-notes -> tasks**: paste notes, extract action items, draft
+   Jira issues and Bot assignments for approval.
+7. **Bot scorecard**: success rate, review-rejection rate, cost per
+   completed task per Bot; routing picks the Bot that actually delivers.
+8. **Focus mode / notification batching**: Bots batch non-urgent updates
+   into the inbox; only true blockers interrupt you.
+9. **Offline queue with ACK (FerryStack lesson)**: SSH disconnect queues
+   work; reconnect reconciles with acknowledgements, never duplicates.
+10. **Failure postmortem memory**: when a task fails review, draft a
+    lesson into Bot memory/AGENTS.md for human approval, so the same
+    mistake is not repeated.
+11. **Team standup**: morning briefing from the Bot team — overnight
+    results, blocked items, today's schedules, Jira highlights.
+12. **Dry-run plan mode**: Bot shows its plan + predicted diff scope
+    before writing; approve, edit, or reject from the inbox.
