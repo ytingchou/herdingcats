@@ -202,12 +202,24 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		ws.jobsAPI(w, r, path)
 		return
 	}
+	if path == "mcp" || strings.HasPrefix(path, "mcp/") {
+		ws.mcpAPI(w, r, path)
+		return
+	}
+	if path == "theme" || strings.HasPrefix(path, "theme/") {
+		ws.themeAPI(w, r, path)
+		return
+	}
 	if path == "help" {
 		ws.helpAPI(w, r)
 		return
 	}
 	if path == "team" || strings.HasPrefix(path, "team/") {
 		ws.teamAPI(w, r, path)
+		return
+	}
+	if path == "meetings" || strings.HasPrefix(path, "meetings/") {
+		ws.meetingsAPI(w, r, path)
 		return
 	}
 	if path == "home" || strings.HasPrefix(path, "home/") {
@@ -316,7 +328,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		}
 		text := req.Text
 		if len(req.Attachments) > 0 {
-			text += "\n\n[附件檔案，請讀取這些路徑作為上下文]\n" + strings.Join(req.Attachments, "\n")
+			text += attachmentNote(req.Attachments)
 		}
 		var bot *Bot
 		var groupID, label string

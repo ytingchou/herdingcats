@@ -604,6 +604,9 @@ func (a *app) syncInbox() int {
 		}
 		switch t.Status {
 		case "WaitingForHuman":
+			if t.Source == "meeting-action" {
+				continue // held high-risk meeting action: its meeting inbox item covers it
+			}
 			add(&InboxItem{Kind: "question", TaskID: t.ID, BotID: t.BotID,
 				Title: "Bot " + t.BotID + " is waiting for you",
 				Body:  truncate(t.Objective, 300), SourceKey: "waiting:" + t.ID})
@@ -711,6 +714,17 @@ func (a *app) cmdInbox(args []string) error {
 		}
 		if it.Status != "open" {
 			return fmt.Errorf("inbox item %s already %s", it.ID, it.Status)
+		}
+		if handled, m, msg, herr := a.handleMeetingInbox(it, args[0], false); handled {
+			if herr != nil {
+				return herr
+			}
+			a.printf("%s", msg)
+			if args[0] == "approve" && it.Kind == "meeting-proposal" && m != nil {
+				m = a.waitMeeting(m.ID, 35*time.Minute)
+				a.printMeeting(m)
+			}
+			return nil
 		}
 		var task *Task
 		if it.TaskID != "" {

@@ -88,6 +88,10 @@ func ParseBotYAML(data []byte, dir string) (*Bot, error) {
 		b.Thinking = "medium"
 	}
 	b.Skills = getStrSlice(spec, "skills")
+	b.MCPTools = getStrSlice(spec, "mcp_tools")
+	if len(b.MCPTools) == 0 {
+		b.MCPTools = getStrSlice(spec, "mcpTools")
+	}
 	exec := getMap(spec, "execution")
 	b.Capabilities = getStrSlice(exec, "requiredCapabilities")
 	// "none" placeholder means no required capabilities

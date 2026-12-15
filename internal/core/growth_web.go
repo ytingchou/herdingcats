@@ -6,6 +6,7 @@ package core
 
 import (
 	"encoding/json"
+	"strconv"
 	"io"
 	"net/http"
 	"strings"
@@ -20,7 +21,8 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 	a := ws.app
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	// Async execution paths manage their own locking.
-	if path == "growth/suggestions/approve" || strings.HasPrefix(path, "skills/") && strings.HasSuffix(path, "/run") {
+	if path == "growth/suggestions/approve" || path == "skills/mine" || path == "skills/draft/test" ||
+		strings.HasPrefix(path, "skills/") && strings.HasSuffix(path, "/run") {
 		ws.growthExecAPI(w, r, path, parts)
 		return
 	}
@@ -131,9 +133,12 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 	case len(parts) >= 3 && parts[0] == "bots" && parts[2] == "growth":
 		ws.botGrowthAPI(w, r, parts)
 	case path == "skills" && r.Method == "GET":
-		skills := a.store.State.LearnedSkills
-		if skills == nil {
-			skills = []*LearnedSkill{}
+		q := strings.ToLower(r.URL.Query().Get("q"))
+		skills := []*LearnedSkill{}
+		for _, sk := range a.store.State.LearnedSkills {
+			if q == "" || strings.Contains(strings.ToLower(sk.Name+" "+sk.WhenToUse+" "+sk.Steps), q) {
+				skills = append(skills, sk)
+			}
 		}
 		writeJSON(w, 200, skills)
 	case path == "skills/match" && r.Method == "GET":
@@ -163,6 +168,70 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 			return
 		}
 		writeJSON(w, 200, map[string]any{"ok": true, "skill": saved})
+	case path == "skills/timeline" && r.Method == "GET":
+		days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+		writeJSON(w, 200, a.conversationTimeline(r.URL.Query().Get("bot"), r.URL.Query().Get("topic"), days))
+	case path == "skills/suggestions" && r.Method == "GET":
+		writeJSON(w, 200, a.detectSkillPatterns())
+	case path == "skills/suggestions/dismiss" && r.Method == "POST":
+		var body struct {
+			Key string `json:"key"`
+		}
+		decodeBody(r, &body)
+		if a.store.State.SkillPatternDismissals == nil {
+			a.store.State.SkillPatternDismissals = map[string]bool{}
+		}
+		a.store.State.SkillPatternDismissals[body.Key] = true
+		a.store.Save()
+		writeJSON(w, 200, map[string]any{"ok": true})
+	case path == "skills/capture/status" && r.Method == "GET":
+		c := a.activeCapture(r.URL.Query().Get("bot"))
+		writeJSON(w, 200, map[string]any{"active": c != nil, "capture": c})
+	case path == "skills/capture/start" && r.Method == "POST":
+		var body struct {
+			Bot   string `json:"bot"`
+			Label string `json:"label"`
+		}
+		decodeBody(r, &body)
+		if body.Bot == "" {
+			writeJSON(w, 400, map[string]any{"error": "先選一位 Bot 再開始錄製"})
+			return
+		}
+		c := a.startCapture(body.Bot, body.Label)
+		writeJSON(w, 200, map[string]any{"ok": true, "capture": c,
+			"message": "🔴 錄製中：自然地跟 Bot 做完這件事，糾正也會被記成陷阱。完成後按停止。"})
+	case path == "skills/capture/stop" && r.Method == "POST":
+		var body struct {
+			Bot string `json:"bot"`
+		}
+		decodeBody(r, &body)
+		c, draft, err := a.stopCapture(body.Bot)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error(), "capture": c})
+			return
+		}
+		similar, score, diff := a.similarSkill(draft)
+		writeJSON(w, 200, map[string]any{"ok": true, "capture": c, "draft": draft,
+			"similar": similar, "similar_score": score, "diff": diff})
+	case path == "skills/merge" && r.Method == "POST":
+		var body struct {
+			ExistingID string       `json:"existing_id"`
+			Draft      LearnedSkill `json:"draft"`
+		}
+		decodeBody(r, &body)
+		ex := a.findSkill(body.ExistingID)
+		if ex == nil {
+			writeJSON(w, 404, map[string]any{"error": "找不到要合併的技能"})
+			return
+		}
+		merged := mergeSkillDraft(ex, &body.Draft)
+		saved, err := a.saveSkill(merged)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "skill": saved,
+			"message": "🎓 已合併進技能「" + saved.Name + "」v" + strconv.Itoa(saved.Version)})
 	default:
 		writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})
 	}
@@ -266,6 +335,119 @@ func (ws *webServer) growthExecAPI(w http.ResponseWriter, r *http.Request, path 
 		a.store.Save()
 		a.mu.Unlock()
 		writeJSON(w, 200, map[string]any{"ok": true, "job": job})
+		return
+	}
+	// skills/mine: extract a draft from selected turns / topic / range.
+	// Rule draft returns immediately; optional model refinement runs as
+	// an async job and the UI swaps it in only if it parses as JSON.
+	if path == "skills/mine" && r.Method == "POST" {
+		var body struct {
+			TaskIDs  []string `json:"task_ids"`
+			Bot      string   `json:"bot"`
+			Topic    string   `json:"topic"`
+			Days     int      `json:"days"`
+			UseModel bool     `json:"use_model"`
+			Source   string   `json:"source"`
+		}
+		decodeBody(r, &body)
+		a.mu.Lock()
+		var turns []*Task
+		if len(body.TaskIDs) > 0 {
+			turns = a.turnsByIDs(body.TaskIDs)
+		} else {
+			for _, turn := range a.conversationTimeline(body.Bot, body.Topic, body.Days) {
+				if t := a.store.FindTask(turn.TaskID); t != nil {
+					turns = append(turns, t)
+				}
+			}
+			if len(turns) > 30 {
+				turns = turns[len(turns)-30:]
+			}
+		}
+		source := body.Source
+		if source == "" {
+			source = "mine"
+		}
+		draft := extractSkillDraft(turns, source)
+		var similar *LearnedSkill
+		var score float64
+		var diff []string
+		if draft != nil {
+			similar, score, diff = a.similarSkill(draft)
+		}
+		aiOK := a.aiConfigured()
+		a.mu.Unlock()
+		if draft == nil {
+			writeJSON(w, 400, map[string]any{"error": "沒有選到對話。先勾選幾輪對話，或放寬主題/天數。"})
+			return
+		}
+		resp := map[string]any{"draft": draft, "similar": similar,
+			"similar_score": score, "diff": diff, "turns": len(turns),
+			"method": "rule", "ai_configured": aiOK}
+		if body.UseModel && aiOK && len(turns) > 0 {
+			botID := turns[len(turns)-1].BotID
+			if bot, err := FindBot(a.store.Home, botID); err == nil {
+				job, err := a.startJob(bot, modelRefinePrompt(draft, turns), "", "技能萃取",
+					execOptions{source: "skill-mine", route: "cheap-first"}, "")
+				if err == nil {
+					resp["job_id"] = job.ID
+					resp["method"] = "rule+model-pending"
+					resp["message"] = "規則草稿先給你看，AI 精修中，完成會自動換上（失敗就用規則版）。"
+				}
+			}
+		} else if body.UseModel && !aiOK {
+			resp["message"] = "還沒連 AI，先用規則萃取草稿（連上 AI 後可以再精修）。"
+		}
+		writeJSON(w, 200, resp)
+		return
+	}
+	// skills/draft/test: test-run an unsaved draft on a sample input.
+	if path == "skills/draft/test" && r.Method == "POST" {
+		var body struct {
+			Draft  LearnedSkill      `json:"draft"`
+			Bot    string            `json:"bot"`
+			Sample string            `json:"sample"`
+			Inputs map[string]string `json:"inputs"`
+		}
+		decodeBody(r, &body)
+		inputs := body.Inputs
+		if inputs == nil {
+			inputs = map[string]string{}
+		}
+		if body.Sample != "" {
+			inputs["input"] = body.Sample
+			inputs["topic"] = body.Sample
+		}
+		for _, in := range body.Draft.Inputs {
+			if inputs[in.Name] == "" {
+				inputs[in.Name] = body.Sample
+			}
+		}
+		prompt, err := renderSkillPrompt(&body.Draft, inputs)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		botID := body.Bot
+		if botID == "" && len(body.Draft.BotIDs) > 0 {
+			botID = body.Draft.BotIDs[0]
+		}
+		if botID == "" {
+			botID = "assistant"
+		}
+		bot, err := FindBot(a.store.Home, botID)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		job, err := a.startJob(bot, prompt, "", "技能試跑",
+			execOptions{source: "skill-test", useCurrentProject: true}, "")
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
+			return
+		}
+		writeJSON(w, 202, map[string]any{"ok": true, "job_id": job.ID,
+			"message": "🧪 試跑中，完成後顯示結果，滿意再存。"})
 		return
 	}
 	// skills/{id}/run

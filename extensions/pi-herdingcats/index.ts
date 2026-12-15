@@ -73,6 +73,17 @@ const TOOLS: Record<string, { description: string; run: (p: any) => Promise<stri
     description: "Publish an artifact note (file path reference) as a message. Params: {from,to,path}",
     run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", String(p.to), `[artifact] ${String(p.path)}`]),
   },
+  mcp_list: {
+    description: "List MCP tools available to a Bot (shared pool, per-Bot allowlist applied). Params: {bot}",
+    run: (p) => runHerdingCats(["mcp", "tools", ...(p.bot ? ["--bot", String(p.bot)] : [])]),
+  },
+  mcp_call: {
+    description: "Call an MCP tool. Params: {bot,server,tool,args?,approved_id?}. Destructive-looking tools need human approval unless the Bot is autonomous: on needs_approval, ask the user to approve in the needs-you inbox, then retry with approved_id.",
+    run: (p) => runHerdingCats(["mcp", "call", String(p.server), String(p.tool),
+      ...(p.bot ? ["--bot", String(p.bot)] : []),
+      "--args-json", JSON.stringify(p.args ?? {}),
+      ...(p.approved_id ? ["--approved", String(p.approved_id)] : [])]),
+  },
   read_artifact: {
     description: "List recent messages/artifacts. (message log is the artifact index.)",
     run: () => runHerdingCats(["message", "list"]),

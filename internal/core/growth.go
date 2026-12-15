@@ -774,6 +774,13 @@ func (a *app) saveSkill(sk *LearnedSkill) (*LearnedSkill, error) {
 			return nil, fmt.Errorf("找不到技能 %s", sk.ID)
 		}
 		ex.Name, ex.WhenToUse, ex.Verification, ex.Inputs = sk.Name, sk.WhenToUse, sk.Verification, sk.Inputs
+		ex.OutputFormat, ex.Pitfalls, ex.Examples = sk.OutputFormat, sk.Pitfalls, sk.Examples
+		if len(sk.Provenance) > 0 {
+			ex.Provenance = dedupeStrings(append(ex.Provenance, sk.Provenance...))
+		}
+		if sk.Source != "" {
+			ex.Source = sk.Source
+		}
 		if len(sk.BotIDs) > 0 {
 			ex.BotIDs = sk.BotIDs
 		}
@@ -795,7 +802,26 @@ func (a *app) saveSkill(sk *LearnedSkill) (*LearnedSkill, error) {
 		return sk, err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# 技能：%s\n\n## 什麼時候用\n%s\n\n## 步驟\n%s\n\n## 驗證\n%s\n", sk.Name, sk.WhenToUse, sk.Steps, sk.Verification)
+	fmt.Fprintf(&b, "# 技能：%s\n\n## 什麼時候用\n%s\n\n## 步驟\n%s\n", sk.Name, sk.WhenToUse, sk.Steps)
+	if sk.OutputFormat != "" {
+		fmt.Fprintf(&b, "\n## 輸出格式\n%s\n", sk.OutputFormat)
+	}
+	if len(sk.Pitfalls) > 0 {
+		b.WriteString("\n## 陷阱（之前糾正過的）\n")
+		for _, pf := range sk.Pitfalls {
+			fmt.Fprintf(&b, "- %s\n", pf)
+		}
+	}
+	if len(sk.Examples) > 0 {
+		b.WriteString("\n## 範例\n")
+		for _, ex := range sk.Examples {
+			fmt.Fprintf(&b, "- 輸入：%s\n  輸出：%s\n", ex.Input, ex.Output)
+		}
+	}
+	fmt.Fprintf(&b, "\n## 驗證\n%s\n", sk.Verification)
+	if len(sk.Provenance) > 0 {
+		fmt.Fprintf(&b, "\n<!-- 來源對話任務：%s -->\n", strings.Join(sk.Provenance, ", "))
+	}
 	if len(sk.Inputs) > 0 {
 		b.WriteString("\n## 輸入\n")
 		for _, in := range sk.Inputs {
@@ -841,7 +867,14 @@ func (a *app) matchSkills(text string) []*LearnedSkill {
 
 // renderSkillPrompt fills {{input}} placeholders.
 func renderSkillPrompt(sk *LearnedSkill, inputs map[string]string) (string, error) {
-	prompt := fmt.Sprintf("請用技能「%s」完成這件事。\n\n## 步驟\n%s\n\n## 驗證\n%s", sk.Name, sk.Steps, sk.Verification)
+	prompt := fmt.Sprintf("請用技能「%s」完成這件事。\n\n## 步驟\n%s", sk.Name, sk.Steps)
+	if sk.OutputFormat != "" {
+		prompt += "\n\n## 輸出格式\n" + sk.OutputFormat
+	}
+	if len(sk.Pitfalls) > 0 {
+		prompt += "\n\n## 陷阱（之前糾正過，不要重犯）\n- " + strings.Join(sk.Pitfalls, "\n- ")
+	}
+	prompt += "\n\n## 驗證\n" + sk.Verification
 	for _, in := range sk.Inputs {
 		v := inputs[in.Name]
 		if v == "" {
@@ -879,6 +912,7 @@ func (a *app) runSkill(sk *LearnedSkill, botID string, inputs map[string]string,
 		forceDemo: forceDemo, source: "skill", useCurrentProject: true,
 	})
 	sk.Runs++
+	sk.LastUsedAt = time.Now()
 	if runErr == nil && t != nil && t.Status == "Completed" {
 		sk.Success++
 	} else {

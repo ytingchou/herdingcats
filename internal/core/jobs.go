@@ -775,8 +775,43 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 			return
 		}
 		text := req.Text
+		// /skill <名稱或id> <輸入>：在對話中直接套用技能。
+		if strings.HasPrefix(text, "/skill ") || strings.HasPrefix(text, "/技能 ") {
+			rest := strings.TrimSpace(strings.SplitN(text, " ", 2)[1])
+			name, sample, _ := strings.Cut(rest, " ")
+			a.mu.Lock()
+			sk := a.findSkill(name)
+			if sk == nil {
+				for _, cand := range a.store.State.LearnedSkills {
+					if strings.HasPrefix(cand.Name, name) {
+						sk = cand
+						break
+					}
+				}
+			}
+			if sk != nil {
+				inputs := map[string]string{"input": sample, "topic": sample}
+				for _, in := range sk.Inputs {
+					inputs[in.Name] = sample
+				}
+				if prompt, perr := renderSkillPrompt(sk, inputs); perr == nil {
+					text = prompt
+					if req.Bot == "" && len(sk.BotIDs) > 0 {
+						req.Bot = sk.BotIDs[0]
+					}
+					sk.Runs++
+					sk.LastUsedAt = time.Now()
+					a.store.Save()
+				}
+			}
+			a.mu.Unlock()
+			if sk == nil {
+				writeJSON(w, 400, map[string]any{"error": "找不到技能「" + name + "」，到「🎓 技能工坊」看技能清單"})
+				return
+			}
+		}
 		if len(req.Attachments) > 0 {
-			text += "\n\n[附件檔案，請讀取這些路徑作為上下文]\n" + strings.Join(req.Attachments, "\n")
+			text += attachmentNote(req.Attachments)
 		}
 		kind := "ask"
 		if req.Group != "" {

@@ -154,6 +154,23 @@ func (ws *webServer) inboxActionAPI(w http.ResponseWriter, r *http.Request, path
 		writeJSON(w, 400, map[string]any{"error": fmt.Sprintf("這個事項已經處理過了（%s）", it.Status)})
 		return
 	}
+	if it.Kind == "meeting-proposal" || it.Kind == "meeting-escalation" {
+		a.mu.Unlock()
+		handled, m, msg, herr := a.handleMeetingInbox(it, action, true)
+		if handled {
+			if herr != nil {
+				writeJSON(w, 400, map[string]any{"error": friendlyError(herr)})
+				return
+			}
+			out := map[string]any{"ok": true, "message": msg}
+			if m != nil {
+				out["meeting_id"] = m.ID
+			}
+			writeJSON(w, 200, out)
+			return
+		}
+		a.mu.Lock()
+	}
 	var task *Task
 	if it.TaskID != "" {
 		task = a.store.FindTask(it.TaskID)

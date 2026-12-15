@@ -8,14 +8,14 @@ const webHTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HerdingCats 貓咪團隊</title>
 <style>
-:root{--bg:#f6f4ef;--sidebar:#efece5;--surface:#fffdfa;--surface2:#f3efe7;--ink:#26221d;--muted:#7c7468;--accent:#d96c2c;--accent-ink:#fff;--green:#2d9d78;--red:#d9534f;--amber:#e0a32e;--line:#e4ddd1;--shadow:0 1px 2px rgba(60,45,25,.06),0 8px 24px rgba(60,45,25,.07);--shadow-lg:0 12px 40px rgba(40,30,15,.22);--r:14px;--r-sm:10px;--focus:#d96c2c}
+:root{--font-scale:1;--sidebar-w:264px;--avatar-scale:1;--bg:#f6f4ef;--sidebar:#efece5;--surface:#fffdfa;--surface2:#f3efe7;--ink:#26221d;--muted:#7c7468;--accent:#d96c2c;--accent-ink:#fff;--green:#2d9d78;--red:#d9534f;--amber:#e0a32e;--line:#e4ddd1;--shadow:0 1px 2px rgba(60,45,25,.06),0 8px 24px rgba(60,45,25,.07);--shadow-lg:0 12px 40px rgba(40,30,15,.22);--r:14px;--r-sm:10px;--focus:#d96c2c}
 html[data-theme=dark]{--bg:#171512;--sidebar:#1e1b17;--surface:#23201b;--surface2:#2b2721;--ink:#f0eadf;--muted:#a79c8c;--accent:#e8843f;--line:#38322a;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);--shadow-lg:0 12px 40px rgba(0,0,0,.6)}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);font-size:16.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body{margin:0;font-size:calc(16.5px * var(--font-scale,1));font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
 #app{display:flex;height:100vh;height:100dvh;overflow:hidden}
 /* ---------- Sidebar ---------- */
-#sidebar{width:264px;flex:none;background:var(--sidebar);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 14px 12px;overflow-y:auto;z-index:40}
+#sidebar{width:var(--sidebar-w,264px);flex:none;background:var(--sidebar);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 14px 12px;overflow-y:auto;z-index:40}
 .logo{display:flex;align-items:center;gap:10px;padding:2px 8px 14px}
 .logo .mark{font-size:30px;line-height:1}
 .logo b{font-size:19px;letter-spacing:.2px;display:block}
@@ -81,10 +81,15 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2.5px soli
 .item button{margin:6px 6px 0 0}
 .item.triageSel{outline:2.5px solid var(--focus);outline-offset:1px}
 .hint{color:var(--muted);font-size:13.5px}
-#mention{position:relative}
-#mentionList{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);z-index:9;min-width:260px;display:none;box-shadow:var(--shadow-lg);overflow:hidden}
-#mentionList div{padding:11px 15px;cursor:pointer;font-size:15.5px}
-#mentionList div:hover{background:var(--surface2)}
+.composerWrap{position:relative}
+.mentionList{position:absolute;left:0;right:0;top:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);z-index:30;min-width:260px;display:none;box-shadow:var(--shadow-lg);overflow:hidden;max-height:320px;overflow-y:auto}
+.mentionList div{padding:11px 15px;cursor:pointer;font-size:15.5px}
+.mentionList div:hover,.mentionList div.sel{background:var(--surface2)}
+.mentionList small{color:var(--muted)}
+.attachChips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.attachChip{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 12px;font-size:14px;max-width:100%}
+.attachChip img{width:44px;height:44px;object-fit:cover;border-radius:8px}
+.attachChip button{min-height:32px;padding:2px 10px;font-size:13px}
 img.preview{max-width:220px;border-radius:12px;margin:8px 0}
 input[type=text],input[type=password],input[type=url]{width:100%;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);font-family:inherit;margin:6px 0 13px;background:var(--surface);color:var(--ink)}
 select{font-family:inherit}
@@ -157,6 +162,57 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
  .bubble{max-width:94%}
 }
 
+
+
+/* ---------- Customization + office mod ---------- */
+body.density-compact .item,body.density-compact .zone,body.density-compact .card{padding:10px 12px;margin:7px 0}
+body.density-compact main{padding-top:12px}
+body.density-compact .tabs button{min-height:34px;padding:6px 10px}
+body.layout-list .zones{grid-template-columns:1fr}
+body.layout-list .cards{grid-template-columns:1fr}
+body.anim-none *{animation:none!important}
+#customBar{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin:0 0 16px;box-shadow:var(--shadow)}
+#customBar .row input{flex:1;min-width:200px;margin:0}
+.presetGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:13px;margin:13px 0}
+.presetCard{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface);box-shadow:var(--shadow)}
+.presetCard .swatches{display:flex;gap:6px;margin:9px 0}
+.presetCard .sw{width:26px;height:26px;border-radius:8px;border:1px solid var(--line)}
+.presetCard textarea{min-height:56px;font-size:14px;padding:9px 11px}
+.presetCard button{width:100%;margin-top:9px}
+#officeScene{display:none;border:1px solid var(--line);border-radius:20px;overflow:hidden;margin:0 0 18px;box-shadow:var(--shadow);background:var(--surface)}
+#officeScene.on{display:block}
+.officeHead{display:flex;gap:9px;align-items:center;padding:10px 14px;flex-wrap:wrap}
+.officeHead b{font-size:17px}
+#officeWrap{position:relative;background:#d9c7a7}
+#officeCanvas{display:block;width:100%;height:560px;touch-action:none;cursor:grab}
+#officeCanvas:active{cursor:grabbing}
+.officeTools{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.officeTools button{padding:6px 11px;min-height:34px;background:rgba(255,253,250,.94);color:#26221d}
+#officeHint{position:absolute;left:10px;bottom:10px;background:rgba(30,25,18,.72);color:#fff8ec;border-radius:999px;padding:4px 12px;font-size:12.5px;pointer-events:none}
+@media(max-width:640px){#officeCanvas{height:430px}}
+body.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono TC",monospace}
+body.font-serif{font-family:Georgia,"Songti TC","PMingLiU",serif}
+
+
+/* ---------- Bot meetings ---------- */
+#meetingRoom{margin-top:16px}
+.phaseBar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.phaseChip{background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:14px;color:var(--muted)}
+.phaseChip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.meetSeats{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+.seat{display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;min-width:104px;box-shadow:var(--shadow);text-align:center}
+.seat small{color:var(--muted);font-size:12.5px}
+.seat.speaking{border-color:var(--accent);outline:2.5px solid var(--accent);transform:translateY(-3px)}
+.seat .voteBadge{font-size:13px;font-weight:700}
+#meetingSpeeches{max-height:520px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.meetSpeech{display:flex;gap:11px;margin:12px 0;align-items:flex-start}
+.meetSpeech .bubble{margin:0;max-width:88%}
+.meetSpeech.latest .bubble{outline:2px solid var(--accent)}
+.meetSpeech .who{font-weight:700;font-size:14.5px}
+.meetSpeech .ph{color:var(--muted);font-size:12.5px;margin-left:7px}
+.riskHigh{color:var(--red);font-weight:700}
+.riskLow{color:var(--green);font-weight:700}
+
 /* ---------- Cat helper ---------- */
 #catBtn{position:fixed;right:22px;bottom:22px;z-index:90;width:62px;height:62px;border-radius:50%;font-size:32px;padding:0;background:var(--surface);border:1.5px solid var(--accent);box-shadow:var(--shadow-lg);animation:catBounce 2.6s ease-in-out infinite}
 #catBtn:hover{filter:none;transform:scale(1.07)}
@@ -199,12 +255,14 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
 <button aria-label="導覽" id="tab-home" class="on" onclick="show('home')">🏠 首頁</button>
 <button aria-label="導覽" id="tab-chat" onclick="show('chat')">💬 對話</button>
 <button aria-label="導覽" id="tab-team" onclick="show('team')">👥 團隊協作</button>
+<button aria-label="導覽" id="tab-meetings" onclick="show('meetings')">🗣️ Bot 會議</button>
 <button aria-label="導覽" id="tab-goals" onclick="show('goals')">🎯 目標</button>
 <button aria-label="導覽" id="tab-inbox" onclick="show('inbox')">🔔 需要你</button>
 <button aria-label="導覽" id="tab-tasks" onclick="show('tasks')">📋 任務</button>
 <button aria-label="導覽" id="tab-projects" onclick="show('projects')">📁 專案</button>
 <button aria-label="導覽" id="tab-triggers" onclick="show('triggers')">⚡ 觸發器</button>
 <button aria-label="導覽" id="tab-artifacts" onclick="show('artifacts')">📦 成果庫</button>
+<button aria-label="導覽" id="tab-skills" onclick="show('skills')">🎓 技能工坊</button>
 <button aria-label="導覽" id="tab-cost" onclick="show('cost')">💰 成本中心</button>
 <button aria-label="導覽" id="tab-settings" onclick="show('settings')">⚙️ 設定</button>
 </div>
@@ -248,11 +306,43 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
 </div>
 
 <section id="view-home">
+<div id="customBar">
+<div class="row"><b>🎨 換個樣子</b><span class="hint">一句話改整個首頁版面與風格，立刻生效</span>
+<span style="flex:1"></span>
+<button class="secondary" onclick="toggleOffice()" id="officeToggle">🏢 辦公室場景</button>
+<button class="secondary" onclick="openThemeGuide()" aria-label="客製化引導">？引導</button></div>
+<div class="row" style="margin-top:10px">
+<input type="text" id="themePrompt" placeholder="例如：深海夜晚、卡片大一點、辦公室場景（或：貓咪咖啡館）" aria-label="主題 prompt">
+<button class="green" onclick="applyThemePrompt()">✨ 套用</button>
+<button class="secondary" onclick="openPresetGallery()">🖼️ 預設畫廊</button>
+<button class="secondary" onclick="undoTheme()">↩️ 復原</button>
+<button class="secondary" onclick="resetTheme()">🐱 重置</button>
+</div>
+<div class="chips">
+<button class="chip" onclick="themeChip('貓咪咖啡館')">☕ 貓咪咖啡館</button>
+<button class="chip" onclick="themeChip('太空站控制台')">🚀 太空站</button>
+<button class="chip" onclick="themeChip('深海夜晚、緊湊、辦公室場景')">🌊 深海夜晚</button>
+<button class="chip" onclick="themeChip('海邊小屋辦公室、白天場景')">🏖️ 海邊小屋</button>
+<button class="chip" onclick="themeChip('遊戲任務板')">🎮 遊戲任務板</button>
+<button class="chip" onclick="themeChip('使用 Muse 風格')">🐱 Muse 風格</button>
+<button class="chip" onclick="themeChip('使用 Grok Bot 風格')">⚡ Grok Bot 風格</button>
+<button class="chip" onclick="themeChip('使用 Orca 風格')">🐋 Orca 風格</button>
+<button class="chip" onclick="themeChip('使用 herdr app 風格')">⌨️ herdr app 風格</button>
+</div>
+<div id="themeMsg" class="hint"></div>
+</div>
+<div id="officeScene" data-variant="office" aria-label="Bot 辦公室地圖">
+<div class="officeHead"><b id="officeTitle">🏢 Bot 辦公室</b><span class="hint" id="officeSub">俯視地圖：Bot 會走動、工作、開會，狀態是真的</span>
+<span style="flex:1"></span><button class="secondary" onclick="officeFit()">🎯 全圖</button><button class="secondary" onclick="toggleOffice()">📋 經典版面</button></div>
+<div id="officeWrap"><canvas id="officeCanvas" aria-label="辦公室地圖，點 Bot 開對話，點會議室看會議"></canvas>
+<div id="officeHint">拖曳平移 · 滾輪縮放 · 點 Bot 聊聊 · 點會議室看會議</div>
+<div class="officeTools"><button onclick="officeZoom(1.2)" aria-label="放大">＋</button><button onclick="officeZoom(0.83)" aria-label="縮小">－</button><button onclick="officeFit()">全圖</button></div></div>
+</div>
 <div class="askbox">
 <label for="askText" style="font-size:23px;font-weight:700">想請 Bot 團隊幫什麼忙？用中文打就好</label>
-<div id="mention">
-<textarea id="askText" placeholder="例如：幫我修登入逾時的 bug"></textarea>
-<div id="mentionList"></div>
+<div class="composerWrap">
+<textarea id="askText" placeholder="例如：幫我修登入逾時的 bug（打 @ 可以選 Bot 交棒）"></textarea>
+<div class="mentionList" id="mentionList" role="listbox" aria-label="選擇 Bot"></div>
 </div>
 <div class="chips">
 <button class="chip" onclick="chip('幫我修這個 bug：')">🔧 修 bug</button>
@@ -261,12 +351,12 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
 <button class="chip" onclick="chip('幫我設計一個 API：')">🏗️ 設計 API</button>
 <button class="chip" onclick="chip('review 我的 code，找問題')">🔍 review 我的 code</button>
 </div>
-<div id="attachArea"></div>
-<button class="secondary" onclick="document.getElementById('fileInput').click()">📎 附加檔案</button>
-<input type="file" id="fileInput" style="display:none">
+<div class="attachChips" id="attachArea"></div>
+<button class="secondary" onclick="document.getElementById('fileInput').click()">📎 附加檔案/圖片</button>
+<input type="file" id="fileInput" multiple style="display:none">
 <button onclick="sendAsk()">送出 ➤</button>
 <button class="secondary" onclick="sendChief()">🧭 交給統籌分派</button>
-<div class="hint">Enter 送出（中文選字時不會誤送），Shift+Enter 換行。可以拖放檔案或直接貼上圖片。</div>
+<div class="hint">Enter 送出（中文選字時不會誤送），Shift+Enter 換行。可以拖放檔案、直接貼上圖片（Ctrl+V），或打 @ 選 Bot。圖片會以檔案路徑交給 Bot，模型能不能看圖取決於它是否支援視覺。</div>
 </div>
 <div id="homeBanner"></div>
 <h2>Bot 團隊狀態</h2>
@@ -284,7 +374,8 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
 <div id="briefingList"><div class="item">巡視中…</div></div>
 <div id="candidateList"></div>
 <h2>🎓 學會的技能</h2>
-<div class="hint">任務成功後按「存成技能」，下次同類的事一鍵重做，也可以分享給同事。</div>
+<div id="skillPatternStrip"></div>
+<div class="hint">技能從連續對話裡萃取：在「🎓 技能工坊」勾選多輪對話、或聊天時按「錄製技能」，下次同類的事一鍵重做，也可以分享給同事。<button class="secondary" onclick="show('skills')">🎓 打開技能工坊</button></div>
 <div id="skillList"><div class="item">還沒有技能。</div></div>
 <h2>Bot 團隊（點一位直接聊）</h2>
 <button class="green" onclick="openWizard()" style="margin-bottom:14px">✨ 建立新 Bot（用中文描述就好）</button>
@@ -314,9 +405,18 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
 <div id="ctxResult"></div></div>
 <div id="messages"></div>
 <div class="progress" id="progress"></div><div id="jobBar"></div><div id="stuckArea"></div>
+<div class="row"><button class="secondary" id="captureBtn" onclick="toggleCapture()">⏺️ 開始錄製技能</button>
+<span class="hint" id="captureHint">錄製後自然地跟 Bot 做完一件事，停止後自動整理成技能（糾正會變成陷阱提醒）。</span></div>
+<div id="skillChips" class="chips"></div>
 <div class="askbox">
+<div class="composerWrap">
 <textarea id="chatText" placeholder="繼續問，或 @ 某位 Bot 交棒…"></textarea>
-<div class="hint">Enter 送出（選字中不會誤送），Shift+Enter 換行，輸入 @ 可以選 Bot。</div>
+<div class="mentionList" id="chatMentionList" role="listbox" aria-label="選擇 Bot"></div>
+</div>
+<div class="attachChips" id="chatAttachArea"></div>
+<div class="hint">Enter 送出（選字中不會誤送），Shift+Enter 換行，輸入 @ 可以選 Bot（中文名或 id 都可搜尋），/skill 技能名稱 輸入 直接套用技能。可以貼上圖片（Ctrl+V）、拖放或附加檔案；圖片以路徑交給 Bot，模型能不能看圖取決於視覺支援。</div>
+<button class="secondary" onclick="document.getElementById('chatFileInput').click()">📎 附加檔案/圖片</button>
+<input type="file" id="chatFileInput" multiple style="display:none">
 <button onclick="sendChat()">送出 ➤</button>
 </div>
 </section>
@@ -392,10 +492,59 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
 <div class="hint">Enter 送出（中文選字時不會誤送）。@某位 Bot 只調整它；不 @ 則是全隊調整；「@bot 新增…」會加一個任務。</div>
 <div id="teamSummary"></div></div>
 <h3>最近的團隊執行</h3><div id="teamHistory"></div></section>
+
+<section id="view-meetings" style="display:none"><h2>🗣️ Bot 會議：自主討論、投票、決策</h2>
+<div class="hint">給一個議題，Bot 們會自己開會：主席開場 → 各自提案 → 互相批判 → 修訂 → 投票 → 決策。低風險行動自動建立任務執行，高風險（刪除/花費/對外/正式環境）先進「需要你」等你核准。你可以隨時插話、停止或否決。DEMO 練習模式的發言會標示 DEMO 模擬。</div>
+<div class="askbox">
+<label>會議議題</label>
+<textarea id="meetingTopic" placeholder="例如：要不要把登入逾時從 30 分鐘改成 8 小時？"></textarea>
+<div class="row"><input type="text" id="meetingBots" placeholder="參加者 bot id（逗號分隔，留空自動挑相關 Bot）" style="flex:2">
+<select id="meetingChair" style="flex:1;font-size:16px;padding:11px;border-radius:12px" aria-label="會議主席"></select>
+<input type="text" id="meetingRounds" value="1" style="width:90px" aria-label="批判修訂輪數"></div>
+<div class="hint">右邊數字是批判＋修訂輪數（1–3，越多越花 token）。主席預設統籌 Chief of Staff。</div>
+<button class="green" onclick="startMeetingUI()">🚀 開始會議（即時觀看）</button>
+<button class="secondary" onclick="proposeMeetingUI()">🤖 請 Bot 提議開會（先進需要你核准）</button>
+<div id="meetingStartResult"></div></div>
+<div id="meetingRoom" style="display:none">
+<h3 id="meetingTitle"></h3>
+<div class="phaseBar" id="meetingPhases"></div>
+<div class="meetSeats" id="meetingSeats"></div>
+<div id="meetingTally"></div>
+<h3>💡 提案</h3><div class="board" id="meetingProposals"></div>
+<h3>💬 發言（即時）</h3><div id="meetingSpeeches"></div>
+<div id="meetingDecision"></div>
+<h3>✅ 行動項目</h3><div id="meetingActions"></div>
+<textarea id="meetingSay" placeholder="隨時插話：下一位發言的 Bot 會看到並回應" style="min-height:64px"></textarea>
+<div class="row"><button onclick="sendMeetingInterject()">送出插話 ➤</button>
+<button class="secondary" onclick="meetingAct('stop')">🛑 停止會議</button>
+<button class="secondary" onclick="meetingAct('veto')">🚫 否決決策行動</button></div>
+<div class="hint">否決會取消尚未執行的行動任務；已完成的行動不會自動還原。</div>
+</div>
+<h3>過去的會議（點開重播紀錄）</h3><div id="meetingHistory"></div></section>
 <section id="view-artifacts" style="display:none"><h2>📦 成果庫：Bot 的工作成果都在這裡</h2>
 <div class="hint">Bot 完成任務後成果自動保存、版本化。可以預覽、複製、下載、比較版本、回復舊版，或交給另一位 Bot 審查改進（自動變新版）。</div>
 <div id="artifactList"><div class="item">載入中…</div></div>
 <div id="artifactDetail"></div></section>
+
+<section id="view-skills" style="display:none">
+<h2>🎓 技能工坊：從對話裡挖出可重複的做法</h2>
+<div class="hint">技能很少只藏在一句回覆裡——它藏在「問 → 糾正 → 調整 → 確認」的連續對話裡。三種方式：勾選多輪對話萃取、聊天時錄製、或等系統發現你重複問同類問題時一鍵存。</div>
+<div id="skillPatternList"></div>
+<div class="item"><h3>⛏️ 從對話歷史萃取</h3>
+<div class="row"><select id="mineBot" style="flex:1"><option value="">全部 Bot</option></select>
+<input type="text" id="mineTopic" placeholder="主題關鍵字（選填）" style="flex:1">
+<select id="mineDays"><option value="0">全部時間</option><option value="7">最近 7 天</option><option value="30">最近 30 天</option><option value="90">最近 90 天</option></select>
+<button class="secondary" onclick="loadTimeline()">🔍 載入對話</button></div>
+<div class="hint">勾選要萃取的對話（Shift+點選可連續選取一段）。不勾選就用上面的篩選範圍萃取。</div>
+<div id="timelineList"><div class="hint">按「載入對話」看你跟 Bot 的對話時間軸。</div></div>
+<div class="row"><span id="mineSelCount" class="hint">已選 0 輪</span>
+<button class="green" onclick="mineSkills(false)">⛏️ 萃取成技能草稿</button>
+<button onclick="mineSkills(true)">🤖 萃取＋AI 精修</button></div>
+<div class="hint">規則萃取立刻給草稿；AI 精修在背景進行，完成自動換上，失敗就用規則版，不會卡住。</div></div>
+<div class="item"><h3>📚 技能庫</h3>
+<div class="row"><input type="text" id="skillSearch" placeholder="搜尋技能名稱、用途、步驟…" style="flex:1" oninput="loadSkills()"></div>
+<div id="skillLibrary"><div class="hint">載入中…</div></div></div>
+</section>
 <section id="view-cost" style="display:none"><h2>💰 成本中心：本週額度與用量</h2>
 <div id="costBody"><div class="item">載入中…</div></div>
 <div class="item"><h3>設定</h3>
@@ -463,6 +612,36 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
 <button onclick="testMessage()">💬 送一則測試訊息</button>
 <div id="testMsgResult" style="margin-top:12px"></div></div>
 </div>
+
+<h2>🔌 MCP 工具（所有 Bot 共用）</h2>
+<div class="hint">MCP（Model Context Protocol）讓 Bot 使用外部工具：檔案、資料庫、GitHub、公司內部系統等。設定存在本機 mcp.json（Claude Desktop 相容格式），金鑰用 $環境變數 引用，不要把明文金鑰寫進來。看起來會改變外部狀態的工具（刪除/寫入/執行）Bot 呼叫前需要你核准（autonomous 信任除外）。</div>
+<div id="mcpList"><div class="item">載入中…</div></div>
+<div class="item"><b>➕ 新增 MCP server</b>
+<label>名稱（英文小寫，例如 files、github）</label>
+<input type="text" id="mcpName" placeholder="files">
+<label>類型</label>
+<select id="mcpType" onchange="mcpTypeChange()" style="font-size:16px;padding:10px;border-radius:12px;width:100%">
+<option value="stdio">本機程式（stdio）</option>
+<option value="http">遠端 HTTP（streamable）</option>
+<option value="sse">遠端 SSE（legacy）</option></select>
+<div id="mcpStdioFields">
+<label>指令</label><input type="text" id="mcpCommand" placeholder="npx">
+<label>參數（一行一個）</label><textarea id="mcpArgs" style="min-height:64px" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;/path/to/folder"></textarea>
+<label>環境變數（一行一個 KEY=$VAR，金鑰用 $ 引用）</label><textarea id="mcpEnv" style="min-height:52px" placeholder="API_KEY=$MY_API_KEY"></textarea>
+</div>
+<div id="mcpHttpFields" style="display:none">
+<label>URL</label><input type="url" id="mcpUrl" placeholder="https://example.com/mcp">
+<label>Headers（一行一個 Name: 值，金鑰用 $ 引用）</label><textarea id="mcpHeaders" style="min-height:52px" placeholder="Authorization: Bearer $MY_TOKEN"></textarea>
+</div>
+<button class="green" onclick="addMCP()">🔌 加入並測試</button>
+<div id="mcpAddResult" style="margin-top:10px"></div></div>
+<div class="item"><b>🎛️ 每位 Bot 能用的 MCP 工具</b>
+<div class="hint">預設全部可用。勾選後只有勾的能用（存本機覆寫；也可以在 bot.yaml 寫 spec.mcp_tools）。先按上面 server 的「測試」載入工具清單。</div>
+<div class="row"><select id="mcpBotSelect" onchange="renderMCPBotTools()" style="flex:1;font-size:16px;padding:10px;border-radius:12px"></select>
+<button class="secondary" onclick="saveMCPBotTools(true)">全部可用（清除限制）</button>
+<button class="green" onclick="saveMCPBotTools(false)">儲存勾選</button></div>
+<div id="mcpBotTools"><div class="hint">載入中…</div></div>
+<div id="mcpBotResult"></div></div>
 <div class="item"><b>⏳ 耐心程度（Bot 卡住時多快提醒你）</b>
 <div class="hint" id="patienceHint">Bot 太久沒消息時會提醒你，並給你一鍵選項（繼續等、輕推、換 Bot 接手、快速模型重跑、中止）。不會自己把 Bot 殺掉。</div>
 <div class="chips">
@@ -520,10 +699,10 @@ function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':t
  return fetch('/api/'+path,opts).then(function(r){return r.json()})}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function jsa(s){return esc(JSON.stringify(String(s==null?'':s)))}
-function show(v){['home','chat','team','goals','inbox','tasks','projects','triggers','artifacts','cost','settings'].forEach(function(x){
+function show(v){['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','settings'].forEach(function(x){
  document.getElementById('view-'+x).style.display=(x===v?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
- if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='cost')loadCost(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 var healthPending=false,homePending=false;
 var needsCount=0;
@@ -551,7 +730,7 @@ function loadBots(){api('bots').then(function(bots){botsCache=bots;
   return '<div class="card"><div class="emoji">👥</div><div class="name">'+esc(g.name)+'</div><div class="job">'+esc((g.members||[]).join('、'))+'</div>'+
   '<div class="row"><button onclick="openGroup('+jsa(g.id)+','+jsa(g.name)+')">💬 群聊</button>'+
   '<button class="secondary" onclick="shareBots([],'+jsa(g.id)+')">📤 分享群組</button></div></div>'}).join('')})}
-function openChat(id,name){currentBot=id;currentGroup='';document.getElementById('chatTitle').textContent='💬 '+name;show('chat');loadContext();document.getElementById('chatText').focus()}
+function openChat(id,name){currentBot=id;currentGroup='';document.getElementById('chatTitle').textContent='💬 '+name;show('chat');loadContext();refreshCapture();loadSkillChips();document.getElementById('chatText').focus()}
 function openGroup(id,name){currentGroup=id;currentBot='';document.getElementById('chatTitle').textContent='👥 '+name;show('chat');document.getElementById('chatText').focus()}
 function addBubble(text,who){var d=document.createElement('div');d.className='bubble '+who;d.textContent=text;
  document.getElementById('messages').appendChild(d);d.scrollIntoView()}
@@ -639,8 +818,8 @@ function followJob(job,prefixText){
   es.addEventListener(t,onEv)});
  es.onerror=function(){/* EventSource auto-reconnects with Last-Event-ID */}}
 function doSend(text,chief){show('chat');addBubble(text,'me');setProgress('🤔 思考中…');
- var body={text:text,bot:currentBot,group:currentGroup,attachments:attachments,chief:!!chief};attachments=[];
- document.getElementById('attachArea').innerHTML='';
+ var body={text:text,bot:currentBot,group:currentGroup,attachments:attachments.map(function(a){return a.path}),chief:!!chief};
+ attachments=[];renderAttachments();
  api('jobs',{method:'POST',body:JSON.stringify(body)}).then(function(r){
   if(r.error||!r.job){setProgress('');addBubble('出錯了：'+(r.error||'未知錯誤'),'bot');return}
   var prefix=r.routed_to?('（交給 '+r.routed_to+'）\n'):'';
@@ -710,37 +889,194 @@ function imeSafeEnter(el,sendFn){
    e.preventDefault();sendFn()}})}
 imeSafeEnter(document.getElementById('askText'),sendAsk);
 imeSafeEnter(document.getElementById('chatText'),sendChat);
-// @mention autocomplete
-var askEl=document.getElementById('askText'),mentionList=document.getElementById('mentionList');
-askEl.addEventListener('input',function(){
- var m=askEl.value.match(/@([a-z0-9_-]*)$/);
- if(!m){mentionList.style.display='none';return}
- var q=m[1];var hits=botsCache.filter(function(b){return b.ID.indexOf(q)===0});
- if(!hits.length){mentionList.style.display='none';return}
- mentionList.innerHTML=hits.map(function(b){return '<div data-bot="'+b.ID+'">'+b.Emoji+' '+esc(b.Name)+'（@'+b.ID+'）</div>'}).join('');
- mentionList.style.display='block';
- Array.prototype.forEach.call(mentionList.children,function(d){d.onclick=function(){
-  askEl.value=askEl.value.replace(/@([a-z0-9_-]*)$/,'@'+d.getAttribute('data-bot')+' ');
-  mentionList.style.display='none';askEl.focus()}})});
-// file attach: button, drag-drop, paste (with image preview)
-function uploadFile(file){var fd=new FormData();fd.append('file',file);
+imeSafeEnter(document.getElementById('themePrompt'),applyThemePrompt);
+// ---------- Unified composer: @mention + attachments (home + chat + cat) ----------
+// One implementation for every input. Previously @mention and the attach
+// preview were bound only to the home askText, so chat promised "@ 交棒"
+// in its placeholder but did nothing, and pasted images were invisible.
+function mentionQuery(el){
+ var upto=el.value.slice(0,el.selectionStart==null?el.value.length:el.selectionStart);
+ var m=upto.match(/@([^\s@]*)$/);
+ return m?m[1]:null}
+function bindMention(el,listEl){
+ if(!el||!listEl)return;
+ var hits=[],sel=0;
+var zhAlias={assistant:'助理',architect:'架構師',automation:'自動化','cat-helper':'貓咪小幫手','chief-of-staff':'統籌','code-reviewer':'程式審查','frontend-engineer':'前端工程師','java-engineer':'Java 工程師','python-engineer':'Python 工程師','airflow-engineer':'資料工程師','incident-doctor':'事故醫生','jira-pm':'專案經理','meeting-assistant':'會議助理','pr-reviewer':'PR 審查','uiux-designer':'設計師','verification-engineer':'驗證工程師','weekly-reporter':'週報'};
+
+ function close(){listEl.style.display='none';hits=[]}
+ function render(){
+  listEl.innerHTML=hits.map(function(b,i){
+   return '<div role="option" data-bot="'+esc(b.ID)+'" class="'+(i===sel?'sel':'')+'">'+esc(b.Emoji||'🤖')+' '+esc(b.Name)+(zhAlias[b.ID]?'（'+zhAlias[b.ID]+'）':'')+' <small>@'+esc(b.ID)+'</small></div>'}).join('');
+  listEl.style.display=hits.length?'block':'none';
+  Array.prototype.forEach.call(listEl.children,function(d,i){
+   d.onmousedown=function(e){e.preventDefault();pick(i)}})}
+ function pick(i){
+  var b=hits[i];if(!b)return;
+  var pos=el.selectionStart==null?el.value.length:el.selectionStart;
+  var before=el.value.slice(0,pos).replace(/@([^\s@]*)$/,'@'+b.ID+' ');
+  el.value=before+el.value.slice(pos);
+  close();el.focus();
+  try{el.setSelectionRange(before.length,before.length)}catch(e){}}
+ el.addEventListener('input',function(){
+  var q=mentionQuery(el);
+  if(q===null){close();return}
+  var ql=q.toLowerCase();
+  hits=(botsCache||[]).filter(function(b){
+   return !ql||b.ID.toLowerCase().indexOf(ql)>=0||(b.Name||'').toLowerCase().indexOf(ql)>=0||
+    (zhAlias[b.ID]||'').indexOf(q)>=0||(b.Role||'').toLowerCase().indexOf(ql)>=0}).slice(0,8);
+  sel=0;render()});
+ el.addEventListener('keydown',function(e){
+  if(!hits.length)return;
+  if(e.key==='ArrowDown'){e.preventDefault();sel=Math.min(sel+1,hits.length-1);render()}
+  else if(e.key==='ArrowUp'){e.preventDefault();sel=Math.max(sel-1,0);render()}
+  else if((e.key==='Enter'||e.key==='Tab')&&!e.isComposing&&e.keyCode!==229){e.preventDefault();e.stopPropagation();pick(sel)}
+  else if(e.key==='Escape'){close()}});
+ el.addEventListener('blur',function(){setTimeout(close,150)})}
+bindMention(document.getElementById('askText'),document.getElementById('mentionList'));
+bindMention(document.getElementById('chatText'),document.getElementById('chatMentionList'));
+// Cat helper input gets @mention too (its own list element is created here).
+(function(){var cat=document.getElementById('catInput');if(!cat)return;
+ var list=document.createElement('div');list.className='mentionList';list.id='catMentionList';
+ cat.parentNode.style.position='relative';cat.parentNode.appendChild(list);
+ bindMention(cat,list)})();
+// Attachments: shared pool, chips rendered in BOTH home and chat so a
+// file pasted anywhere is visible and removable wherever you send from.
+function renderAttachments(){
+ var html=attachments.map(function(a,i){
+  return '<span class="attachChip">'+(a.url?'<img src="'+a.url+'" alt="">':'📎')+
+  '<span>'+esc(a.name)+'</span>'+
+  '<button class="secondary" aria-label="移除附件" onclick="removeAttachment('+i+')">✕ 移除</button></span>'}).join('');
+ ['attachArea','chatAttachArea'].forEach(function(id){
+  var el=document.getElementById(id);if(el)el.innerHTML=html})}
+function removeAttachment(i){
+ var a=attachments[i];
+ if(a&&a.url)URL.revokeObjectURL(a.url);
+ attachments.splice(i,1);renderAttachments()}
+function uploadFile(file){
+ if(!file)return;
+ var fd=new FormData();fd.append('file',file);
  fetch('/api/upload',{method:'POST',headers:{'X-HC-Token':token},body:fd})
  .then(function(r){return r.json()}).then(function(r){
-  if(r.path){attachments.push(r.path);
-   var d=document.createElement('div');d.textContent='📎 已附加：'+r.name;
-   document.getElementById('attachArea').appendChild(d);
-   if(file.type&&file.type.indexOf('image')===0){var img=document.createElement('img');
-    img.className='preview';img.src=URL.createObjectURL(file);
-    document.getElementById('attachArea').appendChild(img)}}})}
-document.getElementById('fileInput').addEventListener('change',function(e){
- if(e.target.files[0])uploadFile(e.target.files[0])});
+  if(r.path){
+   var isImg=file.type&&file.type.indexOf('image')===0;
+   attachments.push({path:r.path,name:r.name||file.name,url:isImg?URL.createObjectURL(file):''});
+   renderAttachments();
+   toast('📎 已附加：'+(r.name||file.name)+(isImg?'（圖片以路徑交給 Bot，模型需支援視覺才看得到）':''))}
+  else toast('❌ 附加失敗：'+(r.error||'未知錯誤'))})
+ .catch(function(){toast('❌ 附加失敗，連線出問題')})}
+function uploadFiles(files){
+ Array.prototype.forEach.call(files||[],function(f){uploadFile(f)})}
+['fileInput','chatFileInput'].forEach(function(id){
+ var el=document.getElementById(id);if(!el)return;
+ el.addEventListener('change',function(e){uploadFiles(e.target.files);e.target.value=''})});
 document.addEventListener('dragover',function(e){e.preventDefault()});
 document.addEventListener('drop',function(e){e.preventDefault();
- var f=e.dataTransfer.files[0];if(!f)return;
- if(/\.herdingcats-bot\.json$/.test(f.name)||/\.json$/.test(f.name)){readImportFile(f)}else{uploadFile(f)}});
+ var files=e.dataTransfer?e.dataTransfer.files:[];
+ if(!files||!files.length)return;
+ // Bot share packs import on home; in chat (or mixed files) attach instead.
+ if(files.length===1&&typeof currentView!=='undefined'&&currentView!=='chat'&&/\.json$/.test(files[0].name)){readImportFile(files[0])}
+ else uploadFiles(files)});
 document.addEventListener('paste',function(e){
  var items=(e.clipboardData||{}).items||[];
- for(var i=0;i<items.length;i++){if(items[i].kind==='file'){uploadFile(items[i].getAsFile())}}});
+ var files=[];
+ for(var i=0;i<items.length;i++){if(items[i].kind==='file'){var f=items[i].getAsFile();if(f)files.push(f)}}
+ if(files.length){e.preventDefault();uploadFiles(files)}});
+
+// ---------- MCP settings ----------
+var mcpServersCache=[],mcpBotsCache=[],mcpToolsCache=[];
+function mcpTypeChange(){
+ var t=document.getElementById('mcpType').value;
+ document.getElementById('mcpStdioFields').style.display=(t==='stdio'?'block':'none');
+ document.getElementById('mcpHttpFields').style.display=(t==='stdio'?'none':'block')}
+function loadMCP(){api('mcp').then(function(r){
+ mcpServersCache=r.servers||[];mcpBotsCache=r.bots||[];
+ var el=document.getElementById('mcpList');
+ if(!mcpServersCache.length){
+  el.innerHTML='<div class="item">還沒有 MCP server。在下面加入一個，所有 Bot 就都能用它的工具。</div>'}
+ else el.innerHTML=mcpServersCache.map(function(sv){
+  var cfg=sv.config||{};
+  var target=cfg.url||((cfg.command||'')+' '+((cfg.args||[]).join(' ')));
+  var st=sv.status||{};
+  var tools=(sv.tools||[]).map(function(t){
+   return '<div>🔧 '+esc(t.name)+(t.destructive?' <b>⚠️ 需核准</b>':'')+' <span class="hint">'+esc(t.description||'')+'</span></div>'}).join('');
+  return '<div class="item"><b>🔌 '+esc(sv.name)+'</b> <span class="hint">'+esc(sv.transport)+(sv.disabled?' · 已停用':' · 啟用中')+
+  (st.running?' · 執行中':'')+(st.server_info?' · '+esc(st.server_info):'')+'</span>'+
+  '<div class="hint">'+esc(target)+'</div>'+
+  (st.last_error?'<div class="errbox">⚠️ '+esc(st.last_error)+'</div>':'')+
+  (tools?'<div style="margin:8px 0">'+tools+'</div>':'<div class="hint">工具清單尚未載入，按「測試連線」。</div>')+
+  '<div class="row"><button class="secondary" onclick="testMCP('+jsa(sv.name)+',this)">🔌 測試連線</button>'+
+  (sv.disabled
+   ?'<button class="secondary" onclick="mcpServerAct('+jsa(sv.name)+',\'enable\')">啟用</button>'
+   :'<button class="secondary" onclick="mcpServerAct('+jsa(sv.name)+',\'disable\')">停用</button>')+
+  '<button class="secondary" onclick="mcpServerAct('+jsa(sv.name)+',\'delete\')">🗑️ 移除</button></div>'+
+  '<div id="mcpTest-'+esc(sv.name)+'"></div></div>'}).join('');
+ var sel=document.getElementById('mcpBotSelect');
+ sel.innerHTML=mcpBotsCache.map(function(b){
+  return '<option value="'+esc(b.id)+'">'+esc(b.emoji||'🤖')+' '+esc(b.name)+'（信任 '+esc(b.trust||'')+'）</option>'}).join('');
+ mcpToolsCache=[];
+ mcpServersCache.forEach(function(sv){(sv.tools||[]).forEach(function(t){
+  mcpToolsCache.push({server:sv.name,name:t.name,destructive:t.destructive,description:t.description})})});
+ renderMCPBotTools()}).catch(function(){
+  document.getElementById('mcpList').innerHTML='<div class="item">MCP 載入失敗，請重新整理。</div>'})}
+function renderMCPBotTools(){
+ var sel=document.getElementById('mcpBotSelect');var el=document.getElementById('mcpBotTools');
+ if(!sel||!el)return;
+ var bot=mcpBotsCache.filter(function(b){return b.id===sel.value})[0];
+ if(!mcpToolsCache.length){el.innerHTML='<div class="hint">還沒有工具清單：先加入 MCP server 並按「測試連線」。</div>';return}
+ var allow=bot?bot.allowlist:null;
+ el.innerHTML='<div class="hint">'+(allow&&allow.length?'目前限制為勾選的工具。':'目前全部可用，勾選後按儲存才會限制。')+'</div>'+
+ mcpToolsCache.map(function(t){
+  var key=t.server+'/'+t.name;
+  var checked=!allow||!allow.length||allow.indexOf(key)>=0||allow.indexOf(t.server+'/*')>=0||allow.indexOf(t.name)>=0||allow.indexOf('*')>=0;
+  return '<label style="display:block;padding:6px 0"><input type="checkbox" class="mcpToolPick" value="'+esc(key)+'"'+(checked?' checked':'')+'> 🔌 '+esc(key)+(t.destructive?' ⚠️需核准':'')+' <span class="hint">'+esc(t.description||'')+'</span></label>'}).join('')}
+function saveMCPBotTools(clearAll){
+ var bot=document.getElementById('mcpBotSelect').value;
+ var tools=null;
+ if(!clearAll){
+  tools=Array.prototype.map.call(document.querySelectorAll('.mcpToolPick:checked'),function(c){return c.value})}
+ api('mcp/bot-tools',{method:'POST',body:JSON.stringify({bot:bot,tools:tools})}).then(function(r){
+  document.getElementById('mcpBotResult').innerHTML=r.error?'<div class="errbox">❌ '+esc(r.error)+'</div>'
+   :'<div class="okbox">✅ 已儲存 '+(clearAll?'（全部可用）':'（'+tools.length+' 個工具）')+'</div>';
+  loadMCP()})}
+function testMCP(name,btn){
+ if(btn){btn.disabled=true;btn.textContent='測試中…'}
+ api('mcp/servers/'+encodeURIComponent(name)+'/test',{method:'POST',body:'{}'}).then(function(r){
+  var el=document.getElementById('mcpTest-'+name);
+  if(el)el.innerHTML=r.ok?'<div class="okbox">✅ 連線正常（'+esc(r.server_info||'')+'），'+((r.tools||[]).length)+' 個工具</div>'
+   :'<div class="errbox">❌ '+esc(r.error||'連線失敗')+'</div>';
+  loadMCP()})}
+function mcpServerAct(name,act){
+ if(act==='delete'&&!confirm('移除 MCP server '+name+'？'))return;
+ api('mcp/servers/'+encodeURIComponent(name)+'/'+act,{method:'POST',body:'{}'}).then(function(r){
+  toast(r.error?'❌ '+esc(r.error):'✅ 已處理 '+name);loadMCP()})}
+function parseLinesKV(text,sep){
+ var out={};
+ (text||'').split('\n').forEach(function(line){
+  line=line.trim();if(!line)return;
+  var i=line.indexOf(sep);if(i<0)return;
+  out[line.slice(0,i).trim()]=line.slice(i+sep.length).trim()});
+ return out}
+function addMCP(){
+ var name=document.getElementById('mcpName').value.trim();
+ var type=document.getElementById('mcpType').value;
+ var cfg={type:type};
+ if(type==='stdio'){
+  cfg.command=document.getElementById('mcpCommand').value.trim();
+  cfg.args=document.getElementById('mcpArgs').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);
+  cfg.env=parseLinesKV(document.getElementById('mcpEnv').value,'=');
+ }else{
+  cfg.url=document.getElementById('mcpUrl').value.trim();
+  cfg.headers=parseLinesKV(document.getElementById('mcpHeaders').value,':');
+ }
+ var el=document.getElementById('mcpAddResult');el.innerHTML='加入中…';
+ api('mcp/servers',{method:'POST',body:JSON.stringify({name:name,config:cfg})}).then(function(r){
+  if(r.error){el.innerHTML='<div class="errbox">❌ '+esc(r.error)+'</div>';return}
+  el.innerHTML='<div class="okbox">✅ 已加入 '+esc(name)+'，測試連線中…</div>';
+  api('mcp/servers/'+encodeURIComponent(name)+'/test',{method:'POST',body:'{}'}).then(function(t){
+   el.innerHTML=t.ok?'<div class="okbox">✅ '+esc(name)+' 連線正常，'+((t.tools||[]).length)+' 個工具，所有 Bot 都能用了。</div>'
+    :'<div class="errbox">⚠️ 已加入但測試失敗：'+esc(t.error||'')+'（檢查指令/網址/環境變數後按測試連線）</div>';
+   loadMCP()})})}
+
 function loadWelcome(){api('welcome').then(function(w){
  if(!w.show)return;
  document.getElementById('welcome').style.display='block';
@@ -1089,28 +1425,26 @@ function memForget(id,btn){api('bots/'+id+'/growth/forget',{method:'POST',body:J
 function memUndo(id){api('bots/'+id+'/growth/undo',{method:'POST',body:'{}'}).then(function(r){toast(r.error?'❌ '+r.error:'↩️ 已還原');openBotGrowth(id)})}
 var skillDraft=null;
 function teachSkill(taskId){api('skills/teach',{method:'POST',body:JSON.stringify({task_id:taskId})}).then(function(r){
- if(r.error){toast('❌ '+r.error);return}skillDraft=r.draft;
- var box=document.getElementById('shareModalBox');
- box.innerHTML='<h3>🎓 存成技能</h3><label>技能名稱</label><input type="text" id="skName" value="'+esc(skillDraft.name)+'">'+
- '<label>什麼時候用</label><input type="text" id="skWhen" value="'+esc(skillDraft.when_to_use)+'">'+
- '<label>步驟（可以改）</label><textarea id="skSteps" style="min-height:160px">'+esc(skillDraft.steps)+'</textarea>'+
- '<label>怎麼驗證</label><input type="text" id="skVerify" value="'+esc(skillDraft.verification)+'">'+
- '<button class="green" onclick="saveSkillDraft()">💾 存成技能</button>'+
- '<button class="secondary" onclick="closeModal()">取消</button>';
- document.getElementById('shareModal').style.display='flex'})}
-function saveSkillDraft(){skillDraft.name=document.getElementById('skName').value;
- skillDraft.when_to_use=document.getElementById('skWhen').value;
- skillDraft.steps=document.getElementById('skSteps').value;
- skillDraft.verification=document.getElementById('skVerify').value;
+ if(r.error){toast('❌ '+r.error);return}openSkillDraft(r)})}
+function saveSkillDraft(){readSkillDraftForm();
  api('skills/save',{method:'POST',body:JSON.stringify(skillDraft)}).then(function(r){
-  closeModal();toast(r.error?'❌ '+r.error:'🎓 技能已存好');loadSkills()})}
-function loadSkills(){api('skills').then(function(ss){var el=document.getElementById('skillList');
- el.innerHTML=(ss&&ss.length)?ss.map(function(sk){
-  return '<div class="item"><b>🎓 '+esc(sk.name)+'</b> <span class="hint">v'+sk.version+'・執行 '+(sk.runs||0)+' 次（成功 '+(sk.success||0)+'）</span>'+
-  '<div class="hint">'+esc(sk.when_to_use)+'</div>'+
+  closeModal();toast(r.error?'❌ '+esc(r.error):'🎓 技能已存好');loadSkills();loadSkillChips();loadSkillPatterns()})}
+function fmtLastUsed(sk){if(!sk.last_used_at||sk.last_used_at.indexOf('0001')===0)return '還沒用過';
+ return '上次使用 '+sk.last_used_at.slice(0,16).replace('T',' ')}
+function skillCardHTML(sk){
+  return '<div class="item"><b>🎓 '+esc(sk.name)+'</b> <span class="hint">v'+sk.version+'・執行 '+(sk.runs||0)+' 次（成功 '+(sk.success||0)+'）・'+fmtLastUsed(sk)+
+  (sk.source?'・來源 '+esc(sk.source):'')+'</span>'+
+  '<div class="hint">'+esc(sk.when_to_use||'')+'</div>'+
+  ((sk.pitfalls&&sk.pitfalls.length)?'<div class="hint">⚠️ 陷阱：'+esc(sk.pitfalls.join('；'))+'</div>':'')+
   '<button class="green" onclick="runSkillUI('+jsa(sk.id)+')">▶️ 執行</button>'+
-  '<button class="secondary" onclick="shareSkillUI('+jsa(sk.id)+')">📤 分享技能</button></div>'}).join('')
-  :'<div class="item">還沒有技能。任務成功後按「存成技能」。</div>'})}
+  '<button class="secondary" onclick="applySkillChip('+jsa(sk.name)+');show(\'chat\')">💬 在對話套用</button>'+
+  '<button class="secondary" onclick="shareSkillUI('+jsa(sk.id)+')">📤 分享技能</button></div>'}
+function loadSkills(){var q='';var si=document.getElementById('skillSearch');if(si)q=si.value.trim();
+ api('skills?q='+encodeURIComponent(q)).then(function(ss){
+  var html=(ss&&ss.length)?ss.map(skillCardHTML).join('')
+   :'<div class="item">還沒有技能。到「🎓 技能工坊」從連續對話萃取，或聊天時按「錄製技能」。</div>';
+  var el=document.getElementById('skillList');if(el)el.innerHTML=html;
+  var lib=document.getElementById('skillLibrary');if(lib)lib.innerHTML=html})}
 function runSkillUI(id){toast('🎓 執行技能中…');
  api('skills/'+id+'/run',{method:'POST',body:'{}'}).then(function(r){
   toast(r.error?'❌ '+r.error:esc(r.message||'🎓 技能執行中'));setTimeout(loadSkills,3000)})}
@@ -1126,7 +1460,7 @@ function shareSkillUI(id){api('bot-share/export',{method:'POST',body:JSON.string
 
 // ---- Bot 首頁四區 + 建立 Bot 精靈 ----
 var homeTimer=null;
-function avatarHTML(emoji,color,size){return '<span class="avatar" style="background:'+esc(color||'#ffe3cc')+';width:'+(size||44)+'px;height:'+(size||44)+'px;font-size:'+Math.round((size||44)*0.55)+'px">'+esc(emoji||'🤖')+'</span>'}
+function avatarHTML(emoji,color,size){var z=Math.round((size||44)*(window.__avatarScale||1));return '<span class="avatar" style="background:'+esc(color||'#ffe3cc')+';width:'+z+'px;height:'+z+'px;font-size:'+Math.round(z*0.55)+'px">'+esc(emoji||'🤖')+'</span>'}
 function homeCard(c){
  var acts='';
  (c.actions||[]).forEach(function(act){
@@ -1166,6 +1500,7 @@ function loadHome(){if(homePending)return;homePending=true;api('home').then(func
   var dot=b.state==='busy'?'🟠 忙碌中':(b.state==='needs-you'?'🔴 需要你':'🟢 閒置');
   return '<button class="roster" onclick="openChat('+jsa(b.id)+','+jsa(b.name)+')" title="'+esc(b.detail||'')+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
  setNeedsBadge(h.counts.needs_you);
+ renderOffice(h);
 }).catch(function(){}).then(function(){homePending=false})}
 function homeInbox(btn,id,act){if(btn){btn.disabled=true;btn.textContent='⏳ 處理中…'}
  api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
@@ -1367,7 +1702,7 @@ function sendTeamSay(){var el=document.getElementById('teamSay');var t=el.value.
  el.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&!e.shiftKey&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendTeamSay()}})})();
 
-loadHealth();loadBots();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadHome();
+loadHealth();loadBots();loadTheme();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadSkillPatterns();loadHome();
 setInterval(loadHealth,15000);
 setInterval(function(){if(document.getElementById('view-home').style.display!=='none')loadHome()},5000);
 
@@ -1488,13 +1823,13 @@ function saveCost(apply){
 function downloadCSV(){window.location='/api/cost/csv?token='+encodeURIComponent(token)}
 
 /* ===== UI redesign layer: theme, palette, inspector, shortcuts ===== */
-var viewTitles={home:'🏠 首頁',chat:'💬 對話',team:'👥 團隊協作',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 觸發器',artifacts:'📦 成果庫',cost:'💰 成本中心',settings:'⚙️ 設定'};
+var viewTitles={home:'🏠 首頁',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 觸發器',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',settings:'⚙️ 設定'};
 var currentView='home';
 var _show=show;
 show=function(v){currentView=v;_show(v);
  var t=document.getElementById('viewTitle');if(t)t.textContent=viewTitles[v]||v;
  document.title=(needsCount>0?'('+needsCount+') ':'')+(viewTitles[v]||v)+' · HerdingCats';
- ['home','chat','team','goals','inbox','tasks','projects','triggers','artifacts','cost','settings'].forEach(function(x){
+ ['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','settings'].forEach(function(x){
   var b=document.getElementById('tab-'+x);if(b)b.setAttribute('aria-current',x===v?'page':'false')});
  closeSidebar();
  var m=document.getElementById('main');if(m)m.scrollTop=0};
@@ -1534,6 +1869,8 @@ function palActions(){var a=[];
  a.push({icon:'🧭',label:'交給統籌分派',hint:'動作',run:function(){show('home');document.getElementById('askText').focus()}});
  a.push({icon:'📥',label:'匯入 Bot',hint:'動作',run:function(){show('home');document.getElementById('importCode').focus()}});
  a.push({icon:'🌙',label:'切換深色／淺色',hint:'動作',run:toggleTheme});
+ a.push({icon:'🎨',label:'換首頁版面（預設畫廊）',hint:'客製化',run:function(){show('home');openPresetGallery()}});
+ a.push({icon:'🏢',label:'切換辦公室場景',hint:'客製化',run:function(){show('home');toggleOffice()}});
  (botsCache||[]).forEach(function(b){a.push({icon:b.Emoji||'🤖',label:'和 '+b.Name+' 聊聊',hint:'Bot',run:function(){openChat(b.ID,b.Name)}})});
  (palCache.projects||[]).forEach(function(p){a.push({icon:'📁',label:'切換專案：'+p.name,hint:'專案',run:function(){useProject(p.id)}})});
  (palCache.skills||[]).forEach(function(sk){a.push({icon:'🎓',label:'執行技能：'+(sk.name||sk.id),hint:'技能',run:function(){show('home');runSkillUI(sk.id)}})});
@@ -1585,7 +1922,7 @@ document.addEventListener('keydown',function(e){
  if(typing)return;
  if(e.key==='?'){e.preventDefault();openHelp();return}
  if(pendingG){pendingG=false;
-  var dest={h:'home',c:'chat',i:'inbox',t:'team',g:'goals',a:'artifacts',p:'projects',s:'settings'}[e.key];
+  var dest={h:'home',c:'chat',i:'inbox',t:'team',g:'goals',a:'artifacts',p:'projects',s:'settings',k:'skills'}[e.key];
   if(dest){e.preventDefault();show(dest)}return}
  if(e.key==='g'){pendingG=true;setTimeout(function(){pendingG=false},700);return}
  if(currentView==='inbox'){
@@ -1594,9 +1931,615 @@ document.addEventListener('keydown',function(e){
   else if(e.key==='a'){e.preventDefault();triageAct('approve')}
   else if(e.key==='r'){e.preventDefault();triageAct('reject')}}});
 
+/* ---------- Skill mining: timeline, capture, patterns, draft review ---------- */
+var timelineTurns=[],lastMineCheck=-1,skillSimilar=null,captureActive=false;
+function loadSkillsView(){loadSkillPatterns();loadSkills();loadSkillChips();
+ var sel=document.getElementById('mineBot');
+ if(sel&&sel.options.length<=1){api('bots').then(function(bots){(bots||[]).forEach(function(b){
+  var o=document.createElement('option');o.value=b.ID;o.textContent=b.Name;sel.appendChild(o)})})}
+ loadTimeline()}
+function loadSkillPatterns(){api('skills/suggestions').then(function(pats){pats=pats||[];
+ var html=pats.map(function(p){
+  return '<div class="item"><b>💡 '+esc(p.message)+'</b><div class="row">'+
+  '<button class="green" onclick="minePattern('+jsa(JSON.stringify(p.task_ids))+')">🎓 一鍵存成技能</button>'+
+  '<button class="secondary" onclick="dismissPattern('+jsa(p.key)+')">✖ 不用了</button></div></div>'}).join('');
+ var a=document.getElementById('skillPatternList');if(a)a.innerHTML=html;
+ var b=document.getElementById('skillPatternStrip');if(b)b.innerHTML=html}).catch(function(){})}
+function dismissPattern(key){api('skills/suggestions/dismiss',{method:'POST',body:JSON.stringify({key:key})}).then(loadSkillPatterns)}
+function minePattern(idsJSON){var ids=[];try{ids=JSON.parse(idsJSON)}catch(e){}
+ api('skills/mine',{method:'POST',body:JSON.stringify({task_ids:ids,source:'pattern'})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}openSkillDraft(r)})}
+function loadTimeline(){var bot=document.getElementById('mineBot').value;
+ var topic=document.getElementById('mineTopic').value.trim();
+ var days=document.getElementById('mineDays').value;
+ api('skills/timeline?bot='+encodeURIComponent(bot)+'&topic='+encodeURIComponent(topic)+'&days='+days).then(function(turns){
+  timelineTurns=turns||[];lastMineCheck=-1;
+  var el=document.getElementById('timelineList');
+  if(!timelineTurns.length){el.innerHTML='<div class="item">還沒有對話紀錄。先跟 Bot 聊幾句、做完一件事，再回來萃取。</div>';updateMineCount();return}
+  el.innerHTML=timelineTurns.map(function(t,i){
+   var when=(t.created_at||'').slice(0,16).replace('T',' ');
+   return '<label class="item" style="display:block;cursor:pointer"><input type="checkbox" class="minePick" value="'+esc(t.task_id)+'" onclick="minePickClick(event,'+i+')"> '+
+   '<b>'+esc(t.bot_name)+'</b> <span class="hint">'+esc(when)+'・'+esc(t.status)+'</span>'+
+   '<div>🧑 '+esc(t.objective)+'</div>'+
+   (t.result?'<div class="hint">🤖 '+esc(t.result.slice(0,180))+'</div>':'')+'</label>'}).join('');
+  updateMineCount()})}
+function minePickClick(ev,idx){var boxes=document.querySelectorAll('.minePick');
+ if(ev.shiftKey&&lastMineCheck>=0){var lo=Math.min(lastMineCheck,idx),hi=Math.max(lastMineCheck,idx);
+  for(var i=lo;i<=hi;i++)boxes[i].checked=boxes[idx].checked}
+ lastMineCheck=idx;updateMineCount()}
+function updateMineCount(){var n=document.querySelectorAll('.minePick:checked').length;
+ var el=document.getElementById('mineSelCount');if(el)el.textContent='已選 '+n+' 輪'}
+function mineSkills(useModel){var ids=[];
+ document.querySelectorAll('.minePick:checked').forEach(function(b){ids.push(b.value)});
+ var body={task_ids:ids,use_model:!!useModel,bot:document.getElementById('mineBot').value,
+  topic:document.getElementById('mineTopic').value.trim(),days:parseInt(document.getElementById('mineDays').value)||0};
+ toast('⛏️ 萃取中…');
+ api('skills/mine',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.message)toast(esc(r.message));
+  openSkillDraft(r);
+  if(r.job_id)pollModelDraft(r.job_id)})}
+function pollModelDraft(jobId){var tries=0;
+ var iv=setInterval(function(){tries++;
+  api('jobs/'+jobId).then(function(r){var j=r.job||r;
+   if(j.status==='done'||j.status==='error'||tries>60){clearInterval(iv);
+    if(j.status!=='done')return;
+    var text=j.partial_text||'';var m=text.match(/\{[\s\S]*\}/);if(!m)return;
+    try{var d=JSON.parse(m[0]);
+     if(d.name)document.getElementById('skName').value=d.name;
+     if(d.when_to_use)document.getElementById('skWhen').value=d.when_to_use;
+     if(d.steps)document.getElementById('skSteps').value=d.steps;
+     if(d.output_format)document.getElementById('skOutput').value=d.output_format;
+     if(d.pitfalls&&d.pitfalls.length)document.getElementById('skPitfalls').value=d.pitfalls.join('\n');
+     if(d.verification)document.getElementById('skVerify').value=d.verification;
+     toast('🤖 AI 精修完成，草稿已更新，檢查後再存。')}catch(e){}}}).catch(function(){clearInterval(iv)})},2000)}
+function openSkillDraft(r){skillDraft=r.draft;skillSimilar=r.similar||null;
+ var d=skillDraft;
+ var inputs=(d.inputs||[]).map(function(i){return '{{'+i.name+'}} '+(i.label||'')}).join('、')||'（無，執行時直接做）';
+ var examples=(d.examples||[]).map(function(e){return '<div class="hint">輸入：'+esc(e.input)+'<br>輸出：'+esc((e.output||'').slice(0,200))+'</div>'}).join('');
+ var prov=(d.provenance||[]).length?'<div class="hint">來源對話：'+d.provenance.length+' 輪（'+esc(d.provenance.join(', '))+'）</div>':'';
+ var similarHtml='';
+ if(skillSimilar){similarHtml='<div class="warn">⚠️ 跟既有技能「'+esc(skillSimilar.name)+'」v'+skillSimilar.version+
+  ' 很像（相似度 '+Math.round((r.similar_score||0)*100)+'%）。差異：<br>'+(r.diff||[]).map(esc).join('<br>')+
+  '<div class="row"><button onclick="mergeSkillDraft()">🔀 合併進「'+esc(skillSimilar.name)+'」</button>'+
+  '<span class="hint">或改個名字存成新技能。</span></div></div>'}
+ var box=document.getElementById('shareModalBox');
+ box.innerHTML='<h3>🎓 技能草稿（存之前都可以改）</h3>'+similarHtml+
+ '<label>技能名稱</label><input type="text" id="skName" value="'+esc(d.name)+'">'+
+ '<label>什麼時候用（觸發時機）</label><input type="text" id="skWhen" value="'+esc(d.when_to_use||'')+'">'+
+ '<div class="hint">輸入變數：'+esc(inputs)+'</div>'+
+ '<label>步驟</label><textarea id="skSteps" style="min-height:150px">'+esc(d.steps)+'</textarea>'+
+ '<label>輸出格式</label><input type="text" id="skOutput" value="'+esc(d.output_format||'')+'">'+
+ '<label>陷阱（對話中糾正過的，一行一個）</label><textarea id="skPitfalls" style="min-height:70px">'+esc((d.pitfalls||[]).join('\n'))+'</textarea>'+
+ (examples?'<label>範例（來自實際對話）</label>'+examples:'')+prov+
+ '<label>怎麼驗證</label><input type="text" id="skVerify" value="'+esc(d.verification||'')+'">'+
+ '<label>🧪 試跑範例輸入（存之前先試）</label><div class="row"><input type="text" id="skSample" placeholder="例如：這週的專案進度" style="flex:1">'+
+ '<button class="secondary" onclick="testSkillDraft()">🧪 試跑</button></div><div id="skTestResult"></div>'+
+ '<div class="row"><button class="green" onclick="saveSkillDraft()">💾 存成技能</button>'+
+ '<button class="secondary" onclick="closeModal()">取消</button></div>';
+ document.getElementById('shareModal').style.display='flex'}
+function readSkillDraftForm(){skillDraft.name=document.getElementById('skName').value;
+ skillDraft.when_to_use=document.getElementById('skWhen').value;
+ skillDraft.steps=document.getElementById('skSteps').value;
+ skillDraft.output_format=document.getElementById('skOutput').value;
+ skillDraft.pitfalls=document.getElementById('skPitfalls').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);
+ skillDraft.verification=document.getElementById('skVerify').value;return skillDraft}
+function mergeSkillDraft(){if(!skillSimilar)return;readSkillDraftForm();
+ api('skills/merge',{method:'POST',body:JSON.stringify({existing_id:skillSimilar.id,draft:skillDraft})}).then(function(r){
+  closeModal();toast(r.error?'❌ '+esc(r.error):esc(r.message||'🎓 已合併'));loadSkills();loadSkillPatterns()})}
+function testSkillDraft(){readSkillDraftForm();
+ var sample=document.getElementById('skSample').value.trim();
+ var el=document.getElementById('skTestResult');el.innerHTML='<div class="hint">🧪 試跑中…</div>';
+ api('skills/draft/test',{method:'POST',body:JSON.stringify({draft:skillDraft,sample:sample,bot:currentBot})}).then(function(r){
+  if(r.error){el.innerHTML='<div class="errbox">❌ '+esc(r.error)+'</div>';return}
+  var tries=0;var iv=setInterval(function(){tries++;
+   api('jobs/'+r.job_id).then(function(jr){var j=jr.job||jr;
+    if(j.status==='done'||j.status==='error'||tries>60){clearInterval(iv);
+     el.innerHTML='<div class="item"><b>🧪 試跑結果</b><div>'+esc(j.partial_text||j.error||'（無輸出）')+'</div>'+
+     '<div class="hint">滿意就按「存成技能」；不滿意直接改步驟再試。</div></div>'}}).catch(function(){clearInterval(iv)})},2000)})}
+function toggleCapture(){if(!currentBot){toast('先選一位 Bot 聊聊，再開始錄製');return}
+ if(!captureActive){api('skills/capture/start',{method:'POST',body:JSON.stringify({bot:currentBot})}).then(function(r){
+   if(r.error){toast('❌ '+esc(r.error));return}captureActive=true;renderCaptureBtn();toast(esc(r.message))})}
+ else{api('skills/capture/stop',{method:'POST',body:JSON.stringify({bot:currentBot})}).then(function(r){
+   captureActive=false;renderCaptureBtn();
+   if(r.error){toast('❌ '+esc(r.error));return}
+   toast('⏹️ 錄製完成，已整理成技能草稿');openSkillDraft(r)})}}
+function renderCaptureBtn(){var b=document.getElementById('captureBtn');if(!b)return;
+ b.textContent=captureActive?'⏹️ 停止錄製，整理成技能':'⏺️ 開始錄製技能';
+ b.className=captureActive?'green':'secondary';
+ var h=document.getElementById('captureHint');
+ if(h)h.textContent=captureActive?'🔴 錄製中：自然地做完這件事，糾正也會記成陷阱。':'錄製後自然地跟 Bot 做完一件事，停止後自動整理成技能（糾正會變成陷阱提醒）。'}
+function refreshCapture(){if(!currentBot)return;
+ api('skills/capture/status?bot='+encodeURIComponent(currentBot)).then(function(r){
+  captureActive=!!r.active;renderCaptureBtn()}).catch(function(){})}
+function loadSkillChips(){api('skills').then(function(ss){var el=document.getElementById('skillChips');if(!el)return;
+ el.innerHTML=(ss||[]).slice(0,6).map(function(sk){
+  return '<button class="chip" onclick="applySkillChip('+jsa(sk.name)+')">🎓 '+esc(sk.name)+'</button>'}).join('')}).catch(function(){})}
+function applySkillChip(name){var el=document.getElementById('chatText');
+ el.value='/skill '+name+' ';el.focus();toast('補上這次的輸入，送出就套用技能')}
+
+
+/* ---------- Customization + office mod ---------- */
+var curTheme=null,themePresetsCache=[],savedThemesCache=[],lastHome=null;
+function applyThemeVars(t){if(!t)return;curTheme=t;
+ var r=document.documentElement.style;
+ r.setProperty('--bg',t.bg);r.setProperty('--sidebar',t.sidebar);
+ r.setProperty('--surface',t.surface);r.setProperty('--surface2',t.surface2);
+ r.setProperty('--ink',t.ink);r.setProperty('--muted',t.muted);
+ r.setProperty('--accent',t.accent);r.setProperty('--accent-ink',t.accent_ink);
+ r.setProperty('--line',t.line);r.setProperty('--focus',t.accent);
+ r.setProperty('--r',t.radius+'px');r.setProperty('--r-sm',Math.max(4,t.radius-4)+'px');
+ r.setProperty('--font-scale',t.font_scale);r.setProperty('--sidebar-w',t.sidebar_width+'px');
+ r.setProperty('--avatar-scale',t.avatar_scale);window.__avatarScale=t.avatar_scale;
+ document.documentElement.setAttribute('data-theme',t.mode||'light');
+ document.body.classList.toggle('density-compact',t.density==='compact');
+ document.body.classList.toggle('layout-list',t.layout==='list');
+ document.body.classList.toggle('anim-none',t.anim==='none');
+ document.body.classList.toggle('anim-lively',t.anim==='lively');
+ document.body.classList.toggle('font-mono',t.font==='mono');
+ document.body.classList.toggle('font-serif',t.font==='serif');
+ var scene=document.getElementById('officeScene');
+ if(scene){scene.classList.toggle('on',t.scene==='office');
+  scene.setAttribute('data-variant',t.scene_variant||'office');
+  var hour=new Date().getHours();
+  var night=t.scene_time==='night'||(t.scene_time==='auto'&&(hour>=19||hour<6));
+  scene.classList.toggle('night',!!night);
+  var titles={office:'🏢 Bot 辦公室',cafe:'☕ 貓咪咖啡館',space:'🚀 太空站控制台',notebook:'🌸 春日手帳小屋',beach:'🏖️ 海邊小屋辦公室',newspaper:'📰 報紙編輯室',game:'🎮 遊戲任務板',muse:'🐱 Muse 風格辦公室',grok:'⚡ Grok Bot 風格辦公室',orca:'🐋 Orca 風格辦公室',herdr:'⌨️ herdr app 風格辦公室'};
+  var tt=document.getElementById('officeTitle');if(tt)tt.textContent=titles[t.scene_variant]||titles.office}
+ var tog=document.getElementById('officeToggle');
+ if(tog)tog.textContent=t.scene==='office'?'📋 經典版面':'🏢 辦公室場景';
+ if(lastHome)renderOffice(lastHome)}
+function themeMsg(m){var el=document.getElementById('themeMsg');if(el)el.textContent=m||''}
+function loadTheme(){api('theme').then(function(r){if(!r||r.error)return;
+ themePresetsCache=r.presets||[];savedThemesCache=r.saved||[];
+ applyThemeVars(r.theme);
+ if(!r.onboarded)setTimeout(function(){openThemeGuide(true)},900)}).catch(function(){})}
+function themeChip(p){document.getElementById('themePrompt').value=p;applyThemePrompt()}
+function applyThemePrompt(){var el=document.getElementById('themePrompt');var p=el.value.trim();
+ if(!p){toast('打一句話，例如「深海夜晚、辦公室場景」');el.focus();return}
+ api('theme/prompt',{method:'POST',body:JSON.stringify({prompt:p})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  applyThemeVars(r.theme);themeMsg(r.message||'');toast(esc(r.message||'🎨 已套用'))})}
+function applyPreset(id,promptElId){var p=promptElId?document.getElementById(promptElId).value.trim():'';
+ var preset=null;themePresetsCache.forEach(function(x){if(x.id===id)preset=x});
+ if(preset&&p&&p!==preset.prompt){
+  api('theme/prompt',{method:'POST',body:JSON.stringify({prompt:p})}).then(function(r){
+   if(r.error){toast('❌ '+esc(r.error));return}
+   applyThemeVars(r.theme);themeMsg(r.message||'');closeModal();toast(esc(r.message||'🎨 已套用'))});
+  return}
+ api('theme/preset',{method:'POST',body:JSON.stringify({preset_id:id})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  applyThemeVars(r.theme);themeMsg(r.message||'');closeModal();toast(esc(r.message||'🎨 已套用'))})}
+function applySavedTheme(i){var t=savedThemesCache[i];if(!t)return;
+ api('theme/apply',{method:'POST',body:JSON.stringify({theme:t})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  applyThemeVars(r.theme);closeModal();toast(esc(r.message||'🎨 已套用'))})}
+function undoTheme(){api('theme/undo',{method:'POST',body:'{}'}).then(function(r){
+ if(r.theme)applyThemeVars(r.theme);themeMsg(r.message||'');toast(esc(r.message||''))})}
+function resetTheme(){api('theme/reset',{method:'POST',body:'{}'}).then(function(r){
+ if(r.theme)applyThemeVars(r.theme);themeMsg(r.message||'');toast(esc(r.message||''))})}
+function toggleOffice(){if(!curTheme){loadTheme();return}
+ var t=Object.assign({},curTheme);
+ t.scene=t.scene==='office'?'classic':'office';
+ api('theme/apply',{method:'POST',body:JSON.stringify({theme:t})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  applyThemeVars(r.theme);
+  toast(r.theme.scene==='office'?'🏢 辦公室場景開了，Bot 都在座位上':'📋 回到經典版面')})}
+function saveTheme(){var name=prompt('幫這個主題取個名字：',(curTheme&&curTheme.name)||'我的主題');
+ if(!name)return;
+ api('theme/save',{method:'POST',body:JSON.stringify({name:name})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  savedThemesCache=r.saved||savedThemesCache;toast(esc(r.message||'💾 已存'))})}
+function exportTheme(){api('theme/export',{method:'POST',body:'{}'}).then(function(r){
+ if(r.error){toast('❌ '+esc(r.error));return}
+ openModal('<h2>📦 主題 mod 包</h2><div class="hint">複製下面整段給同事，他在預設畫廊按「匯入 mod 包」貼上，就能用同一套版面。</div>'+
+  '<textarea id="themePackOut" style="min-height:220px">'+esc(r.pack)+'</textarea>'+
+  '<div class="row"><button class="green" onclick="copyThemePack()">📋 複製</button>'+
+  '<button class="secondary" onclick="closeModal()">完成</button></div>')})}
+function copyThemePack(){var el=document.getElementById('themePackOut');el.select();
+ try{navigator.clipboard.writeText(el.value);toast('📋 已複製 mod 包')}catch(e){document.execCommand('copy');toast('📋 已複製 mod 包')}}
+function importTheme(){var el=document.getElementById('themePackIn');var v=el.value.trim();
+ if(!v){toast('先貼上同事給的 mod 包');return}
+ api('theme/import',{method:'POST',body:JSON.stringify({pack:v})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  applyThemeVars(r.theme);closeModal();toast(esc(r.message||'📥 已匯入'))})}
+function openPresetGallery(){api('theme').then(function(r){
+ themePresetsCache=r.presets||themePresetsCache;savedThemesCache=r.saved||[];
+ var cards=themePresetsCache.map(function(p,i){var t=p.theme;
+  return '<div class="presetCard"><b>'+esc(p.emoji)+' '+esc(p.name)+'</b>'+
+  '<div class="hint">'+esc(p.desc)+'</div>'+
+  '<div class="swatches"><span class="sw" style="background:'+esc(t.bg)+'"></span>'+
+  '<span class="sw" style="background:'+esc(t.surface)+'"></span>'+
+  '<span class="sw" style="background:'+esc(t.accent)+'"></span>'+
+  '<span class="sw" style="background:'+esc(t.ink)+'"></span></div>'+
+  '<label class="hint">對應的 prompt（可以改）</label>'+
+  '<textarea id="presetPrompt'+i+'">'+esc(p.prompt)+'</textarea>'+
+  '<button class="green" onclick="applyPreset('+jsa(p.id)+','+jsa('presetPrompt'+i)+')">✨ 立刻套用看變化</button></div>'}).join('');
+ var saved=savedThemesCache.map(function(t,i){
+  return '<button class="chip" onclick="applySavedTheme('+i+')">💾 '+esc(t.name)+'</button>'}).join('');
+ openModal('<h2>🖼️ 預設畫廊：一點就變</h2>'+
+  '<div class="hint">每個預設都附對應的 prompt，改幾個字再套用，馬上學會怎麼用一句話客製化。</div>'+
+  '<div class="presetGrid">'+cards+'</div>'+
+  (saved?'<h3>我存的主題</h3><div class="chips">'+saved+'</div>':'')+
+  '<div class="row"><button class="green" onclick="saveTheme()">💾 存目前主題</button>'+
+  '<button class="secondary" onclick="exportTheme()">📦 匯出 mod 包</button>'+
+  '<button class="secondary" onclick="openThemeGuide()">？ 新手引導</button></div>'+
+  '<h3>📥 匯入同事的 mod 包</h3>'+
+  '<textarea id="themePackIn" placeholder="貼上 herdingcats-theme-mod JSON"></textarea>'+
+  '<div class="row"><button onclick="importTheme()">📥 匯入並套用</button>'+
+  '<button class="secondary" onclick="closeModal()">關閉</button></div>')})}
+var guideStep=0;
+function openThemeGuide(firstRun){guideStep=0;renderThemeGuide(firstRun)}
+function renderThemeGuide(firstRun){var steps=[
+ {t:'🐱 第 1 步：選一個預設，馬上看變化',b:'點下面任何一個，首頁立刻變樣。不喜歡隨時按首頁的「↩️ 復原」。',
+  acts:themePresetsCache.slice(1,4).map(function(p){
+   return '<button class="chip" onclick="applyPreset('+jsa(p.id)+');guideNext()">'+esc(p.emoji)+' '+esc(p.name)+'</button>'}).join('')},
+ {t:'✏️ 第 2 步：改一句 prompt',b:'在首頁「🎨 換個樣子」打一句話就好，例如「深海夜晚、卡片大一點」或「粉彩、舒適、頭像放大」。',
+  acts:'<button class="chip" onclick="guideTryPrompt()">🌊 試試：深海夜晚、辦公室場景</button>'},
+ {t:'🏢 第 3 步：辦公室場景＋存主題',b:'辦公室裡每位 Bot 都在座位上：忙碌打字、閒置喝咖啡、需要你時舉手、團隊任務圍會議桌。喜歡的樣子按「💾 存主題」，還能匯出 mod 包分享。',
+  acts:'<button class="chip" onclick="closeModal();if(curTheme&&curTheme.scene!==\'office\')toggleOffice()">🏢 開辦公室場景</button>'+
+       '<button class="chip" onclick="saveTheme()">💾 存目前主題</button>'}];
+ var s=steps[guideStep];
+ openModal('<h2>🎨 客製化引導（貓咪小幫手陪你）</h2>'+
+  '<div class="item"><b>'+esc(s.t)+'</b><div>'+esc(s.b)+'</div>'+
+  '<div class="chips">'+s.acts+'</div></div>'+
+  '<div class="row">'+(guideStep>0?'<button class="secondary" onclick="guideStep--;renderThemeGuide()">⬅️ 上一步</button>':'')+
+  (guideStep<2?'<button class="green" onclick="guideNext()">下一步 ➤</button>'
+   :'<button class="green" onclick="finishThemeGuide()">🎉 完成，開始玩</button>')+
+  '<button class="secondary" onclick="finishThemeGuide()">跳過引導</button></div>'+
+  '<div class="hint">之後隨時點首頁「？引導」重看，或問右下角貓咪小幫手「怎麼換版面」。</div>')}
+function guideNext(){guideStep=Math.min(2,guideStep+1);renderThemeGuide()}
+function guideTryPrompt(){closeModal();show('home');
+ var el=document.getElementById('themePrompt');el.value='深海夜晚、辦公室場景';applyThemePrompt()}
+function finishThemeGuide(){closeModal();
+ api('theme/onboarded',{method:'POST',body:'{}'}).catch(function(){})}
+/* Gather-Town-like top-down office map (canvas, no external assets).
+   Real state drives targets: busy -> own desk typing, idle -> lounge/pantry
+   wander, needs-you -> standing with ! bubble, meeting -> walk into the
+   meeting room and sit around the table, speaker bubble + ring. */
+var office={chars:{},cam:{x:0,y:0,z:1},raf:0,last:0,fitDone:false,drag:null,moved:false};
+var OW=1240,OH=780;
+var officePalettes={
+ office:{floor:'#e3cda6',floor2:'#dcc096',carpet:'#9db8a4',wall:'#8a6f4d',wallTop:'#a98a63',desk:'#b98a5a',deskTop:'#cfa06e',chair:'#5b7a8c',table:'#8a5a38',sofa:'#7d9b76',plant:'#3f7d44',label:'#5d4a33',rug:'#c46b4a'},
+ cafe:{floor:'#e8c9a0',floor2:'#dfba8a',carpet:'#d9a05b',wall:'#7a4a28',wallTop:'#96603a',desk:'#a06a3c',deskTop:'#bb8750',chair:'#8c5a3c',table:'#7a4a28',sofa:'#b5651d',plant:'#4a7d3a',label:'#5d3a1e',rug:'#a34a2e'},
+ space:{floor:'#232c4a',floor2:'#1d2540',carpet:'#2c3a63',wall:'#3d4f7d',wallTop:'#54679a',desk:'#33436e',deskTop:'#42558a',chair:'#38bdf8',table:'#2c3a63',sofa:'#3d5a8a',plant:'#2dd4bf',label:'#bcd2ff',rug:'#1e3a5f'},
+ beach:{floor:'#f0dcb0',floor2:'#e8d09c',carpet:'#7fc8bc',wall:'#b08a5a',wallTop:'#c8a878',desk:'#c49a68',deskTop:'#d9b47e',chair:'#2a9d8f',table:'#a87c4f',sofa:'#48b8a8',plant:'#3a9d5c',label:'#6b5232',rug:'#e8845c'},
+ notebook:{floor:'#f6e3e8',floor2:'#f0d5dd',carpet:'#f2b8c6',wall:'#c48a9c',wallTop:'#d8a8b8',desk:'#d8a0ae',deskTop:'#e8bcc6',chair:'#e5638c',table:'#c48a9c',sofa:'#f0a8bc',plant:'#6fae7d',label:'#7d4a5c',rug:'#e88ca8'},
+ newspaper:{floor:'#d8d8d2',floor2:'#cbcbc4',carpet:'#a8a8a0',wall:'#555550',wallTop:'#777770',desk:'#8a8a84',deskTop:'#a0a098',chair:'#333330',table:'#666660',sofa:'#888880',plant:'#5a7d5a',label:'#333330',rug:'#999990'},
+ game:{floor:'#372a5c',floor2:'#2e2450',carpet:'#4a3a7d',wall:'#5c4a99',wallTop:'#7563b3',desk:'#4a3a7d',deskTop:'#5c4a99',chair:'#a3e635',table:'#3d2f66',sofa:'#6d4ac8',plant:'#3ddc84',label:'#d9ccff',rug:'#7c3aed'},
+ muse:{floor:'#ead9bd',floor2:'#e2cdaa',carpet:'#b7c4a8',wall:'#9a7c58',wallTop:'#b5946e',desk:'#c09a6b',deskTop:'#d4af7e',chair:'#7d8f6d',table:'#9a6f45',sofa:'#93a583',plant:'#4a7d44',label:'#65503a',rug:'#d97742'},
+ grok:{floor:'#161616',floor2:'#101010',carpet:'#262626',wall:'#3a3a3a',wallTop:'#555555',desk:'#222222',deskTop:'#2e2e2e',chair:'#f5f5f5',table:'#1c1c1c',sofa:'#333333',plant:'#8a8a8a',label:'#d8d8d8',rug:'#444444'},
+ orca:{floor:'#d7e6f2',floor2:'#c8dcee',carpet:'#7fb3dd',wall:'#3d6b99',wallTop:'#5488b8',desk:'#8fb6d9',deskTop:'#a9c8e6',chair:'#0e7fd6',table:'#2e5f8a',sofa:'#4a9fd8',plant:'#2a9d6e',label:'#1e4568',rug:'#0e7fd6'},
+ herdr:{floor:'#16211c',floor2:'#121c17',carpet:'#1e3329',wall:'#2c4a3a',wallTop:'#3a5f4a',desk:'#1c2e26',deskTop:'#263e33',chair:'#3ddc84',table:'#1a2c24',sofa:'#274236',plant:'#3ddc84',label:'#9fe8c0',rug:'#1e4a34'}};
+function officePal(){var v=(curTheme&&curTheme.scene_variant)||'office';return officePalettes[v]||officePalettes.office}
+function deskPos(i){var col=i%6,row=Math.floor(i/6);return{x:105+col*118,y:150+row*138}}
+function meetingSeat(i,n){var cx=1000,cy=225;var a=(i/Math.max(n,1))*Math.PI*2-Math.PI/2;
+ return{x:cx+Math.cos(a)*150,y:cy+Math.sin(a)*92}}
+var idleSpots=[{x:880,y:560},{x:960,y:610},{x:1060,y:560},{x:1140,y:620},{x:920,y:680},{x:1080,y:690},
+ {x:120,y:660},{x:220,y:690},{x:300,y:650},{x:520,y:660},{x:620,y:690},{x:700,y:650}];
+function officeRoute(from,to){
+ /* Waypoints through the central corridor + meeting-room door gap. */
+ var pts=[];var inMeet=function(p){return p.x>800&&p.y<400};
+ var door={x:782,y:352};
+ if(inMeet(from)&&!inMeet(to))pts.push({x:835,y:352},door);
+ if(!inMeet(from)&&inMeet(to))pts.push(door,{x:835,y:352});
+ if(Math.abs(from.y-to.y)>90&&pts.length===0)pts.push({x:from.x,y:578},{x:to.x,y:578});
+ pts.push({x:to.x,y:to.y});return pts}
+function renderOffice(h){lastHome=h;
+ var bots=h.bots||[];var meeting={};(h.meeting||[]).forEach(function(id){meeting[id]=true});
+ var meetList=h.meeting||[];
+ bots.forEach(function(b,i){
+  var c=office.chars[b.id];
+  if(!c){var d=deskPos(i);c=office.chars[b.id]={x:d.x,y:d.y+34,path:[],phase:Math.random()*6,wanderAt:0}}
+  c.bot=b;c.idx=i;
+  var target;
+  if(meeting[b.id])target=meetingSeat(meetList.indexOf(b.id),meetList.length);
+  else if(b.state==='busy'||b.state==='needs-you'){var dd=deskPos(i);target={x:dd.x,y:dd.y+34}}
+  else{var spot=idleSpots[i%idleSpots.length];target=spot;
+   if(!c.path.length&&performance.now()>c.wanderAt&&!officeReduced()){
+    c.wanderAt=performance.now()+6000+Math.random()*7000;
+    target=idleSpots[Math.floor(Math.random()*idleSpots.length)]}}
+  var end=c.path.length?c.path[c.path.length-1]:c;
+  if(Math.hypot(end.x-target.x,end.y-target.y)>8){
+   if(officeReduced()){c.x=target.x;c.y=target.y;c.path=[]}
+   else c.path=officeRoute(c,target)}
+  c.speaking=!!(h.meeting_id&&h.meeting_speaker===b.id);
+  c.inMeeting=!!meeting[b.id]});
+ Object.keys(office.chars).forEach(function(id){
+  if(!bots.some(function(b){return b.id===id}))delete office.chars[id]});
+ officeStart()}
+function officeReduced(){return (curTheme&&curTheme.anim==='none')||
+ (window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}
+function officeStart(){var cv=document.getElementById('officeCanvas');if(!cv)return;
+ if(!office.fitDone||office.cam.z<0.1){officeFit()}
+ if(office.raf)return;office.last=performance.now();
+ var step=function(now){office.raf=0;
+  var scene=document.getElementById('officeScene');
+  if(!scene||!scene.classList.contains('on'))return;
+  var dt=Math.min(50,now-office.last);office.last=now;
+  if(!document.hidden){officeTick(dt);officeDraw()}
+  if(!officeReduced()&&!document.hidden)office.raf=requestAnimationFrame(step)};
+ office.raf=requestAnimationFrame(step)}
+function officeTick(dt){var speed=(curTheme&&curTheme.anim==='lively'?0.24:0.16)*dt;
+ Object.keys(office.chars).forEach(function(id){var c=office.chars[id];
+  c.moving=false;
+  while(c.path.length){var t=c.path[0];var dx=t.x-c.x,dy=t.y-c.y;var d=Math.hypot(dx,dy);
+   if(d<3){c.path.shift();continue}
+   var step=Math.min(d,speed);c.x+=dx/d*step;c.y+=dy/d*step;c.moving=true;c.dir=dx<0?-1:1;break}})}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
+ ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function officeDraw(){var cv=document.getElementById('officeCanvas');if(!cv)return;
+ var wrap=document.getElementById('officeWrap');var W=wrap.clientWidth,H=cv.clientHeight;
+ var dpr=window.devicePixelRatio||1;
+ if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ var ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+ var pal=officePal();var cam=office.cam;
+ ctx.fillStyle=pal.floor2;ctx.fillRect(0,0,W,H);
+ ctx.translate(cam.x,cam.y);ctx.scale(cam.z,cam.z);
+ var now=performance.now()/1000;
+ /* floor tiles */
+ for(var tx=0;tx<OW;tx+=62)for(var ty=0;ty<OH;ty+=62){
+  ctx.fillStyle=((tx/62+ty/62)%2===0)?pal.floor:pal.floor2;ctx.fillRect(tx,ty,62,62)}
+ /* carpet zones */
+ ctx.fillStyle=pal.carpet;rr(ctx,820,430,360,290,24);ctx.fill();
+ ctx.globalAlpha=0.55;rr(ctx,45,575,715,165,24);ctx.fill();ctx.globalAlpha=1;
+ /* rugs */
+ ctx.fillStyle=pal.rug;ctx.globalAlpha=0.5;
+ ctx.beginPath();ctx.ellipse(1000,225,205,130,0,0,7);ctx.fill();
+ ctx.beginPath();ctx.ellipse(1000,590,150,78,0,0,7);ctx.fill();ctx.globalAlpha=1;
+ /* windows top */
+ for(var wx=70;wx<740;wx+=130){ctx.fillStyle='rgba(190,225,245,0.85)';rr(ctx,wx,14,104,44,8);ctx.fill();
+  ctx.strokeStyle=pal.wall;ctx.lineWidth=4;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(wx+52,14);ctx.lineTo(wx+52,58);ctx.stroke()}
+ /* walls: meeting room with door gap on left wall bottom */
+ ctx.fillStyle=pal.wall;
+ ctx.fillRect(796,44,14,240);ctx.fillRect(796,352,14,52);
+ ctx.fillRect(796,44,420,14);ctx.fillRect(1202,44,14,360);ctx.fillRect(796,390,420,14);
+ ctx.fillStyle=pal.wallTop;ctx.fillRect(796,44,420,5);ctx.fillRect(796,44,5,240);
+ /* outer walls */
+ ctx.fillStyle=pal.wall;ctx.fillRect(0,0,OW,10);ctx.fillRect(0,OH-10,OW,10);
+ ctx.fillRect(0,0,10,OH);ctx.fillRect(OW-10,0,10,OH);
+ /* room labels */
+ ctx.fillStyle=pal.label;ctx.font='700 19px sans-serif';ctx.textAlign='left';
+ ctx.fillText('💼 開放座位區',48,92);ctx.fillText('🗣️ 會議室',830,92);
+ ctx.fillText('🛋️ 休息區',830,462);ctx.fillText('☕ 茶水間',48,612);
+ ctx.fillText('📚 專注角',470,612);
+ /* whiteboard */
+ ctx.fillStyle='#fdfdf8';rr(ctx,905,66,190,58,6);ctx.fill();
+ ctx.strokeStyle=pal.wall;ctx.lineWidth=3;ctx.stroke();
+ ctx.strokeStyle='#7aa7c7';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(925,88);ctx.lineTo(1010,88);ctx.moveTo(925,104);ctx.lineTo(1065,104);ctx.stroke();
+ /* meeting table */
+ ctx.fillStyle='rgba(0,0,0,0.16)';ctx.beginPath();ctx.ellipse(1004,238,158,84,0,0,7);ctx.fill();
+ ctx.fillStyle=pal.table;ctx.beginPath();ctx.ellipse(1000,228,158,84,0,0,7);ctx.fill();
+ ctx.fillStyle=pal.deskTop;ctx.beginPath();ctx.ellipse(1000,220,146,76,0,0,7);ctx.fill();
+ ctx.font='26px sans-serif';ctx.textAlign='center';ctx.fillText('📋💻☕',1000,232);
+ /* desks */
+ var bots=(lastHome&&lastHome.bots)||[];
+ bots.forEach(function(b,i){var d=deskPos(i);
+  ctx.fillStyle='rgba(0,0,0,0.14)';rr(ctx,d.x-48,d.y-16,100,54,10);ctx.fill();
+  ctx.fillStyle=pal.desk;rr(ctx,d.x-50,d.y-24,100,54,10);ctx.fill();
+  ctx.fillStyle=pal.deskTop;rr(ctx,d.x-50,d.y-24,100,14,7);ctx.fill();
+  var busy=b.state==='busy';
+  ctx.fillStyle=busy?'#bfe8ff':'#3a4149';rr(ctx,d.x-21,d.y-42,42,28,4);ctx.fill();
+  if(busy){ctx.fillStyle='rgba(140,220,255,0.35)';rr(ctx,d.x-25,d.y-46,50,36,6);ctx.fill();
+   ctx.fillStyle='#1e5f7a';ctx.font='9px monospace';ctx.textAlign='left';
+   ctx.fillText('> working',d.x-17,d.y-30);ctx.fillText('> ...',d.x-17,d.y-20)}
+  ctx.fillStyle='#222';ctx.fillRect(d.x-2,d.y-14,4,6);
+  ctx.fillStyle=pal.chair;ctx.beginPath();ctx.arc(d.x,d.y+42,15,0,7);ctx.fill();
+  ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText(i%3===0?'🪴':(i%3===1?'☕':'📚'),d.x+36,d.y+2)});
+ /* lounge sofas + pantry + bookshelf + plants */
+ var sofa=function(x,y,w){ctx.fillStyle='rgba(0,0,0,0.14)';rr(ctx,x,y+8,w,52,16);ctx.fill();
+  ctx.fillStyle=pal.sofa;rr(ctx,x,y,w,52,16);ctx.fill();
+  ctx.globalAlpha=0.35;ctx.fillStyle='#fff';rr(ctx,x+8,y+8,w/2-14,20,9);ctx.fill();
+  rr(ctx,x+w/2+6,y+8,w/2-14,20,9);ctx.fill();ctx.globalAlpha=1};
+ sofa(845,500,150);sofa(1030,500,150);sofa(935,650,170);
+ ctx.fillStyle=pal.desk;rr(ctx,45,632,300,44,10);ctx.fill();
+ ctx.font='24px sans-serif';ctx.textAlign='center';ctx.fillText('☕ 🍵 🥐 🍰',195,662);
+ ctx.fillStyle=pal.table;rr(ctx,470,632,260,44,8);ctx.fill();
+ ctx.font='22px sans-serif';ctx.fillText('📚📖📕📗📘📙',600,662);
+ var plant=function(x,y,s){ctx.font=(s||34)+'px sans-serif';ctx.textAlign='center';ctx.fillText('🪴',x,y)};
+ plant(770,110);plant(1175,430);plant(845,715);plant(1160,715,40);plant(400,715);plant(60,540,30);plant(760,540,30);
+ /* characters sorted by y */
+ var chars=Object.keys(office.chars).map(function(id){return office.chars[id]})
+  .sort(function(a,b){return a.y-b.y});
+ chars.forEach(function(c){officeChar(ctx,c,now,pal)});
+ /* night overlay + lamp glows */
+ var scene=document.getElementById('officeScene');
+ if(scene&&scene.classList.contains('night')){
+  ctx.fillStyle='rgba(10,16,40,0.34)';ctx.fillRect(0,0,OW,OH);
+  [[200,180],[600,180],[1000,200],[1000,580],[200,650]].forEach(function(L){
+   var g=ctx.createRadialGradient(L[0],L[1],10,L[0],L[1],190);
+   g.addColorStop(0,'rgba(255,214,140,0.4)');g.addColorStop(1,'rgba(255,214,140,0)');
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(L[0],L[1],190,0,7);ctx.fill()})}}
+function officeChar(ctx,c,now,pal){var b=c.bot;if(!b)return;
+ var bob=c.moving?Math.abs(Math.sin(now*11+c.phase))*4
+  :(b.state==='busy'&&!c.inMeeting?Math.sin(now*9+c.phase)*1.6:Math.sin(now*2+c.phase)*1.2);
+ var x=c.x,y=c.y-bob;
+ ctx.fillStyle='rgba(0,0,0,0.22)';ctx.beginPath();ctx.ellipse(c.x,c.y+24,17,6,0,0,7);ctx.fill();
+ if(c.speaking){ctx.strokeStyle='#f5a623';ctx.lineWidth=3.5;
+  ctx.beginPath();ctx.arc(x,y-4,30+Math.sin(now*5)*3,0,7);ctx.stroke()}
+ /* legs when walking */
+ ctx.strokeStyle='#3a3a44';ctx.lineWidth=5;ctx.lineCap='round';
+ var swing=c.moving?Math.sin(now*11+c.phase)*8:3;
+ ctx.beginPath();ctx.moveTo(x-5,y+12);ctx.lineTo(x-5+swing,y+24);
+ ctx.moveTo(x+5,y+12);ctx.lineTo(x+5-swing,y+24);ctx.stroke();
+ /* body */
+ ctx.fillStyle=b.color||'#ffe3cc';rr(ctx,x-14,y-6,28,24,10);ctx.fill();
+ ctx.strokeStyle='rgba(0,0,0,0.18)';ctx.lineWidth=1.5;ctx.stroke();
+ /* arms: typing / raised hand / coffee */
+ ctx.strokeStyle='#e8b88a';ctx.lineWidth=5;
+ if(b.state==='needs-you'&&!c.inMeeting){
+  ctx.beginPath();ctx.moveTo(x+12,y);ctx.lineTo(x+22,y-20+Math.sin(now*8)*3);ctx.stroke();
+  ctx.font='16px sans-serif';ctx.textAlign='center';ctx.fillText('✋',x+24,y-24+Math.sin(now*8)*3)}
+ else if(b.state==='busy'&&!c.inMeeting){
+  ctx.beginPath();ctx.moveTo(x-12,y+4);ctx.lineTo(x-18,y-8+Math.sin(now*13+c.phase)*3);
+  ctx.moveTo(x+12,y+4);ctx.lineTo(x+18,y-8+Math.cos(now*13+c.phase)*3);ctx.stroke()}
+ else{ctx.beginPath();ctx.moveTo(x-13,y+2);ctx.lineTo(x-19,y+12);
+  ctx.moveTo(x+13,y+2);ctx.lineTo(x+19,y+12);ctx.stroke();
+  if(!c.inMeeting&&b.state==='idle'){ctx.font='14px sans-serif';ctx.textAlign='center';ctx.fillText('☕',x+24,y+14)}}
+ /* head */
+ ctx.fillStyle='#ffe0bd';ctx.beginPath();ctx.arc(x,y-20,15,0,7);ctx.fill();
+ ctx.strokeStyle='rgba(0,0,0,0.15)';ctx.lineWidth=1.2;ctx.stroke();
+ ctx.font='19px sans-serif';ctx.textAlign='center';ctx.fillText(b.emoji||'🤖',x,y-13);
+ /* name tag */
+ ctx.font='700 12px sans-serif';var nw=ctx.measureText(b.name).width+14;
+ ctx.fillStyle='rgba(30,25,18,0.78)';rr(ctx,x-nw/2,y+28,nw,18,9);ctx.fill();
+ ctx.fillStyle='#fff8ec';ctx.fillText(b.name,x,y+41);
+ /* status bubble */
+ var bubble='';
+ if(c.speaking&&lastHome&&lastHome.meeting_speech)bubble='🎤 '+lastHome.meeting_speech;
+ else if(b.state==='needs-you')bubble='🙋 需要你！';
+ else if(c.inMeeting)bubble='🤝 開會中';
+ else if(b.state==='busy'&&b.detail)bubble='💻 '+b.detail;
+ if(bubble){if(bubble.length>26)bubble=bubble.slice(0,26)+'…';
+  ctx.font='12.5px sans-serif';var bw=Math.min(230,ctx.measureText(bubble).width+18);
+  ctx.fillStyle='rgba(255,253,250,0.96)';rr(ctx,x-bw/2,y-72,bw,24,12);ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,0.14)';ctx.lineWidth=1;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-5,y-48);ctx.lineTo(x+5,y-48);ctx.lineTo(x,y-40);ctx.closePath();
+  ctx.fillStyle='rgba(255,253,250,0.96)';ctx.fill();
+  ctx.fillStyle='#33302a';ctx.fillText(bubble,x,y-56)}}
+function officeFit(){var cv=document.getElementById('officeCanvas');if(!cv)return;
+ var wrap=document.getElementById('officeWrap');var W=wrap.clientWidth,H=cv.clientHeight;
+ if(W<50||H<50)return;
+ var z=Math.min(W/OW,H/OH);office.cam.z=z;office.fitDone=true;
+ office.cam.x=(W-OW*z)/2;office.cam.y=(H-OH*z)/2;officeDraw()}
+function officeZoom(f){var cv=document.getElementById('officeCanvas');if(!cv)return;
+ var wrap=document.getElementById('officeWrap');
+ officeZoomAt(wrap.clientWidth/2,cv.clientHeight/2,f)}
+function officeZoomAt(px,py,f){var cam=office.cam;
+ var wx=(px-cam.x)/cam.z,wy=(py-cam.y)/cam.z;
+ cam.z=Math.max(0.3,Math.min(2.6,cam.z*f));
+ cam.x=px-wx*cam.z;cam.y=py-wy*cam.z;officeDraw()}
+(function(){var cv=document.getElementById('officeCanvas');if(!cv)return;
+ cv.addEventListener('pointerdown',function(e){office.drag={x:e.clientX,y:e.clientY};office.moved=false;
+  cv.setPointerCapture(e.pointerId)});
+ cv.addEventListener('pointermove',function(e){if(!office.drag)return;
+  var dx=e.clientX-office.drag.x,dy=e.clientY-office.drag.y;
+  if(Math.abs(dx)+Math.abs(dy)>4)office.moved=true;
+  office.cam.x+=dx;office.cam.y+=dy;office.drag={x:e.clientX,y:e.clientY};officeDraw()});
+ cv.addEventListener('pointerup',function(e){var wasDrag=office.moved;office.drag=null;
+  if(wasDrag)return;
+  var rect=cv.getBoundingClientRect();
+  var wx=(e.clientX-rect.left-office.cam.x)/office.cam.z;
+  var wy=(e.clientY-rect.top-office.cam.y)/office.cam.z;
+  var best=null,bd=46;
+  Object.keys(office.chars).forEach(function(id){var c=office.chars[id];
+   var d=Math.hypot(c.x-wx,c.y-wy);if(d<bd){bd=d;best=c}});
+  if(best){openChat(best.bot.id,best.bot.name);return}
+  if(wx>796&&wx<1216&&wy>44&&wy<404){
+   if(lastHome&&lastHome.meeting_id){show('meetings');openMeeting(lastHome.meeting_id)}
+   else show('team')}});
+ cv.addEventListener('wheel',function(e){e.preventDefault();
+  var rect=cv.getBoundingClientRect();
+  officeZoomAt(e.clientX-rect.left,e.clientY-rect.top,e.deltaY<0?1.12:0.89)},{passive:false});
+ window.addEventListener('resize',function(){if(office.fitDone)officeDraw()})})();
+document.addEventListener('visibilitychange',function(){
+ if(!document.hidden)officeStart()});
+
+
+/* ---------- Bot meetings (live room) ---------- */
+var meetingId='',meetingES=null,meetingPoll=null;
+var meetingPhases=[['agenda','📋 議程'],['proposals','💡 提案'],['critique','🔍 批判'],['revision','✏️ 修訂'],['vote','🗳️ 投票'],['decision','⚖️ 決策'],['done','✅ 結束']];
+function meetingPhaseName(ph){var m={agenda:'📋 議程',proposals:'💡 提案',critique:'🔍 批判',revision:'✏️ 修訂',vote:'🗳️ 投票',decision:'⚖️ 決策',done:'✅ 結束',cancelled:'🛑 已取消',escalated:'🔔 需要你決定'};return m[ph]||ph}
+function meetingBotMeta(view,id){if(view&&view.bots&&view.bots[id])return view.bots[id];
+ var b=(botsCache||[]).filter(function(x){return x.ID===id})[0];
+ return b?{name:b.Name,emoji:b.Emoji,color:b.Color}:{name:id,emoji:'🤖',color:'#ffe3cc'}}
+function loadMeetings(){
+ var sel=document.getElementById('meetingChair');
+ if(sel&&!sel.options.length){api('bots').then(function(bots){botsCache=bots;
+  sel.innerHTML=bots.map(function(b){return '<option value="'+esc(b.ID)+'"'+(b.ID==='chief-of-staff'?' selected':'')+'>主席：'+esc(b.Name)+'</option>'}).join('')})}
+ api('meetings').then(function(rows){
+  document.getElementById('meetingHistory').innerHTML=(rows||[]).slice().reverse().map(function(m){
+   return '<div class="item"><b>'+esc(m.phase_zh)+'</b> '+esc(m.topic)+(m.demo?' <span class="hint">DEMO</span>':'')+
+   '<div class="hint">'+esc(m.id)+' · 主席 '+esc(m.chair)+' · 參加者 '+esc((m.participants||[]).join('、'))+' · '+m.speeches+' 發言</div>'+
+   '<button class="secondary" onclick="openMeeting('+jsa(m.id)+')">'+(m.status==='running'?'👀 即時觀看':'▶️ 重播紀錄')+'</button></div>'}).join('')
+   ||'<div class="hint">還沒有會議，在上面開第一場吧。</div>';
+  var live=(rows||[]).filter(function(m){return m.status==='running'})[0];
+  if(live&&!meetingId)openMeeting(live.id)})}
+function meetingFormBody(){var bots=document.getElementById('meetingBots').value.split(/[,，、\s]+/).filter(function(x){return x});
+ return {topic:document.getElementById('meetingTopic').value.trim(),participants:bots,
+  chair:document.getElementById('meetingChair').value||'chief-of-staff',
+  max_rounds:parseInt(document.getElementById('meetingRounds').value)||1}}
+function startMeetingUI(){var body=meetingFormBody();if(!body.topic){toast('請先輸入會議議題');return}
+ api('meetings',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  if(r.error){document.getElementById('meetingStartResult').innerHTML='<div class="errbox">❌ '+esc(r.error)+'</div>';return}
+  document.getElementById('meetingStartResult').innerHTML='';
+  openMeeting(r.meeting.id);toast('🗣️ 會議開始，即時觀看中')})}
+function proposeMeetingUI(){var body=meetingFormBody();if(!body.topic){toast('請先輸入會議議題');return}
+ body.by='chief-of-staff';
+ api('meetings/propose',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  toast('🤖 Bot 已提議開會，進「需要你」等你核准');loadMeetings();loadHealth()})}
+function openMeeting(id){meetingId=id;document.getElementById('meetingRoom').style.display='block';
+ refreshMeeting();connectMeetingES();
+ clearInterval(meetingPoll);meetingPoll=setInterval(function(){
+  if(document.getElementById('view-meetings').style.display!=='none')refreshMeeting()},3000)}
+function refreshMeeting(){if(!meetingId)return;api('meetings/'+meetingId).then(function(r){if(!r.error)renderMeeting(r)})}
+function renderMeeting(view){var m=view.meeting;if(!m)return;
+ document.getElementById('meetingTitle').textContent='🗣️ '+m.topic+'（'+meetingPhaseName(m.phase)+(m.demo?' · DEMO 模擬發言':'')+'）';
+ document.getElementById('meetingPhases').innerHTML=meetingPhases.map(function(p){
+  return '<span class="phaseChip'+(p[0]===m.phase?' on':'')+'">'+p[1]+'</span>'}).join('')+
+  (m.phase==='cancelled'||m.phase==='escalated'?'<span class="phaseChip on">'+meetingPhaseName(m.phase)+'</span>':'');
+ var votes={};(m.votes||[]).forEach(function(v){votes[v.bot_id]=v.choice});
+ var voteIcon={approve:'✅ 贊成',reject:'❌ 反對',abstain:'➖ 棄權'};
+ var seats=[m.chair].concat(m.participants||[]);
+ document.getElementById('meetingSeats').innerHTML=seats.map(function(id){
+  var b=meetingBotMeta(view,id);var speaking=m.current_speaker===id;
+  return '<div class="seat'+(speaking?' speaking':'')+'">'+avatarHTML(b.emoji,b.color,52)+
+   '<b>'+esc(b.name)+'</b><small>'+(id===m.chair?'🧭 主席':esc(id))+(speaking?' · 🎤 發言中':'')+'</small>'+
+   (votes[id]?'<span class="voteBadge">'+voteIcon[votes[id]]+'</span>':'')+'</div>'}).join('');
+ var t=view.tally||{approve:0,reject:0,abstain:0};
+ document.getElementById('meetingTally').innerHTML='<div class="item">🗳️ 票數：✅ 贊成 <b>'+t.approve+'</b> · ❌ 反對 <b>'+t.reject+'</b> · ➖ 棄權 <b>'+t.abstain+'</b>'+
+  (m.current_speaker?' · 🎤 目前發言：<b>'+esc(meetingBotMeta(view,m.current_speaker).name)+'</b>':'')+'</div>';
+ document.getElementById('meetingProposals').innerHTML=(m.proposals||[]).map(function(p){
+  var b=meetingBotMeta(view,p.bot_id);
+  return '<div class="tcard"><div class="st">'+esc(b.emoji)+' '+esc(b.name)+'</div><b>'+esc(p.title)+'</b>'+
+   '<div class="hint" style="white-space:pre-wrap">'+esc((p.body||'').slice(0,300))+'</div></div>'}).join('')
+  ||'<div class="hint">提案進行中…</div>';
+ var items=(m.speeches||[]).map(function(sp){return {at:sp.at,sp:sp}});
+ (m.interjections||[]).forEach(function(x){items.push({at:x.at,user:x.text})});
+ items.sort(function(a,b){return String(a.at)<String(b.at)?-1:1});
+ var lastSeq=(m.speeches||[]).length?(m.speeches[m.speeches.length-1].seq):0;
+ document.getElementById('meetingSpeeches').innerHTML=items.map(function(it){
+  if(it.user)return '<div class="meetSpeech"><div class="bubble me"><span class="who">🙋 你（插話）</span><div>'+esc(it.user)+'</div></div></div>';
+  var sp=it.sp;var b=meetingBotMeta(view,sp.bot_id);
+  return '<div class="meetSpeech'+(sp.seq===lastSeq&&m.status==='running'?' latest':'')+'">'+avatarHTML(b.emoji,b.color,44)+
+   '<div class="bubble bot"><span class="who">'+esc(b.name)+'</span><span class="ph">'+meetingPhaseName(sp.phase)+(sp.demo?' · DEMO':'')+'</span>'+
+   '<div>'+esc(sp.text)+'</div></div></div>'}).join('')||'<div class="hint">會議開始中…</div>';
+ var box=document.getElementById('meetingSpeeches');box.scrollTop=box.scrollHeight;
+ document.getElementById('meetingDecision').innerHTML=m.decision?
+  '<div class="item"><b>⚖️ 決策</b><div>'+esc(m.decision)+'</div>'+
+  (m.minutes_artifact_id?'<div class="hint">📦 會議紀錄已存成果庫：'+esc(m.minutes_artifact_id)+'</div>':'')+'</div>':'';
+ document.getElementById('meetingActions').innerHTML=(m.action_items||[]).map(function(ai){
+  var b=meetingBotMeta(view,ai.bot_id);
+  return '<div class="item"><span class="'+(ai.risk==='high'?'riskHigh':'riskLow')+'">'+(ai.risk==='high'?'🔔 高風險':'✅ 低風險')+'</span> '+
+   esc(ai.title)+'<div class="hint">負責 '+esc(b.name)+' · 狀態 '+esc(ai.status)+(ai.task_id?' · 任務 '+esc(ai.task_id):'')+
+   (ai.risk_why?' · '+esc(ai.risk_why):'')+(ai.status==='held'?'（到「需要你」核准後才執行）':'')+'</div></div>'}).join('')
+  ||'<div class="hint">決策後會列出行動項目。</div>'}
+function connectMeetingES(){if(meetingES)meetingES.close();
+ meetingES=new EventSource('/api/meetings/'+meetingId+'/events?token='+encodeURIComponent(token));
+ ['speech','phase','vote','decision','action','interjection'].forEach(function(t){
+  meetingES.addEventListener(t,function(){refreshMeeting()})});
+ meetingES.addEventListener('heartbeat',function(){refreshMeeting()});
+ meetingES.addEventListener('done',function(){refreshMeeting();loadMeetings();loadHealth();if(meetingES)meetingES.close()})}
+function meetingAct(act){if(!meetingId)return;
+ api('meetings/'+meetingId+'/'+act,{method:'POST',body:'{}'}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  renderMeeting(r);toast(act==='veto'?'🚫 已否決決策行動':'🛑 會議停止中');loadHealth()})}
+function sendMeetingInterject(){var el=document.getElementById('meetingSay');var t=el.value.trim();
+ if(!t||!meetingId)return;el.value='';
+ api('meetings/'+meetingId+'/interject',{method:'POST',body:JSON.stringify({text:t})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}renderMeeting(r);toast('🙋 已插話，下一位 Bot 會回應')})}
+(function(){var el=document.getElementById('meetingSay');if(!el)return;var composing=false;
+ el.addEventListener('compositionstart',function(){composing=true});
+ el.addEventListener('compositionend',function(){composing=false});
+ el.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&!e.shiftKey&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendMeetingInterject()}})})();
+
 /* ---------- Cat helper ---------- */
 var catOpened=false,catBusy=false;
-var catPageNames={home:'首頁',chat:'對話',team:'團隊協作',goals:'目標',inbox:'需要你',tasks:'任務',projects:'專案',triggers:'觸發器',artifacts:'成果庫',cost:'成本中心',settings:'設定'};
+var catPageNames={home:'首頁',chat:'對話',team:'團隊協作',meetings:'Bot 會議',goals:'目標',inbox:'需要你',tasks:'任務',projects:'專案',triggers:'觸發器',artifacts:'成果庫',skills:'技能工坊',cost:'成本中心',settings:'設定'};
 function catBubble(text,who){var d=document.createElement('div');d.className='catMsg '+who;d.textContent=text;
  var box=document.getElementById('catMsgs');box.appendChild(d);box.scrollTop=box.scrollHeight;return d}
 function toggleCat(force){var panel=document.getElementById('catPanel');
@@ -1612,7 +2555,7 @@ function catGreet(){api('health').then(function(h){
  catBubble(msg,'cat');
  document.getElementById('catSub').textContent=(h.ai_configured&&!h.demo)?'AI 已連線，隨叫隨到喵':'練習模式中，先用常見問題陪你喵';
 }).catch(function(){catBubble('喵！我是貓咪小幫手 🐱 使用問題都可以問我！','cat')});
- var chips=['怎麼開始？','連不上 AI','怎麼分享 Bot？','Bot 卡住了','快捷鍵'];
+ var chips=['怎麼開始？','連不上 AI','Bot 怎麼開會？','怎麼建立技能？','怎麼換版面？','Bot 卡住了','快捷鍵'];
  var box=document.getElementById('catChips');box.innerHTML='';
  chips.forEach(function(c){var b=document.createElement('button');b.textContent=c;
   b.addEventListener('click',function(){catAsk(c)});box.appendChild(b)})}

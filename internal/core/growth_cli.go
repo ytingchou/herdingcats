@@ -247,7 +247,7 @@ func (a *app) cmdLook(args []string) error {
 
 func (a *app) cmdSkill(args []string) error {
 	if len(args) == 0 {
-		return usageErr("skill list|show <id>|teach <task-id>|run <id> [--bot X] [--input k=v]|share <id> [--code]|attach <id> <bot>")
+		return usageErr("skill list|show <id>|teach <task-id>|mine <task-id...> [--topic X] [--bot X] [--days N]|suggest|run <id> [--bot X] [--input k=v]|share <id> [--code]|attach <id> <bot>")
 	}
 	pos, flags := parseArgs(args[1:])
 	switch args[0] {
@@ -310,6 +310,63 @@ func (a *app) cmdSkill(args []string) error {
 		}
 		a.printf("🎓 已存成技能：%s（%s）", saved.Name, saved.ID)
 		a.printf("   執行：skill run %s　分享：skill share %s --code", saved.ID, saved.ID)
+		return nil
+	case "mine":
+		// 從連續對話萃取：給多個 task id，或用 --topic/--bot/--days 篩時間軸。
+		var turns []*Task
+		if len(pos) > 0 {
+			turns = a.turnsByIDs(pos)
+		} else {
+			days := 0
+			fmt.Sscanf(flags["days"], "%d", &days)
+			for _, turn := range a.conversationTimeline(flags["bot"], flags["topic"], days) {
+				if t := a.store.FindTask(turn.TaskID); t != nil {
+					turns = append(turns, t)
+				}
+			}
+		}
+		draft := extractSkillDraft(turns, "mine")
+		if draft == nil {
+			return fmt.Errorf("沒有選到對話：給 task id，或 --topic 主題 / --bot Bot / --days 天數")
+		}
+		if flags["name"] != "" {
+			draft.Name = flags["name"]
+		}
+		if similar, score, diff := a.similarSkill(draft); similar != nil {
+			a.printf("⚠️ 跟既有技能「%s」很像（相似度 %.0f%%），差異：", similar.Name, score*100)
+			for _, d := range diff {
+				a.printf("   %s", d)
+			}
+			if flags["merge"] == "true" {
+				saved, err := a.saveSkill(mergeSkillDraft(similar, draft))
+				if err != nil {
+					return err
+				}
+				a.printf("🎓 已合併進技能：%s（%s v%d）", saved.Name, saved.ID, saved.Version)
+				return nil
+			}
+			a.printf("   加 --merge 合併，或直接存成新技能。")
+		}
+		saved, err := a.saveSkill(draft)
+		if err != nil {
+			return err
+		}
+		a.printf("🎓 已從 %d 輪對話萃取技能：%s（%s）", len(turns), saved.Name, saved.ID)
+		a.printf("   步驟：\n%s", saved.Steps)
+		if len(saved.Pitfalls) > 0 {
+			a.printf("   陷阱：%s", strings.Join(saved.Pitfalls, "；"))
+		}
+		return nil
+	case "suggest":
+		patterns := a.detectSkillPatterns()
+		if len(patterns) == 0 {
+			a.printf("目前沒有重複到值得存技能的模式（同類需求問滿 3 次會主動建議）。")
+			return nil
+		}
+		for _, pat := range patterns {
+			a.printf("💡 %s", pat.Message)
+			a.printf("   一鍵萃取：skill mine %s", strings.Join(pat.TaskIDs, " "))
+		}
 		return nil
 	case "run":
 		if len(pos) < 1 {
@@ -384,7 +441,7 @@ func (a *app) cmdSkill(args []string) error {
 		a.printf("✅ 技能「%s」已掛到 %s", sk.Name, pos[1])
 		return nil
 	}
-	return usageErr("skill list|show|teach|run|share|attach")
+	return usageErr("skill list|show|teach|mine|suggest|run|share|attach")
 }
 
 func writeFileBytes(path string, data []byte) error { return os.WriteFile(path, data, 0o644) }

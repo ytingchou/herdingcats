@@ -112,6 +112,8 @@ type SharedSkill struct {
 	WhenToUse    string       `json:"when_to_use,omitempty"`
 	Steps        string       `json:"steps"`
 	Inputs       []SkillInput `json:"inputs,omitempty"`
+	OutputFormat string       `json:"output_format,omitempty"`
+	Pitfalls     []string     `json:"pitfalls,omitempty"`
 	Verification string       `json:"verification,omitempty"`
 	BotIDs       []string     `json:"bot_ids,omitempty"`
 }
@@ -584,6 +586,8 @@ func (a *app) buildSharePackOpts(botIDs []string, groupID, author string, includ
 			WhenToUse: s.clean("skill."+sk.ID+".when", sk.WhenToUse),
 			Steps:     s.clean("skill."+sk.ID+".steps", sk.Steps),
 			Inputs:    sk.Inputs, Verification: s.clean("skill."+sk.ID+".verification", sk.Verification),
+			OutputFormat: s.clean("skill."+sk.ID+".output", sk.OutputFormat),
+			Pitfalls:     s.cleanSlice("skill."+sk.ID+".pitfalls", sk.Pitfalls),
 			BotIDs: sk.BotIDs,
 		})
 	}
@@ -879,6 +883,8 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 		sk.WhenToUse = s.clean("skill."+sk.ID+".when", sk.WhenToUse)
 		sk.Steps = s.clean("skill."+sk.ID+".steps", sk.Steps)
 		sk.Verification = s.clean("skill."+sk.ID+".verification", sk.Verification)
+		sk.OutputFormat = s.clean("skill."+sk.ID+".output", sk.OutputFormat)
+		sk.Pitfalls = s.cleanSlice("skill."+sk.ID+".pitfalls", sk.Pitfalls)
 	}
 	if pack.Group != nil {
 		if !ValidID(pack.Group.ID) || len(pack.Group.Members) == 0 {
@@ -1404,7 +1410,8 @@ func (a *app) applyImport(pack *BotSharePack, mode string) (*importResult, error
 	}
 	for _, ss := range pack.Skills {
 		sk := &LearnedSkill{Name: ss.Name, WhenToUse: ss.WhenToUse, Steps: ss.Steps,
-			Inputs: ss.Inputs, Verification: ss.Verification, BotIDs: ss.BotIDs}
+			Inputs: ss.Inputs, Verification: ss.Verification, BotIDs: ss.BotIDs,
+			OutputFormat: ss.OutputFormat, Pitfalls: ss.Pitfalls, Source: "import"}
 		if ex := a.findSkill(ss.ID); ex != nil && mode == "update" {
 			sk.ID = ex.ID
 		}

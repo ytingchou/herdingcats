@@ -23,14 +23,18 @@ type app struct {
 	json  bool
 	// mu guards store state when async jobs run beside web requests.
 	// Runtime execution itself runs unlocked; only store segments lock.
-	mu      reentrantMutex
-	jobMu   sync.Mutex
-	jobRTs  map[string]*jobRuntime
-	trigMu  sync.Mutex
-	trig    *triggerEngine
-	teamMu  sync.Mutex
-	teamRTs map[string]*teamRuntime
-	bg      bgState // tracked background goroutines (background.go)
+	mu         reentrantMutex
+	jobMu      sync.Mutex
+	jobRTs     map[string]*jobRuntime
+	trigMu     sync.Mutex
+	trig       *triggerEngine
+	teamMu     sync.Mutex
+	teamRTs    map[string]*teamRuntime
+	meetingMu  sync.Mutex
+	meetingRTs map[string]*meetingRuntime
+	bg         bgState // tracked background goroutines (background.go)
+	mcpMu      sync.Mutex
+	mcp        *mcpManager // MCP server pool (mcp.go)
 }
 
 var boolFlags = map[string]bool{
@@ -97,7 +101,7 @@ Bots:
   bot feedback <bot> <task> up|down ["糾正"]  回饋讓 Bot 學起來
   look | briefing                             今日建議（主動巡視，只看不動）
   look approve|dismiss|snooze <id>            就這樣做/忽略/稍後
-  skill list|show|teach <task>|run <id>|share <id>  教一次就會的技能
+  skill list|show|teach <task>|mine <task...>|suggest|run <id>|share <id>  從對話萃取技能
   context show|compact|rotate|handoff <bot>   對話記憶儀表/整理/開新段落/交接摘要
   chat <bot> "..." --temporary                暫時對話（不寫入記憶）
   goal new "<成果>" [--bot X] [--group Y] [--budget-tokens N] [--time-limit 分鐘] [--run]
@@ -106,6 +110,8 @@ Bots:
   artifact handoff <id> <bot> ["指示"]        交給另一位 Bot 審查/改進，產出新版
   bot eval add|list|run|history <bot>         Bot 評測（測試案例+回歸警告）
   cost [--quota tokens] [--rate model=usd] [--cheap model] [--csv]  成本中心
+  mcp list|add <name> --command <cmd>|--url <url>|remove|enable|disable <name>
+  mcp test <name>|tools [server] [--bot <id>]|call <server> <tool> [--bot <id>] [--args-json '{...}']  MCP 工具池（所有 Bot 共用）
   ask --chief "<anything>"                    交給統籌 Chief of Staff 分派
   group share <id> [--out file] [--code] [--yes] | group restore-backup <id>
   chat <bot> [message] [--stream]  Direct conversation, replies stream live on a tty
@@ -120,6 +126,10 @@ Groups & collaboration:
   team run "<goal>" --group <id> [--bots a,b] [--parallel N] [--budget tokens] [--plan|--async]
   team board <run>|list|pause|resume [--confirm-budget]|cancel <run>
   team say <run> "@bot 指示" | team reassign <run> <task> <bot>   共享任務板平行協作
+  meeting start "<議題>" [--bots a,b,c] [--chair chief-of-staff] [--agenda "a;b"] [--max-rounds N] [--budget tokens] [--time-limit 秒] [--async]
+  meeting list|show <id>|watch <id>          Bot 自主會議：提案→批判→修訂→投票→決策→行動任務
+  meeting propose "<議題>" [--by <bot>] [--bots a,b]   Bot 提議開會（進「需要你」核准後才開始）
+  meeting interject <id> "<話>" | stop <id> | veto <id>   插話／停止／否決決策行動
   delegate --from <bot> --to <bot> --task <parent-id> "<objective>"
   message list|send --from <bot> --to <bot> "<body>"
 
@@ -259,6 +269,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdGroup(args)
 	case "team":
 		return a.cmdTeam(args)
+	case "meeting":
+		return a.cmdMeeting(args)
 	case "chat":
 		return a.cmdChat(args)
 	case "run":
@@ -354,6 +366,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdCost(args)
 	case "context":
 		return a.cmdContext(args)
+	case "mcp":
+		return a.cmdMCP(args)
 	}
 	return usageErr("unknown command %q", cmd)
 }
@@ -545,6 +559,9 @@ func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID stri
 		t.Chain = []string{bot.ID}
 	}
 	a.store.State.Tasks = append(a.store.State.Tasks, t)
+	if parent == nil && !t.Temporary {
+		a.noteCaptureTask(t) // 錄製技能：記錄這段對話
+	}
 	if opts.worktree {
 		if err := a.createWorktree(t, repoAbs, base); err == nil {
 			t.WorkDir = t.Worktree
@@ -686,6 +703,9 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 	}
 	if t.ProjectContext != "" {
 		objective = t.ProjectContext + "\n\n## 任務\n\n" + objective
+	}
+	if hint := a.mcpPromptHint(bot); hint != "" {
+		objective = hint + "## 任務\n\n" + objective
 	}
 	if a.trustLevel(bot.ID) == "propose-only" {
 		objective = "PROPOSE-ONLY (trust ladder): do not make irreversible changes; " +

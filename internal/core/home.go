@@ -49,18 +49,24 @@ type HomeBot struct {
 }
 
 type HomeData struct {
-	NeedsYou    []HomeCard     `json:"needs_you"` // 🔔 需要你決定
-	Running     []HomeCard     `json:"running"`   // ▶️ 進行中
-	Waiting     []HomeCard     `json:"waiting"`   // ⏳ 等待中
-	Planned     []HomeCard     `json:"planned"`   // 🗓️ 已規劃
-	Counts      map[string]int `json:"counts"`
-	Suggestions []HomeCard     `json:"suggestions"` // 🌅 今日建議 (also in needs-you? no: separate)
-	RecentDone  []HomeCard     `json:"recent_done"`
-	Bots        []HomeBot      `json:"bots"`
-	Project     string         `json:"project,omitempty"`
-	ProjectID   string         `json:"project_id,omitempty"`
-	Health      map[string]any `json:"health"`
-	GeneratedAt time.Time      `json:"generated_at"`
+	NeedsYou       []HomeCard     `json:"needs_you"` // 🔔 需要你決定
+	Running        []HomeCard     `json:"running"`   // ▶️ 進行中
+	Waiting        []HomeCard     `json:"waiting"`   // ⏳ 等待中
+	Planned        []HomeCard     `json:"planned"`   // 🗓️ 已規劃
+	Counts         map[string]int `json:"counts"`
+	Suggestions    []HomeCard     `json:"suggestions"` // 🌅 今日建議 (also in needs-you? no: separate)
+	RecentDone     []HomeCard     `json:"recent_done"`
+	Bots           []HomeBot      `json:"bots"`
+	Meeting        []string       `json:"meeting,omitempty"` // bot ids at the meeting table (active meeting, else team run)
+	MeetingGoal    string         `json:"meeting_goal,omitempty"`
+	MeetingID      string         `json:"meeting_id,omitempty"` // autonomous meeting id, when one is live
+	MeetingSpeaker string         `json:"meeting_speaker,omitempty"`
+	MeetingSpeech  string         `json:"meeting_speech,omitempty"` // latest speech snippet for the office bubble
+	MeetingPhase   string         `json:"meeting_phase,omitempty"`
+	Project        string         `json:"project,omitempty"`
+	ProjectID      string         `json:"project_id,omitempty"`
+	Health         map[string]any `json:"health"`
+	GeneratedAt    time.Time      `json:"generated_at"`
 }
 
 func nextRunZh(t time.Time, enabled bool) string {
@@ -276,6 +282,34 @@ func (a *app) buildHome() *HomeData {
 		h.Bots = append(h.Bots, hb)
 	}
 
+	// Office mod: a live autonomous meeting sits at the meeting table
+	// (participants + chair, current speaker bubble); else team run.
+	for _, m := range a.store.State.Meetings {
+		if m.Status == "running" {
+			h.Meeting = append([]string{m.Chair}, m.Participants...)
+			h.MeetingGoal = truncateRunes(m.Topic, 60)
+			h.MeetingID = m.ID
+			h.MeetingSpeaker = m.CurrentSpeaker
+			h.MeetingPhase = meetingPhaseZh(m.Phase)
+			if len(m.Speeches) > 0 {
+				last := m.Speeches[len(m.Speeches)-1]
+				if h.MeetingSpeaker == "" {
+					h.MeetingSpeaker = last.BotID
+				}
+				h.MeetingSpeech = truncateRunes(strings.ReplaceAll(last.Text, "\n", " "), 90)
+			}
+			break
+		}
+	}
+	if len(h.Meeting) == 0 {
+		for _, run := range a.store.State.TeamRuns {
+			if run.Status == "running" || run.Status == "needs-you" || run.Status == "paused" {
+				h.Meeting = append(h.Meeting, run.Members...)
+				h.MeetingGoal = truncateRunes(run.Goal, 60)
+				break
+			}
+		}
+	}
 	if p := a.currentProject(); p != nil {
 		h.Project, h.ProjectID = p.Name, p.ID
 	}
@@ -353,6 +387,12 @@ func inboxKindZh(kind string) string {
 		return "預算守門"
 	case "blocked":
 		return "被擋住了"
+	case "meeting-proposal":
+		return "Bot 提議開會"
+	case "meeting-escalation":
+		return "會議需要你決定"
+	case "meeting-action":
+		return "會議高風險行動"
 	}
 	return kind
 }

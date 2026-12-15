@@ -1,11 +1,11 @@
-// Package core implements HerdingCats v0.6.3: a local-first, Git-native,
+// Package core implements HerdingCats v0.7.0: a local-first, Git-native,
 // multi-agent Bot platform built on Herdr (interactive) and Pi (runtime).
 // Stdlib only by design; see .agent/DECISIONS.md.
 package core
 
 import "time"
 
-const Version = "0.6.3"
+const Version = "0.7.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -32,6 +32,7 @@ type Bot struct {
 	Models             []string          `json:"models,omitempty"` // cheap->expensive routing list
 	Thinking           string            `json:"thinking,omitempty"`
 	Skills             []string          `json:"skills,omitempty"`
+	MCPTools           []string          `json:"mcp_tools,omitempty"` // allowlist patterns server/tool; empty = all MCP tools
 	Capabilities       []string          `json:"required_capabilities,omitempty"`
 	MaxConcurrency     int               `json:"max_concurrency,omitempty"`
 	MaxDelegationDepth int               `json:"max_delegation_depth,omitempty"`
@@ -132,6 +133,7 @@ type InboxItem struct {
 	Status     string    `json:"status"` // open|approved|rejected|answered
 	Answer     string    `json:"answer,omitempty"`
 	SourceKey  string    `json:"source_key,omitempty"` // dedup key
+	MeetingID  string    `json:"meeting_id,omitempty"` // meeting proposal/escalation/action items
 	CreatedAt  time.Time `json:"created_at"`
 	ResolvedAt time.Time `json:"resolved_at,omitempty"`
 }
@@ -209,47 +211,54 @@ type Registry struct {
 }
 
 type State struct {
-	Seq              int                  `json:"seq"`
-	Tasks            []*Task              `json:"tasks"`
-	Messages         []*Message           `json:"messages"`
-	Workers          []*Worker            `json:"workers"`
-	Hosts            []*Host              `json:"hosts"`
-	Schedules        []*Schedule          `json:"schedules"`
-	Executions       []*Execution         `json:"executions"`
-	Memories         []*Memory            `json:"memories"`
-	Registries       []*Registry          `json:"registries"`
-	Inbox            []*InboxItem         `json:"inbox,omitempty"`
-	Races            []*Race              `json:"races,omitempty"`
-	Checkpoints      []*Checkpoint        `json:"checkpoints,omitempty"`
-	Trust            []*TrustRecord       `json:"trust,omitempty"`
-	Budgets          []*Budget            `json:"budgets,omitempty"`
-	Patrols          []*Patrol            `json:"patrols,omitempty"`
-	PatrolRuns       []*PatrolRun         `json:"patrol_runs,omitempty"`
-	LiteLLM          *LiteLLMConfig       `json:"litellm,omitempty"`      // no key: key lives only in Pi models.json
-	AISource         string               `json:"ai_source,omitempty"`    // existing-pi|litellm
-	ExistingPi       *ExistingPiSelection `json:"existing_pi,omitempty"`  // selection only, no credentials
-	PiDetection      *PiDetection         `json:"pi_detection,omitempty"` // credential-free cache
-	Jobs             []*Job               `json:"jobs,omitempty"`         // async streaming jobs (web/CLI)
-	Patience         string               `json:"patience,omitempty"`     // fast|normal|patient (stuck notices)
-	Projects         []*Project           `json:"projects,omitempty"`
-	CurrentProjectID string               `json:"current_project_id,omitempty"`
-	Triggers         []*Trigger           `json:"triggers,omitempty"`
-	TriggerRuns      []*TriggerRun        `json:"trigger_runs,omitempty"`
-	MemoryCandidates []*MemoryCandidate   `json:"memory_candidates,omitempty"`
-	Suggestions      []*Suggestion        `json:"suggestions,omitempty"`
-	SuggestionPrefs  map[string]int       `json:"suggestion_dismissals,omitempty"` // kind -> dismiss count (learning)
-	LearnedSkills    []*LearnedSkill      `json:"learned_skills,omitempty"`
-	Growth           *GrowthSettings      `json:"growth,omitempty"`
-	TeamRuns         []*TeamRun           `json:"team_runs,omitempty"` // group collaboration boards
-	Sessions         []*BotSession        `json:"sessions,omitempty"`  // per bot+project conversation segments
-	ContextCheckpts  []*ContextCheckpoint `json:"context_checkpoints,omitempty"`
-	ContextSettings  *ContextSettings     `json:"context_settings,omitempty"`
-	Goals            []*Goal              `json:"goals,omitempty"`     // Goal Mode long-running outcomes
-	Artifacts        []*Artifact          `json:"artifacts,omitempty"` // versioned 成果庫
-	EvalCases        []*EvalCase          `json:"eval_cases,omitempty"`
-	EvalRuns         []*EvalRun           `json:"eval_runs,omitempty"`
-	Cost             *CostSettings        `json:"cost,omitempty"`
-	AskDefault       string               `json:"ask_default,omitempty"` // ""=auto-route | chief-of-staff
+	Seq                    int                  `json:"seq"`
+	Tasks                  []*Task              `json:"tasks"`
+	Messages               []*Message           `json:"messages"`
+	Workers                []*Worker            `json:"workers"`
+	Hosts                  []*Host              `json:"hosts"`
+	Schedules              []*Schedule          `json:"schedules"`
+	Executions             []*Execution         `json:"executions"`
+	Memories               []*Memory            `json:"memories"`
+	Registries             []*Registry          `json:"registries"`
+	Inbox                  []*InboxItem         `json:"inbox,omitempty"`
+	Races                  []*Race              `json:"races,omitempty"`
+	Checkpoints            []*Checkpoint        `json:"checkpoints,omitempty"`
+	Trust                  []*TrustRecord       `json:"trust,omitempty"`
+	Budgets                []*Budget            `json:"budgets,omitempty"`
+	Patrols                []*Patrol            `json:"patrols,omitempty"`
+	PatrolRuns             []*PatrolRun         `json:"patrol_runs,omitempty"`
+	LiteLLM                *LiteLLMConfig       `json:"litellm,omitempty"`      // no key: key lives only in Pi models.json
+	AISource               string               `json:"ai_source,omitempty"`    // existing-pi|litellm
+	ExistingPi             *ExistingPiSelection `json:"existing_pi,omitempty"`  // selection only, no credentials
+	PiDetection            *PiDetection         `json:"pi_detection,omitempty"` // credential-free cache
+	Jobs                   []*Job               `json:"jobs,omitempty"`         // async streaming jobs (web/CLI)
+	Patience               string               `json:"patience,omitempty"`     // fast|normal|patient (stuck notices)
+	Projects               []*Project           `json:"projects,omitempty"`
+	CurrentProjectID       string               `json:"current_project_id,omitempty"`
+	Triggers               []*Trigger           `json:"triggers,omitempty"`
+	TriggerRuns            []*TriggerRun        `json:"trigger_runs,omitempty"`
+	MemoryCandidates       []*MemoryCandidate   `json:"memory_candidates,omitempty"`
+	Suggestions            []*Suggestion        `json:"suggestions,omitempty"`
+	SuggestionPrefs        map[string]int       `json:"suggestion_dismissals,omitempty"` // kind -> dismiss count (learning)
+	LearnedSkills          []*LearnedSkill      `json:"learned_skills,omitempty"`
+	SkillCaptures          []*SkillCapture      `json:"skill_captures,omitempty"` // 錄製技能進行中/已停止的片段
+	SkillPatternDismissals map[string]bool      `json:"skill_pattern_dismissals,omitempty"`
+	Growth                 *GrowthSettings      `json:"growth,omitempty"`
+	TeamRuns               []*TeamRun           `json:"team_runs,omitempty"` // group collaboration boards
+	Sessions               []*BotSession        `json:"sessions,omitempty"`  // per bot+project conversation segments
+	ContextCheckpts        []*ContextCheckpoint `json:"context_checkpoints,omitempty"`
+	ContextSettings        *ContextSettings     `json:"context_settings,omitempty"`
+	Goals                  []*Goal              `json:"goals,omitempty"`     // Goal Mode long-running outcomes
+	Artifacts              []*Artifact          `json:"artifacts,omitempty"` // versioned 成果庫
+	EvalCases              []*EvalCase          `json:"eval_cases,omitempty"`
+	EvalRuns               []*EvalRun           `json:"eval_runs,omitempty"`
+	Cost                   *CostSettings        `json:"cost,omitempty"`
+	AskDefault             string               `json:"ask_default,omitempty"`  // ""=auto-route | chief-of-staff
+	CustomTheme            *Theme               `json:"custom_theme,omitempty"` // one-prompt homepage look (presentation only)
+	PrevTheme              *Theme               `json:"prev_theme,omitempty"`   // undo target
+	SavedThemes            []*Theme             `json:"saved_themes,omitempty"`
+	ThemeOnboarded         bool                 `json:"theme_onboarded,omitempty"`
+	Meetings               []*Meeting           `json:"meetings,omitempty"` // autonomous bot meetings (meeting.go)
 }
 
 // Artifact is one versioned work product in the 成果庫. Content lives in
@@ -487,13 +496,36 @@ type SkillVersion struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// LearnedSkill is a teach-once skill distilled from a successful task.
+type SkillExample struct {
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	TaskID string `json:"task_id,omitempty"`
+}
+
+// SkillCapture is one 「錄製技能」 span: tasks created for a Bot between
+// start and stop become the raw material for a skill draft. Corrections
+// the user gave during the span become pitfalls.
+type SkillCapture struct {
+	ID        string    `json:"id"`
+	BotID     string    `json:"bot_id"`
+	Label     string    `json:"label,omitempty"`
+	TaskIDs   []string  `json:"task_ids,omitempty"`
+	Active    bool      `json:"active"`
+	StartedAt time.Time `json:"started_at"`
+	StoppedAt time.Time `json:"stopped_at,omitempty"`
+}
+
+// LearnedSkill is a teach-once skill distilled from one task, a span of
+// conversation (skill mining / capture), or repeated similar requests.
 type LearnedSkill struct {
 	ID           string         `json:"id"`
 	Name         string         `json:"name"`
 	WhenToUse    string         `json:"when_to_use,omitempty"`
 	Steps        string         `json:"steps"`
 	Inputs       []SkillInput   `json:"inputs,omitempty"`
+	OutputFormat string         `json:"output_format,omitempty"`
+	Pitfalls     []string       `json:"pitfalls,omitempty"`
+	Examples     []SkillExample `json:"examples,omitempty"`
 	Verification string         `json:"verification,omitempty"`
 	BotIDs       []string       `json:"bot_ids,omitempty"`
 	Version      int            `json:"version"`
@@ -502,6 +534,9 @@ type LearnedSkill struct {
 	Success      int            `json:"success,omitempty"`
 	Failure      int            `json:"failure,omitempty"`
 	SourceTaskID string         `json:"source_task_id,omitempty"`
+	Provenance   []string       `json:"provenance,omitempty"` // task ids this skill was mined from
+	Source       string         `json:"source,omitempty"`     // teach|mine|capture|pattern|manual
+	LastUsedAt   time.Time      `json:"last_used_at,omitempty"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 }
