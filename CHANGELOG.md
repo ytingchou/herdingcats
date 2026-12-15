@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.10.0 — Bot Spaces + utility mods + festive styles
+
+- Bot Spaces: one-sentence create interactive mini-apps in the sidebar
+  (sprint board / meeting tracker / project dashboard / data explorer
+  templates), sandboxed iframe like mods, declared persistent data
+  tables, human+Bot read/write via window.hc.space bridge, Bot updates
+  via CLI/API/Pi tools (create_space/read_space/update_space_data),
+  version snapshots + restore, artifact -> space one click, layout
+  block space:<id>, Gallery spaces category, share pack via private
+  GitLab/Azure offline. Docs: docs/spaces.zh-TW.md.
+- Gallery mods: clock (analog/digital/timezones), CPU/RAM
+  (read:system permission, Go runtime + Linux /proc + Windows
+  GlobalMemoryStatusEx/GetSystemTimes), pomodoro (25/5 adjustable,
+  sound notify, today count), LiteLLM token usage (read:litellm;
+  /spend/logs + /key/info with existing server-side key only, weekly
+  budget default US$500 configurable in cost center, used/remaining/
+  bar/by-model/local by-Bot, near-limit warning, honest errors).
+- Christmas homepage style (prompt「聖誕節風格」): adjustable snowfall
+  (大雪/小雪), Santa climbing the sidebar wall waving, reindeer
+  clinging to card edges with ear wiggle, office tree lights/gifts/
+  Santa hats, candy buttons, bell badges, light-string progress,
+  cat-helper antlers, Gallery theme+layout, reduced-motion off.
+- K-pop Neon layout (prompt「K-pop neon 風格」): pink/purple/cyan neon
+  stage glow gradient, lightstick/heart/star particles, photocard
+  cards, office stage spotlights, Gallery theme+layout.
+- Gallery catalog now 46 entries (12 layouts, 14 mods, 16 themes,
+  4 spaces).
+
 ## v0.9.1 — deep audit fixes
 
 - Cross-process state locking/merge, backup recovery, graceful

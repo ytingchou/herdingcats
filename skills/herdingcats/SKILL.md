@@ -321,9 +321,9 @@ Full CLI reference: `herdingcats --help`. Docs in repo `docs/` (zh-TW):
 ## Mods + built-in offline Gallery (no GitHub/external needed)
 
 - Company VMs may be offline except private GitLab/Azure: the Gallery
-  catalog is bundled in the binary (34 original inspired-by entries:
-  10 layouts, 10 mods, 14 themes). Install with zero network:
-  `herdingcats gallery list [--kind layout|mod|theme]`,
+  catalog is bundled in the binary (46 original inspired-by entries:
+  12 layouts, 14 mods, 16 themes, 4 spaces). Install with zero network:
+  `herdingcats gallery list [--kind layout|mod|theme|space]`,
   `gallery install <id>` (e.g. `mod-agent-cards`, `layout-office`,
   `theme-catppuccin`), `gallery uninstall <id>`. Web: sidebar 🛍️ Gallery.
 - A mod is `HERDINGCATS_HOME/mods/<name>/{mod.json,main.js}`. It runs in a
@@ -331,7 +331,7 @@ Full CLI reference: `herdingcats --help`. Docs in repo `docs/` (zh-TW):
   `connect-src 'none'`): no network, filesystem, exec, cookies, or parent
   access. Only exit is `window.hc.call(method, params)`, validated by the
   host and re-checked server-side against manifest permissions:
-  `read:bots|tasks|inbox|cost|meetings|artifacts|skills`,
+  `read:bots|tasks|inbox|cost|meetings|artifacts|skills|system|litellm`,
   `action:approve|chat|meeting`, `storage` (per-mod key/value).
   Bridge methods: bots, tasks, inbox, cost, meetings, artifacts, skills,
   approve {id,action}, chat {bot,text}, meeting {topic},
@@ -351,3 +351,39 @@ Full CLI reference: `herdingcats --help`. Docs in repo `docs/` (zh-TW):
 - Writing a mod: declare only needed permissions, render into `#app`,
   use `hc.call` for data/actions, storage for notes/prefs. Audit is
   heuristic; the sandbox + CSP + server permission check is the boundary.
+
+## Bot Spaces, utility mods, festive styles (v0.10.0)
+
+- Spaces are sidebar mini-apps: `herdingcats space list`,
+  `space create "<one sentence>" [--bot id]`, `space template <id>`
+  (sprint-board|meeting-tracker|project-dashboard|data-explorer),
+  `space show|data <id>`, `space update-data <id> --table t --rows-json '[...]'`,
+  `space from-artifact <artifact-id>`, `space restore <id> <version>`,
+  `space export <id> [--with-data]`, `space delete <id>`.
+  Stored in `HERDINGCATS_HOME/spaces/<id>/{space.json,index.html,data.json,versions.json}`;
+  declared tables only (undeclared columns rejected), permissions
+  `read:tasks|read:inbox|action:chat` enforced server-side; own data
+  needs no permission. Sandboxed iframe (allow-scripts, CSP
+  connect-src 'none'); bridge `window.hc.space.{tables,list,insert,update,remove,kvGet,kvSet,tasks,inbox,askBot}`.
+  Layout block `"space:<id>"`. Share via pack to private GitLab/Azure
+  (default no data; with-data is secret-scanned). Pi tools:
+  `create_space`, `read_space`, `update_space_data`.
+  API: `GET /api/spaces`, `POST /api/spaces/create|from-artifact`,
+  `GET /api/spaces/<id>/code|versions`,
+  `POST /api/spaces/<id>/call|data|restore|delete|export`.
+- Gallery now 46 entries (12 layouts, 14 mods, 16 themes, 4 spaces);
+  `gallery list --kind space` works. New mods: `mod-clock`
+  (analog/digital/timezones, storage), `mod-cpu-ram` (permission
+  `read:system`, bridge method `system`: Go runtime + Linux /proc +
+  Windows memory/CPU), `mod-pomodoro` (25/5 adjustable, notify, today
+  count, storage), `mod-litellm-usage` (permission `read:litellm`,
+  bridge `litellm.usage`: LiteLLM `/spend/logs` + `/key/info` with the
+  existing server-side key only — never sent to mod JS; weekly budget
+  default US$500, configurable via cost settings `weekly_budget_usd`;
+  used/remaining/by-model/local by-Bot, near-limit >=80% warning,
+  honest errors, never fabricated).
+- Festive themes: prompt `聖誕節風格` (effect christmas, snow density
+  via `大雪`/`小雪`, Santa/reindeer/office tree) and `K-pop neon 風格`
+  (effect kpop, neon stage). Gallery `layout-christmas`,
+  `theme-christmas`, `layout-kpop-neon`, `theme-kpop-neon`.
+  Reduced-motion / anim none disables overlays.

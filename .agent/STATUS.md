@@ -1,10 +1,23 @@
-# Status — v0.9.0 (2026-12-16)
+# Status — v0.10.0 (2026-12-16)
 
 Classification per spec section 31. Environment: Linux VM, Go 1.27.5,
 Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- v0.10.0 bundle (2026-12-16): Bot Spaces (one-sentence create, sidebar,
+  sandboxed iframe, declared persistent tables, hc.space bridge,
+  Bot update CLI/API/Pi tools, versions/restore, artifact->space,
+  layout space:<id>, Gallery spaces, private pack share); Gallery mods
+  clock/CPU-RAM(read:system)/pomodoro/LiteLLM usage(read:litellm,
+  /spend/logs+/key/info, weekly budget default US$500 configurable,
+  honest errors); Christmas style (snowfall adjustable, climbing Santa,
+  clinging reindeer, office tree/hats, candy/bell/light-string, cat
+  antlers) + K-pop Neon (neon stage, particles, photocards, spotlights),
+  both Gallery theme+layout, reduced-motion off. Gallery 46 entries.
+  Playwright screenshots spaces/mods/christmas/kpop verified, zero
+  console errors. Unverified: real company LiteLLM, Windows CPU/RAM
+  live, real Pi space tools.
 - Audit batch C perf/docs/start (2026-12-16): shared Pi/Herdr capability
   cache for /api/health + /api/home (one probe per 30s TTL process-wide,
   singleflight, stale-while-revalidate, refresh outside healthMu/a.mu);

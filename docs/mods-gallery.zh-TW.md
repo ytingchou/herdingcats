@@ -5,14 +5,19 @@
 任務控制/牧場等 layout 類別、agent 卡片/CI 儀表等 mod 類別、
 catppuccin/tokyo-night 等主題色系），無第三方素材、程式碼或商標。
 
-## Gallery 目錄（34 個）
+## Gallery 目錄（46 個）
 
-- **版面 layout ×10**：辦公室、看板、聊天頻道、任務控制、牧場、
-  復古 98、太空站、賽博城市、咖啡館、報紙
-- **Mod ×10**：Bot 卡片、CI 儀表、Git 面板、圖片檢視、規格看板、
-  用量儀表、技能分享、會議紀錄、時鐘、筆記
-- **主題 theme ×14**：Catppuccin、Tokyo Night、Gruvbox、Solarized、
-  Kanagawa、Rosé Pine、Vesper，各含淺色版（原創近似配色）
+- **版面 layout ×12**：辦公室、看板、聊天頻道、任務控制、牧場、
+  復古 98、太空站、賽博城市、咖啡館、報紙、聖誕節慶、K-pop Neon
+- **Mod ×14**：Bot 卡片、CI 儀表、Git 面板、圖片檢視、規格看板、
+  用量儀表、技能分享、會議紀錄、時鐘、筆記、時鐘（類比/多時區）、
+  CPU/RAM（`read:system`）、番茄鐘（25/5 可調、提醒、今日顆數）、
+  LiteLLM Token 用量（`read:litellm`，週預算預設 US$500 可在成本中心改）
+- **主題 theme ×16**：Catppuccin、Tokyo Night、Gruvbox、Solarized、
+  Kanagawa、Rosé Pine、Vesper，各含淺色版（原創近似配色），
+  加聖誕節慶、K-pop Neon
+- **空間 space ×4**：Sprint 看板、會議追蹤、專案儀表板、資料探索器
+  （見 [spaces.zh-TW.md](spaces.zh-TW.md)）
 
 ## 安裝後截圖（代表項目，示範資料）
 
@@ -32,12 +37,16 @@ catppuccin/tokyo-night 等主題色系），無第三方素材、程式碼或商
 | 主題：Catppuccin | ![主題：Catppuccin](screenshots/gallery-theme-catppuccin.svg) |
 | 主題：Tokyo Night | ![主題：Tokyo Night](screenshots/gallery-theme-tokyo-night.svg) |
 | 主題：Gruvbox | ![主題：Gruvbox](screenshots/gallery-theme-gruvbox.svg) |
+| 空間：Sprint 看板 | ![Bot 空間](screenshots/spaces.svg) |
+| Mod：時鐘/CPU-RAM/番茄鐘/LiteLLM 用量 | ![Gallery 新 mod](screenshots/gallery-mods-v010.svg) |
+| 主題+版面：聖誕節慶 | ![聖誕節慶首頁](screenshots/christmas.svg) |
+| 主題+版面：K-pop Neon | ![K-pop Neon 舞台](screenshots/kpop-neon.svg) |
 
 Web：左側邊欄「🛍️ Gallery」搜尋/分類/預覽/一鍵安裝/移除。
 CLI：
 
 ```sh
-herdingcats gallery list [--kind layout|mod|theme]
+herdingcats gallery list [--kind layout|mod|theme|space]
 herdingcats gallery install <id>      # 例如 mod-agent-cards
 herdingcats gallery uninstall <id>
 ```
@@ -55,8 +64,10 @@ Mod 是 `~/.herdingcats/mods/<name>/` 資料夾：`mod.json`（manifest）+
 - 放進版面：在 layout JSON 加 `{"type":"block","block":"mod:agent-cards"}`
 
 權限：`read:bots`、`read:tasks`、`read:inbox`、`read:cost`、
-`read:meetings`、`read:artifacts`、`read:skills`、`action:approve`、
-`action:chat`、`action:meeting`、`storage`（每 mod 獨立小空間）。
+`read:meetings`、`read:artifacts`、`read:skills`、`read:system`
+（CPU/RAM/Go runtime）、`read:litellm`（LiteLLM 用量，金鑰只在
+server 端）、`action:approve`、`action:chat`、`action:meeting`、
+`storage`（每 mod 獨立小空間）。
 
 寫自己的 mod：
 

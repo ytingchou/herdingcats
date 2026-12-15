@@ -89,15 +89,41 @@ layouts (guide README installed alongside), and an invalid file falls
 back to classic instead of blanking the page.
 See [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md).
 
+**Bot Spaces**: sidebar "🪟 Spaces" — one sentence creates an interactive
+mini-app (sprint board / meeting tracker / project dashboard / data
+explorer) with persistent declared data tables; humans and Bots read/write
+via a sandboxed bridge, Bots keep updating it, artifacts convert in one
+click, layout block `space:<id>`, version restore, private pack sharing.
+See [docs/spaces.zh-TW.md](docs/spaces.zh-TW.md).
+
+![Bot Spaces, demo data](docs/screenshots/spaces.svg)
+
 **Gallery + sandboxed mods**: the sidebar "🛍️ Gallery" bundles an offline
-catalog of 34 entries (10 layouts, 10 mods, 14 themes — office/board/chat
-channels/mission/pasture layouts, agent-cards/CI/Git/notes mods,
+catalog of 46 entries (12 layouts, 14 mods, 16 themes, 4 spaces —
+office/board/chat channels/mission/pasture layouts,
+agent-cards/CI/Git/notes/clock/CPU-RAM/pomodoro/LiteLLM-usage mods,
 catppuccin/tokyo-night-style palettes), one-click install with zero
 network or GitHub, built for offline company VMs. Mods run in a sandboxed
 iframe (no network/filesystem/exec) behind a permission bridge you approve
 at install. Export a pack, commit it to private GitLab/Azure, colleagues
 import by private URL after a permission audit. See
 [docs/mods-gallery.zh-TW.md](docs/mods-gallery.zh-TW.md).
+The LiteLLM usage mod reads this week's spend via your existing connection;
+weekly budget defaults to US$500/person, configurable in the cost center;
+failures are shown honestly, never fabricated.
+
+![New Gallery mods: clock/CPU-RAM/pomodoro/LiteLLM usage, demo data](docs/screenshots/gallery-mods-v010.svg)
+
+**Festive & stage styles**: prompt "聖誕節風格" (Christmas) for adjustable
+snowfall, Santa climbing the sidebar wall, reindeer clinging to cards,
+office tree lights/gifts/Santa hats, candy buttons, cat-helper antlers;
+prompt "K-pop neon 風格" for a pink/purple/cyan neon stage, lightstick
+particles, photocard cards and office spotlights. Gallery ships matching
+layouts + themes; reduced-motion turns animation off.
+
+![Christmas homepage, demo data](docs/screenshots/christmas.svg)
+
+![K-pop Neon stage, demo data](docs/screenshots/kpop-neon.svg)
 
 ![Offline Gallery catalog, demo data](docs/screenshots/gallery.svg)
 

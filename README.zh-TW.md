@@ -82,13 +82,36 @@
 可直接核准），拖 Bot 換座位會存起來。詳見
 [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md)。
 
-**Gallery＋沙箱 mod**：左側邊欄「🛍️ Gallery」內建離線目錄 34 個
-（版面×10、mod×10、主題×14，含辦公室/看板/聊天頻道/任務控制/牧場、
-Bot 卡片/CI 儀表/Git 面板/筆記、catppuccin/tokyo-night 等色系），
+**Bot 空間**：左側邊欄「🪟 空間」一句話建立互動小 app（Sprint 看板/
+會議追蹤/專案儀表板/資料探索器），資料表持久化，人和 Bot 都能讀寫，
+Bot 可持續更新；成果庫「一鍵變空間」、版面區塊 `space:<id>`、版本還原、
+pack 私有分享。沙箱同 mod：不能連網/讀檔，權限宣告 server 強制。
+詳見 [docs/spaces.zh-TW.md](docs/spaces.zh-TW.md)。
+
+![Bot 空間（示範資料）](docs/screenshots/spaces.svg)
+
+**Gallery＋沙箱 mod**：左側邊欄「🛍️ Gallery」內建離線目錄 46 個
+（版面×12、mod×14、主題×16、空間×4，含辦公室/看板/聊天頻道/任務控制/牧場、
+Bot 卡片/CI 儀表/Git 面板/筆記/時鐘/CPU-RAM/番茄鐘/LiteLLM 用量、
+catppuccin/tokyo-night 等色系），
 一鍵安裝不用連外網/GitHub，公司 VM 離線也能用。Mod 跑在沙箱 iframe
 （不能連網/讀檔/執行程式），只能用你核准的權限橋；匯出 pack commit
 到公司私有 GitLab/Azure，同事貼私有網址匯入（先審查權限再安裝）。
 詳見 [docs/mods-gallery.zh-TW.md](docs/mods-gallery.zh-TW.md)。
+LiteLLM 用量 mod 用既有連線抓本週花費，週預算預設 US$500/人，
+在成本中心可改；抓不到誠實顯示，不編數字。
+
+![Gallery 新 mod：時鐘/CPU-RAM/番茄鐘/LiteLLM 用量（示範資料）](docs/screenshots/gallery-mods-v010.svg)
+
+**節慶與舞台風格**：首頁打「聖誕節風格」下雪（大雪/小雪調密度）、
+聖誕老人爬側邊欄牆揮手、麋鹿巴卡片邊緣、辦公室聖誕樹彩燈禮物、
+Bot 聖誕帽、拐杖糖按鈕、貓咪小幫手麋鹿角；打「K-pop neon 風格」
+粉紫青霓虹舞台、應援棒粒子、小卡卡片、辦公室聚光燈。Gallery 有對應
+版面+主題；減少動態/「不要動畫」可關。
+
+![聖誕節慶首頁（示範資料）](docs/screenshots/christmas.svg)
+
+![K-pop Neon 舞台（示範資料）](docs/screenshots/kpop-neon.svg)
 
 ![Gallery 離線目錄（示範資料）](docs/screenshots/gallery.svg)
 
