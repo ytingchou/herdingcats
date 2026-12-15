@@ -435,7 +435,7 @@ func (ws *webServer) homeAPI(w http.ResponseWriter, r *http.Request, path string
 				writeJSON(w, 400, map[string]any{"error": err.Error()})
 				return
 			}
-			writeJSON(w, 200, map[string]any{"ok": true, "job": jobView(next)})
+			writeJSON(w, 200, map[string]any{"ok": true, "job": a.jobView(next)})
 			return
 		}
 		a.mu.Lock()
@@ -476,7 +476,7 @@ func (ws *webServer) homeAPI(w http.ResponseWriter, r *http.Request, path string
 				writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
 				return
 			}
-			writeJSON(w, 200, map[string]any{"ok": true, "job": jobView(job), "message": "🔁 已重新派工"})
+			writeJSON(w, 200, map[string]any{"ok": true, "job": a.jobView(job), "message": "🔁 已重新派工"})
 		default:
 			a.mu.Unlock()
 			writeJSON(w, 400, map[string]any{"error": "不認識的動作：" + body.Action})

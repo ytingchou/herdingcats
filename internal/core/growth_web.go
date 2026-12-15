@@ -24,16 +24,43 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 		ws.growthExecAPI(w, r, path, parts)
 		return
 	}
+	if path == "growth/briefing" && r.Method == "GET" {
+		// lookAround scans git/Jira and writes suggestions: never run it
+		// inside the request. Serve known suggestions now, refresh in a
+		// background goroutine at most once a minute.
+		ws.briefingMu.Lock()
+		stale := time.Since(ws.briefingAt) > time.Minute && !ws.briefingRun
+		if stale {
+			ws.briefingRun = true
+		}
+		ws.briefingMu.Unlock()
+		if stale {
+			go func() {
+				a.mu.Lock()
+				a.lookAround(time.Now())
+				a.mu.Unlock()
+				ws.briefingMu.Lock()
+				ws.briefingAt = time.Now()
+				ws.briefingRun = false
+				ws.briefingMu.Unlock()
+			}()
+		}
+		a.mu.Lock()
+		suggestions := a.openSuggestions()
+		candidates := a.pendingCandidates("")
+		settings := a.growthSettings()
+		a.mu.Unlock()
+		writeJSON(w, 200, map[string]any{
+			"suggestions": suggestions,
+			"candidates":  candidates,
+			"settings":    settings,
+			"refreshing":  stale,
+		})
+		return
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
-	case path == "growth/briefing" && r.Method == "GET":
-		suggestions := a.lookAround(time.Now())
-		writeJSON(w, 200, map[string]any{
-			"suggestions": suggestions,
-			"candidates":  a.pendingCandidates(""),
-			"settings":    a.growthSettings(),
-		})
 	case path == "growth/candidates" && r.Method == "GET":
 		writeJSON(w, 200, a.pendingCandidates(r.URL.Query().Get("bot")))
 	case len(parts) == 3 && parts[0] == "growth" && parts[1] == "candidates" && r.Method == "POST":
@@ -250,12 +277,11 @@ func (ws *webServer) growthExecAPI(w http.ResponseWriter, r *http.Request, path 
 			writeJSON(w, 404, map[string]any{"error": "找不到這個技能"})
 			return
 		}
-		t, err := a.runSkill(sk, body.Bot, body.Inputs, false)
-		if err != nil && t == nil {
-			writeJSON(w, 400, map[string]any{"error": err.Error()})
-			return
-		}
-		writeJSON(w, 200, map[string]any{"ok": err == nil, "task": t})
+		// Async: return immediately, skill runs in background; result
+		// lands in tasks/home. Never block the request on a Pi run.
+		go func() { _, _ = a.runSkill(sk, body.Bot, body.Inputs, false) }()
+		writeJSON(w, 202, map[string]any{"ok": true, "accepted": true,
+			"message": "🎓 技能執行中，完成後在首頁/任務看結果"})
 		return
 	}
 	writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})

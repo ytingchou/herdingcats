@@ -361,9 +361,10 @@ function show(v){['home','chat','team','goals','inbox','tasks','projects','trigg
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
  if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='cost')loadCost(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
-function loadHealth(){api('health').then(function(h){var el=document.getElementById('health');
+var healthPending=false,homePending=false;
+function loadHealth(){if(healthPending)return;healthPending=true;api('health').then(function(h){var el=document.getElementById('health');
  if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
- else{el.className='';el.textContent='✅ 一切正常，Bot 團隊待命中（'+h.bots+' 位）'}})}
+ else{el.className='';el.textContent='✅ 一切正常，Bot 團隊待命中（'+h.bots+' 位）'}}).catch(function(){}).then(function(){healthPending=false})}
 function loadBots(){api('bots').then(function(bots){botsCache=bots;
  document.getElementById('bots').innerHTML=bots.map(function(b){
   return '<div class="card">'+avatarHTML(b.Emoji,b.Color,56)+'<div class="name">'+esc(b.Name)+(b.Tone?' <small>· '+esc(b.Tone)+'</small>':'')+'</div><div class="job">'+esc(b.Description||b.Role)+'</div>'+
@@ -492,12 +493,16 @@ function loadInbox(){api('inbox').then(function(items){var open=(items||[]).filt
  if(!open.length){el.innerHTML='<div class="item">✅ 沒有需要你決定的事。</div>';return}
  el.innerHTML=open.map(function(i){
   return '<div class="item"><b>'+esc(i.title)+'</b><div>'+esc(i.body)+'</div>'+
-  '<button class="green" onclick="inboxAct('+jsa(i.id)+',\'approve\')">✅ 核准</button>'+
-  '<button class="secondary" onclick="inboxAct('+jsa(i.id)+',\'reject\')">✖ 拒絕</button>'+
+  '<button class="green" onclick="inboxAct(this,'+jsa(i.id)+',\'approve\')">✅ 核准</button>'+
+  '<button class="secondary" onclick="inboxAct(this,'+jsa(i.id)+',\'reject\')">✖ 拒絕</button>'+
   '<button class="secondary" onclick="inboxAnswer('+jsa(i.id)+')">💬 回答</button></div>'}).join('')})}
-function inboxAct(id,act){api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(){loadInbox();loadHealth()})}
+function inboxAct(btn,id,act){if(btn){btn.disabled=true;btn.textContent='⏳ 處理中…'}
+ api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
+  toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 處理好了'));
+  loadInbox();setTimeout(loadHealth,300)}).catch(function(){toast('❌ 連線出問題');loadInbox()})}
 function inboxAnswer(id){var t=prompt('你的回答：');if(!t)return;
- api('inbox/'+id+'/answer',{method:'POST',body:JSON.stringify({answer:t})}).then(function(){loadInbox();loadHealth()})}
+ api('inbox/'+id+'/answer',{method:'POST',body:JSON.stringify({answer:t})}).then(function(r){
+  toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 已回答，Bot 執行中'));loadInbox();setTimeout(loadHealth,300)})}
 var statusMap={Completed:'✅ 完成',Running:'⚙️ 工作中',Queued:'⏳ 排隊中',WaitingForHuman:'🔔 需要你核准',Failed:'❌ 失敗',Cancelled:'已取消',Verifying:'🔍 驗證中',Paused:'⏸️ 暫停'};
 function loadTasks(){api('tasks').then(function(tasks){var el=document.getElementById('taskList');
  if(!tasks||!tasks.length){el.innerHTML='<div class="item">還沒有任務，在首頁問第一件事吧。</div>';return}
@@ -918,7 +923,7 @@ function loadSkills(){api('skills').then(function(ss){var el=document.getElement
   :'<div class="item">還沒有技能。任務成功後按「存成技能」。</div>'})}
 function runSkillUI(id){toast('🎓 執行技能中…');
  api('skills/'+id+'/run',{method:'POST',body:'{}'}).then(function(r){
-  toast(r.error?'❌ '+r.error:'✅ 技能完成');loadSkills();loadHealth()})}
+  toast(r.error?'❌ '+r.error:esc(r.message||'🎓 技能執行中'));setTimeout(loadSkills,3000)})}
 function shareSkillUI(id){api('bot-share/export',{method:'POST',body:JSON.stringify({skill_ids:[id]})}).then(function(r){
  if(r.error){toast('❌ '+r.error);return}
  var box=document.getElementById('shareModalBox');
@@ -935,8 +940,8 @@ function avatarHTML(emoji,color,size){return '<span class="avatar" style="backgr
 function homeCard(c){
  var acts='';
  (c.actions||[]).forEach(function(act){
-  if(act==='approve'&&c.kind==='inbox')acts+='<button class="green" onclick="homeInbox('+jsa(c.id)+',\'approve\')">✅ 核准</button>';
-  else if(act==='reject'&&c.kind==='inbox')acts+='<button class="secondary" onclick="homeInbox('+jsa(c.id)+',\'reject\')">✖ 拒絕</button>';
+  if(act==='approve'&&c.kind==='inbox')acts+='<button class="green" onclick="homeInbox(this,'+jsa(c.id)+',\'approve\')">✅ 核准</button>';
+  else if(act==='reject'&&c.kind==='inbox')acts+='<button class="secondary" onclick="homeInbox(this,'+jsa(c.id)+',\'reject\')">✖ 拒絕</button>';
   else if(act==='answer'&&c.kind==='inbox')acts+='<button class="secondary" onclick="homeAnswer('+jsa(c.id)+')">💬 回答</button>';
   else if(act==='approve'&&c.kind==='candidate')acts+='<button class="green" onclick="candAct('+jsa(c.id)+',\'approve\');setTimeout(loadHome,400)">✅ 記住</button>';
   else if(act==='reject'&&c.kind==='candidate')acts+='<button class="secondary" onclick="candAct('+jsa(c.id)+',\'reject\');setTimeout(loadHome,400)">✖ 不要記</button>';
@@ -955,7 +960,7 @@ function homeCard(c){
   (acts?'<div class="row">'+acts+'</div>':'')+'</div></div>'}
 function renderZone(id,cards,empty){
  document.getElementById(id).innerHTML=(cards&&cards.length)?cards.map(homeCard).join(''):'<div class="hint">'+empty+'</div>'}
-function loadHome(){api('home').then(function(h){
+function loadHome(){if(homePending)return;homePending=true;api('home').then(function(h){
  if(!h||h.error)return;
  document.getElementById('homeBanner').textContent=(h.health&&h.health.banner)||'';
  document.getElementById('cntNeeds').textContent=h.counts.needs_you;
@@ -972,12 +977,14 @@ function loadHome(){api('home').then(function(h){
   return '<button class="roster" onclick="openChat('+jsa(b.id)+','+jsa(b.name)+')" title="'+esc(b.detail||'')+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
  var tab=document.getElementById('tab-inbox');
  if(tab)tab.textContent=h.counts.needs_you>0?('🔔 需要你（'+h.counts.needs_you+'）'):'🔔 需要你';
-}).catch(function(){})}
-function homeInbox(id,act){api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
- toast(r.error?'❌ '+esc(r.error):'✅ 處理好了');loadHome();loadHealth();loadInbox()})}
+}).catch(function(){}).then(function(){homePending=false})}
+function homeInbox(btn,id,act){if(btn){btn.disabled=true;btn.textContent='⏳ 處理中…'}
+ api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
+ toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 處理好了'));
+ loadHome();setTimeout(loadHealth,300);loadInbox()}).catch(function(){toast('❌ 連線出問題');loadHome()})}
 function homeAnswer(id){var t=prompt('你的回答：');if(!t)return;
  api('inbox/'+id+'/answer',{method:'POST',body:JSON.stringify({answer:t})}).then(function(r){
- toast(r.error?'❌ '+esc(r.error):'✅ 已回答，Bot 繼續工作');loadHome();loadHealth()})}
+ toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 已回答，Bot 執行中'));loadHome();setTimeout(loadHealth,300)})}
 function homeViewJob(id){show('chat');addBubble('👀 看這個工作的進度…','me');followJob({id:id},'')}
 function homeJobAct(id,act){api('jobs/'+id+'/action',{method:'POST',body:JSON.stringify({action:act})}).then(function(r){
  if(r.error){toast('❌ '+esc(r.error));return}

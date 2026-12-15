@@ -866,7 +866,7 @@ func (ws *webServer) wizardAPI(w http.ResponseWriter, r *http.Request, path stri
 			return
 		}
 		demo := !(PiCapability().Installed && a.aiConfigured())
-		writeJSON(w, 200, map[string]any{"ok": true, "job": jobView(job), "demo": demo,
+		writeJSON(w, 200, map[string]any{"ok": true, "job": a.jobView(job), "demo": demo,
 			"message": map[bool]string{true: "🧪 試跑中（練習模式 DEMO，不花 token）", false: "🧪 試跑中"}[demo]})
 	case rest == "appearance" && r.Method == "POST":
 		var body struct {

@@ -65,6 +65,25 @@ func (m *reentrantMutex) Lock() {
 	m.mu.Unlock()
 }
 
+// TryLock acquires only if free (or already owned by this goroutine).
+// Health/read fast paths use it to serve a cached snapshot instead of
+// queueing behind a long task execution.
+func (m *reentrantMutex) TryLock() bool {
+	id := goroutineID()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.owner == id && m.depth > 0 {
+		m.depth++
+		return true
+	}
+	if m.owner != 0 {
+		return false
+	}
+	m.owner = id
+	m.depth = 1
+	return true
+}
+
 func (m *reentrantMutex) Unlock() {
 	id := goroutineID()
 	m.mu.Lock()
@@ -177,7 +196,11 @@ const jobPersistedEventsCap = 300
 
 // emit assigns a sequence number, buffers, persists summary, fans out.
 func (a *app) emit(rt *jobRuntime, ev JobEvent) {
+	// Job fields live in store state: mutate them under a.mu so a
+	// concurrent Save() marshal never races PartialText/Events writes.
+	// Lock order is always rt.mu -> a.mu.
 	rt.mu.Lock()
+	a.mu.Lock()
 	ev.Seq = rt.job.NextSeq + 1
 	rt.job.NextSeq = ev.Seq
 	ev.JobID = rt.job.ID
@@ -224,10 +247,9 @@ func (a *app) emit(rt *jobRuntime, ev JobEvent) {
 			}
 		}
 		rt.lastSave = time.Now()
-		a.mu.Lock()
 		a.store.Save()
-		a.mu.Unlock()
 	}
+	a.mu.Unlock()
 	subs := make([]chan JobEvent, 0, len(rt.subs))
 	for ch := range rt.subs {
 		subs = append(subs, ch)
@@ -292,10 +314,22 @@ func (a *app) markInterruptedJobs() int {
 func (a *app) startJob(bot *Bot, objective, groupID, label string, opts execOptions, parentJobID string) (*Job, error) {
 	a.mu.Lock()
 	t, err := a.prepareTask(bot, objective, nil, groupID, opts)
+	a.mu.Unlock()
 	if err != nil {
-		a.mu.Unlock()
 		return nil, err
 	}
+	return a.launchJob(bot, t, objective, groupID, label, opts, parentJobID)
+}
+
+// startJobForTask runs an EXISTING task (inbox approve/answer resume or
+// retry) as an async streaming Job and returns immediately. The caller
+// must have already applied the decision/transition under a.mu.
+func (a *app) startJobForTask(bot *Bot, t *Task, label string, opts execOptions) (*Job, error) {
+	return a.launchJob(bot, t, t.Objective, t.GroupID, label, opts, "")
+}
+
+func (a *app) launchJob(bot *Bot, t *Task, objective, groupID, label string, opts execOptions, parentJobID string) (*Job, error) {
+	a.mu.Lock()
 	now := time.Now()
 	job := &Job{
 		ID: a.store.NextID("job"), TaskID: t.ID, BotID: bot.ID, GroupID: groupID,
@@ -714,7 +748,9 @@ func (a *app) resolveAskTarget(path string, req askRequest) (bot *Bot, groupID, 
 	return bot, rule.group, pick(rule.labelZh, rule.labelEn), err
 }
 
-func jobView(j *Job) map[string]any {
+func (a *app) jobView(j *Job) map[string]any {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	return map[string]any{
 		"id": j.ID, "task_id": j.TaskID, "bot": j.BotID, "bot_id": j.BotID, "group": j.GroupID,
 		"label": j.Label, "objective": j.Objective, "status": j.Status,
@@ -769,12 +805,12 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 			writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"job": jobView(job), "routed_to": label, "bot": bot.ID})
+		writeJSON(w, 200, map[string]any{"job": a.jobView(job), "routed_to": label, "bot": bot.ID})
 	case rest == "" && r.Method == "GET":
 		a.mu.Lock()
 		var views []map[string]any
 		for _, j := range a.store.State.Jobs {
-			views = append(views, jobView(j))
+			views = append(views, a.jobView(j))
 		}
 		a.mu.Unlock()
 		if views == nil {
@@ -791,7 +827,7 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 			return
 		}
 		if len(parts) == 1 && r.Method == "GET" {
-			writeJSON(w, 200, map[string]any{"job": jobView(job)})
+			writeJSON(w, 200, map[string]any{"job": a.jobView(job)})
 			return
 		}
 		if len(parts) == 2 && parts[1] == "events" && r.Method == "GET" {
@@ -810,7 +846,7 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 				writeJSON(w, 400, map[string]any{"error": err.Error()})
 				return
 			}
-			writeJSON(w, 200, map[string]any{"ok": true, "job": jobView(next)})
+			writeJSON(w, 200, map[string]any{"ok": true, "job": a.jobView(next)})
 			return
 		}
 		writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})

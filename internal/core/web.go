@@ -25,6 +25,12 @@ type webServer struct {
 	app   *app
 	token string
 	mu    sync.Mutex // serialize core service calls (store is not concurrent-safe)
+
+	healthMu    sync.Mutex
+	health      healthCache
+	briefingMu  sync.Mutex
+	briefingAt  time.Time
+	briefingRun bool
 }
 
 func newToken() string {
@@ -217,53 +223,27 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		ws.growthAPI(w, r, path)
 		return
 	}
+	// Fast paths that must never queue behind a running task:
+	// health (cached snapshot) and inbox decisions (async job resume).
+	if path == "health" && r.Method == "GET" {
+		ws.healthAPI(w, r)
+		return
+	}
+	if strings.HasPrefix(path, "inbox/") && r.Method == "POST" {
+		ws.inboxActionAPI(w, r, path)
+		return
+	}
+	// Network setup tests must not hold a.mu while waiting on LiteLLM.
+	setupNet := r.Method == "POST" && (path == "setup/test" ||
+		path == "setup/test-message" || path == "setup/refresh-models")
 	// Sync ask/chat/group execute tasks, which lock a.mu in segments.
 	syncExec := (path == "ask" || path == "chat" || path == "group") && r.Method == "POST"
-	if !syncExec {
+	if !syncExec && !setupNet {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 	}
+	// setupNet cases lock a.mu only in short segments themselves.
 	switch {
-	case path == "health" && r.Method == "GET":
-		a.syncInbox()
-		open, failed, running := 0, 0, 0
-		for _, it := range a.store.State.Inbox {
-			if it.Status == "open" {
-				open++
-			}
-		}
-		for _, t := range a.store.State.Tasks {
-			if t.Status == "Failed" {
-				failed++
-			}
-			if t.Status == "Running" || t.Status == "Queued" {
-				running++
-			}
-		}
-		bots, _ := LoadBots(a.store.Home)
-		writeJSON(w, 200, map[string]any{"ok": open == 0 && failed == 0, "inbox_open": open,
-			"failed": failed, "running": running, "bots": len(bots),
-			"pi": PiCapability().Installed, "herdr": HerdrCapability().Installed,
-			"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(),
-			"existing_pi_configured": detectPiFiles().Configured,
-			"demo":                   !(PiCapability().Installed && a.aiConfigured()),
-			"litellm":                func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }(),
-			"patience":               firstNonEmpty(a.store.State.Patience, "normal"),
-			"project": func() string {
-				if p := a.currentProject(); p != nil {
-					return p.Name
-				}
-				return ""
-			}(),
-			"triggers_enabled": func() int {
-				n := 0
-				for _, t := range a.store.State.Triggers {
-					if t.Enabled {
-						n++
-					}
-				}
-				return n
-			}()})
 	case path == "bots" && r.Method == "GET":
 		bots, _ := LoadBots(a.store.Home)
 		type row struct {
@@ -289,11 +269,15 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 404, map[string]any{"error": "找不到這個任務"})
 			return
 		}
+		snap := *t // snapshot under lock; git diff runs unlocked
+		label := evidenceLabel(t)
+		a.mu.Unlock()
 		diff := ""
-		if t.Worktree != "" && !t.WorktreeRemoved {
-			diff, _ = gitRun(t.Worktree, "diff", t.BaseCommit)
+		if snap.Worktree != "" && !snap.WorktreeRemoved {
+			diff, _ = gitRun(snap.Worktree, "diff", snap.BaseCommit)
 		}
-		writeJSON(w, 200, map[string]any{"task": t, "diff": truncate(diff, 20000), "evidence_label": evidenceLabel(t)})
+		a.mu.Lock() // re-acquire for the dispatcher's deferred unlock
+		writeJSON(w, 200, map[string]any{"task": &snap, "diff": truncate(diff, 20000), "evidence_label": label})
 	case path == "inbox" && r.Method == "GET":
 		a.syncInbox()
 		inbox := a.store.State.Inbox
@@ -301,31 +285,6 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			inbox = []*InboxItem{}
 		}
 		writeJSON(w, 200, inbox)
-	case strings.HasPrefix(path, "inbox/") && r.Method == "POST":
-		parts := strings.Split(strings.TrimPrefix(path, "inbox/"), "/")
-		if len(parts) != 2 {
-			writeJSON(w, 400, map[string]any{"error": "格式錯誤"})
-			return
-		}
-		var body struct {
-			Answer string `json:"answer"`
-		}
-		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
-		args := []string{parts[1], parts[0]}
-		if parts[1] == "answer" {
-			args = append(args, body.Answer)
-		}
-		// reuse CLI inbox logic, capturing output
-		var buf strings.Builder
-		old := a.out
-		a.out = &buf
-		err := a.cmdInbox(args)
-		a.out = old
-		if err != nil {
-			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
-			return
-		}
-		writeJSON(w, 200, map[string]any{"ok": true, "message": strings.TrimSpace(buf.String())})
 	case (path == "ask" || path == "chat" || path == "group") && r.Method == "POST":
 		var req askRequest
 		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil || strings.TrimSpace(req.Text) == "" {
@@ -468,8 +427,18 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			UsePiDefault  bool   `json:"use_pi_default"`
 		}
 		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
-		key := a.resolveSetupKey(body.Key)
 		action := strings.TrimPrefix(path, "setup/")
+		// Network actions run WITHOUT a.mu; snapshot key/config first.
+		var key string
+		var cfgSnap *LiteLLMConfig
+		if setupNet {
+			a.mu.Lock()
+			key = a.resolveSetupKey(body.Key)
+			cfgSnap, _, _ = a.effectiveLiteLLM()
+			a.mu.Unlock()
+		} else {
+			key = a.resolveSetupKey(body.Key)
+		}
 		switch action {
 		case "use-existing":
 			sel := &ExistingPiSelection{Provider: body.Provider, Model: body.Model,
@@ -504,7 +473,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, map[string]any{"ok": true, "base_url": cfg.BaseURL, "model": cfg.Model,
 				"cheap_model": cfg.CheapModel, "thinking": cfg.Thinking, "key_masked": maskKey(key)})
 		case "test-message":
-			cfg, _, _ := a.effectiveLiteLLM()
+			cfg := cfgSnap
 			urlIn, model := body.URL, strings.TrimSpace(body.Model)
 			if urlIn == "" {
 				urlIn = cfg.BaseURL

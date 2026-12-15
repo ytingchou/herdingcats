@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testWeb(t *testing.T) (*webServer, http.Handler) {
@@ -81,8 +82,22 @@ func TestWebAskRoutingAndInboxApprove(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("inbox approve code=%d body=%s", rec.Code, rec.Body)
 	}
-	if item.Status != "approved" || task.Status != "Completed" {
+	if item.Status != "approved" {
 		t.Fatalf("item=%s task=%s", item.Status, task.Status)
+	}
+	// Approve is async now (v0.5.3): wait for the resume job to finish.
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		a.mu.Lock()
+		done := task.Status == "Completed"
+		a.mu.Unlock()
+		if done {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if task.Status != "Completed" {
+		t.Fatalf("task=%s want Completed after async approve job", task.Status)
 	}
 	rec = webReq(h, "GET", "/api/health", "", "test-token")
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "inbox_open") {

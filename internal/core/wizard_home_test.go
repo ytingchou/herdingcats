@@ -318,10 +318,18 @@ func TestHomeInlineActionsAPI(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"job"`) {
 		t.Fatalf("retry code=%d body=%s", rec.Code, rec.Body)
 	}
+	// Wait for the retry job so state setup below doesn't race it.
+	for _, j := range a.store.State.Jobs {
+		if rt := a.jobRT(j.ID); rt != nil {
+			<-rt.done
+		}
+	}
 	// inbox approve inline still works through existing API
+	a.mu.Lock()
 	task, _ := a.prepareTask(mustBot(t, a, "architect"), "deploy?", nil, "", execOptions{source: "run"})
 	a.store.Transition(task, "WaitingForHuman")
 	a.syncInbox()
+	a.mu.Unlock()
 	var item *InboxItem
 	for _, it := range a.store.State.Inbox {
 		if it.TaskID == task.ID && it.Status == "open" {
@@ -331,6 +339,18 @@ func TestHomeInlineActionsAPI(t *testing.T) {
 	rec = webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, "test-token")
 	if rec.Code != 200 || item.Status != "approved" {
 		t.Fatalf("inbox approve code=%d status=%s", rec.Code, item.Status)
+	}
+	// Approve resumes async (v0.5.3): wait so no goroutine writes into
+	// the temp home during cleanup.
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		a.mu.Lock()
+		done := task.Status == "Completed"
+		a.mu.Unlock()
+		if done {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 

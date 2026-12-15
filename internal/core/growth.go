@@ -612,6 +612,22 @@ func (a *app) lookAround(now time.Time) []*Suggestion {
 	return openSuggestions
 }
 
+// openSuggestions returns currently-open suggestions without scanning.
+// Caller holds a.mu. Used by the briefing fast path.
+func (a *app) openSuggestions() []*Suggestion {
+	var out []*Suggestion
+	for _, s := range a.store.State.Suggestions {
+		if s.Status == "open" {
+			out = append(out, s)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Priority > out[j].Priority })
+	if out == nil {
+		out = []*Suggestion{}
+	}
+	return out
+}
+
 func shortHash(s string) string {
 	h := 0
 	for _, r := range s {

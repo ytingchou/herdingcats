@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.5.3 — approve/health no longer block
+
+- Inbox approve/reject/answer return immediately; resumed tasks run
+  as async streaming jobs. /api/health uses cached snapshot + TTL
+  capability cache, no per-request scans. Briefing scan moved to
+  background refresh; skill/eval web runs async; setup network tests
+  and task diff run outside the global lock. Measured with 30s fake
+  Pi: approve 2.6ms, health 51us while task running.
+
+## Unreleased — approve/health performance fix
+
+- Fix Needs-You approve hanging and /api/health stuck pending: the web
+  dispatcher held the global lock for the whole request and approve ran
+  the resumed Pi task synchronously inside it. Approve/reject/answer now
+  apply the decision under a short lock and resume as an async streaming
+  Job (returns immediately with job_id; CLI approve stays synchronous).
+- /api/health is a fast path: TryLock + cached snapshot (capability and
+  bot counts TTL-cached), never queues behind a running task.
+- Briefing look-around refreshes in background; skill/eval web runs are
+  async (202); setup network tests and task git-diff run unlocked;
+  frontend approve buttons disable optimistically and health/home
+  polling no longer piles up.
+
 ## v0.5.2 — web UI onclick argument escaping (jsa)
 
 - Dynamic values in inline onclick handlers now go through a new

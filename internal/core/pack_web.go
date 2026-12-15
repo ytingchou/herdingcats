@@ -58,7 +58,7 @@ func (ws *webServer) packAPI(w http.ResponseWriter, r *http.Request, path string
 			writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"ok": true, "job": jobView(job),
+		writeJSON(w, 200, map[string]any{"ok": true, "job": a.jobView(job),
 			"message": "已交給 " + bot.Name + "，完成後成果會自動變成新版"})
 		return
 	}
@@ -69,12 +69,9 @@ func (ws *webServer) packAPI(w http.ResponseWriter, r *http.Request, path string
 			writeJSON(w, 404, map[string]any{"error": "找不到這位 Bot"})
 			return
 		}
-		run, err := a.runEval(bot, false)
-		if err != nil && run == nil {
-			writeJSON(w, 400, map[string]any{"error": err.Error()})
-			return
-		}
-		writeJSON(w, 200, map[string]any{"ok": true, "run": run})
+		go func() { _, _ = a.runEval(bot, false) }()
+		writeJSON(w, 202, map[string]any{"ok": true, "accepted": true,
+			"message": "🧪 評測執行中，完成後再打開評測看結果"})
 		return
 	}
 	if path == "eval/verify-pack" && r.Method == "POST" {
