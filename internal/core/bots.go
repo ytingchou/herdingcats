@@ -31,7 +31,7 @@ func InstallTemplates(home string) (bots, groups int, err error) {
 		if rerr != nil {
 			return rerr
 		}
-		if merr := os.MkdirAll(filepath.Dir(dest), 0o755); merr != nil {
+		if merr := os.MkdirAll(filepath.Dir(dest), 0o700); merr != nil {
 			return merr
 		}
 		if strings.HasPrefix(path, "bots/") && strings.HasSuffix(path, "bot.yaml") {
@@ -40,7 +40,7 @@ func InstallTemplates(home string) (bots, groups int, err error) {
 		if strings.HasPrefix(path, "groups/") {
 			groups++
 		}
-		return os.WriteFile(dest, data, 0o644)
+		return os.WriteFile(dest, data, 0o600)
 	})
 	return bots, groups, err
 }
@@ -234,7 +234,7 @@ func WriteBotFiles(dir, id, name, role, desc string, skills []string, soul, agen
 // emoji+color+tone persist in bot.yaml metadata; thinking/model are the
 // wizard's suggestions ("inherit" model = follow the user's AI setup).
 func WriteBotFilesAppearance(dir, id, name, role, desc string, skills []string, soul, agents, emoji, color, tone, thinking, model string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	sk := ""
@@ -299,7 +299,7 @@ spec:
     gitPush: ask
     externalWrite: ask
 `, id, name, desc, appearance, role, model, thinking, sk)
-	if err := os.WriteFile(filepath.Join(dir, "bot.yaml"), []byte(yaml), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "bot.yaml"), []byte(yaml), 0o600); err != nil {
 		return err
 	}
 	if soul == "" {
@@ -308,30 +308,75 @@ spec:
 	if agents == "" {
 		agents = fmt.Sprintf("# %s — AGENTS\n\n- Never embed, request, or log credentials; use env:NAME references only.\n- Delegation cannot escalate permissions.\n- Never fabricate test results, metrics, or citations.\n", name)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "SOUL.md"), []byte(soul), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "SOUL.md"), []byte(soul), 0o600); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(agents), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(agents), 0o600); err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, "examples.md"),
-		[]byte(fmt.Sprintf("# %s — Example prompts\n\n```\nherdingcats run %s \"Describe your task here\"\n```\n", name, id)), 0o644)
+		[]byte(fmt.Sprintf("# %s — Example prompts\n\n```\nherdingcats run %s \"Describe your task here\"\n```\n", name, id)), 0o600)
 }
 
+// CopyDir copies a directory tree, refusing symlinks (a planted link
+// must not pull files from outside the tree into a backup/restore) and
+// enforcing file-count/total-size caps.
 func CopyDir(src, dst string) error {
+	files := 0
+	var total int64
 	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("拒絕複製 symlink：%s", path)
+		}
 		rel, _ := filepath.Rel(src, path)
 		target := filepath.Join(dst, rel)
 		if info.IsDir() {
-			return os.MkdirAll(target, 0o755)
+			return os.MkdirAll(target, 0o700)
+		}
+		files++
+		total += info.Size()
+		if files > 5000 || total > 128<<20 {
+			return fmt.Errorf("目錄太大，拒絕複製（上限 5000 檔 / 128MB）")
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(target, data, 0o644)
+		return os.WriteFile(target, data, 0o600)
 	})
+}
+
+// botAllowlistFiles are the only files that may travel between Bots /
+// machines. Memory, credentials, scripts and state never copy.
+var botAllowlistFiles = []string{"bot.yaml", "SOUL.md", "AGENTS.md", "examples.md"}
+
+// copyBotDirAllowlist copies only allowlisted definition files.
+func copyBotDirAllowlist(src, dst string) error {
+	if err := os.MkdirAll(dst, 0o700); err != nil {
+		return err
+	}
+	for _, name := range botAllowlistFiles {
+		srcPath := filepath.Join(src, name)
+		fi, err := os.Lstat(srcPath)
+		if err != nil {
+			continue
+		}
+		if fi.Mode()&os.ModeSymlink != 0 || fi.IsDir() {
+			return fmt.Errorf("拒絕複製不安全的 Bot 檔案：%s", name)
+		}
+		if fi.Size() > 2<<20 {
+			return fmt.Errorf("Bot 檔案 %s 太大（上限 2MB）", name)
+		}
+		data, err := os.ReadFile(srcPath)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dst, name), data, 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
 }

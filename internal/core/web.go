@@ -5,6 +5,7 @@ package core
 // Loopback-only by default, one-time token required for page + API.
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -135,7 +136,23 @@ func (a *app) cmdOpen(args []string) error {
 	} else {
 		a.printf("（HERDINGCATS_NO_BROWSER / --no-browser：只印連結，不自動開瀏覽器）")
 	}
+	// Graceful shutdown on SIGINT/SIGTERM: stop accepting requests,
+	// let in-flight handlers finish (bounded), then wait for
+	// background writers. Previously Ctrl+C killed the process
+	// mid-Save/mid-job.
+	sig, stopSig := interruptChan()
+	defer stopSig()
+	go func() {
+		<-sig
+		a.printf("收到停止訊號，正在關閉網頁介面並等待進行中的工作…")
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		srv.Shutdown(ctx)
+	}()
 	err = srv.Serve(ln)
+	if err == http.ErrServerClosed {
+		err = nil
+	}
 	// No background writer may outlive the server: stop trigger loop,
 	// briefing refresh and async jobs, and wait for them to finish
 	// writing state before returning.
@@ -144,17 +161,42 @@ func (a *app) cmdOpen(args []string) error {
 }
 
 func (ws *webServer) authorized(r *http.Request) bool {
-	if r.Header.Get("X-HC-Token") == ws.token {
+	if tokenEqual(r.Header.Get("X-HC-Token"), ws.token) {
 		return true
 	}
-	return r.URL.Query().Get("token") == ws.token
+	return tokenEqual(r.URL.Query().Get("token"), ws.token)
+}
+
+// securityHeaders sets CSP + hardening headers on every response. The
+// page needs inline script/style (single-file UI) and srcdoc mod
+// iframes; everything else is same-origin or denied. API JSON gets a
+// deny-all CSP.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		h.Set("Cache-Control", "no-store")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		} else {
+			h.Set("Content-Security-Policy",
+				"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "+
+					"img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; "+
+					"frame-src 'self' blob:; object-src 'none'; base-uri 'none'; "+
+					"form-action 'self'; frame-ancestors 'none'")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (ws *webServer) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", ws.page)
 	mux.HandleFunc("/api/", ws.api)
-	return mux
+	return securityHeaders(mux)
 }
 
 func (ws *webServer) page(w http.ResponseWriter, r *http.Request) {
@@ -185,6 +227,19 @@ type askRequest struct {
 }
 
 func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
+	// Bound every request body before any handler reads it. Upload and
+	// share-import get their larger, explicit caps; the rest is small.
+	pth0 := strings.TrimPrefix(r.URL.Path, "/api/")
+	limit := int64(4 << 20)
+	switch {
+	case pth0 == "upload":
+		limit = maxUploadBytes + (1 << 20)
+	case strings.HasPrefix(pth0, "bot-import/"):
+		limit = maxShareBytes*2 + (1 << 20)
+	}
+	if r.Body != nil {
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
+	}
 	// Projects/triggers manage their own auth (webhook uses its own token).
 	if pth := strings.TrimPrefix(r.URL.Path, "/api/"); pth == "projects" || strings.HasPrefix(pth, "projects/") ||
 		pth == "triggers" || strings.HasPrefix(pth, "triggers/") || strings.HasPrefix(pth, "webhook/") {
@@ -197,6 +252,13 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	a := ws.app
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
+	// Pick up CLI edits made while the web UI is running (e.g.
+	// `herdingcats patience fast`) instead of serving stale state and
+	// clobbering them on the next Save. Stat-cheap when unchanged;
+	// health (cached fast path) and SSE streams skip it.
+	if path != "health" && !strings.HasSuffix(path, "/events") {
+		a.refreshExternal()
+	}
 	// Async jobs + SSE manage their own locking (never hold a.mu while streaming).
 	if path == "jobs" || strings.HasPrefix(path, "jobs/") {
 		ws.jobsAPI(w, r, path)
@@ -208,6 +270,16 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	if path == "theme" || strings.HasPrefix(path, "theme/") {
 		ws.themeAPI(w, r, path)
+		return
+	}
+	// Perf batch C (perf_web.go): conditional layout poll + capped,
+	// paginated task summaries. Detail/other routes unchanged below.
+	if path == "layouts/active" && r.Method == "GET" {
+		ws.layoutActiveAPI(w, r)
+		return
+	}
+	if path == "tasks" && r.Method == "GET" {
+		ws.tasksAPI(w, r)
 		return
 	}
 	if path == "layouts" || strings.HasPrefix(path, "layouts/") || path == "office/desk-order" {
@@ -271,6 +343,12 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		path == "setup/test-message" || path == "setup/refresh-models")
 	// Sync ask/chat/group execute tasks, which lock a.mu in segments.
 	syncExec := (path == "ask" || path == "chat" || path == "group") && r.Method == "POST"
+	// Pi detection may exec `pi --list-models` (seconds): run it before
+	// taking a.mu so setup/welcome never freeze other requests.
+	var preDet *PiDetection
+	if r.Method == "GET" && (path == "setup" || path == "welcome") {
+		preDet = a.detectExistingPi(r.URL.Query().Get("refresh") == "1")
+	}
 	if !syncExec && !setupNet {
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -385,7 +463,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		mentions := a.processResultMentions(bot, t, false)
-		writeJSON(w, 200, map[string]any{"task": t, "routed_to": label, "bot": bot.ID,
+		writeJSON(w, 200, map[string]any{"task": deepCopy(t), "routed_to": label, "bot": bot.ID,
 			"status_zh": statusZh(t.Status), "mentions": len(mentions.Created),
 			"error": errString(runErr)})
 
@@ -418,7 +496,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		for _, pr := range presets {
 			rows = append(rows, prow{pr.Name, labels[pr.Name], pr.DescZh})
 		}
-		det := a.detectExistingPi(false)
+		det := preDet
 		writeJSON(w, 200, map[string]any{
 			"show":      !a.welcomeDismissed() && (len(a.store.State.Tasks) == 0 || !a.aiConfigured()),
 			"pi":        PiCapability().Installed,
@@ -451,14 +529,14 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "preset": body.Name, "message": strings.TrimSpace(buf.String())})
 	case path == "setup" && r.Method == "GET":
 		cfg, key, keySet := a.effectiveLiteLLM()
-		det := a.detectExistingPi(r.URL.Query().Get("refresh") == "1")
+		det := preDet
 		out := map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
 			"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
 			"insecure": cfg.InsecureSkipVerify, "key_set": keySet, "key_masked": maskKey(key),
 			"pi": PiCapability().Installed, "source": a.aiSource(), "ai_configured": a.aiConfigured(),
 			"existing": det}
 		if a.store.State.ExistingPi != nil {
-			out["existing_selection"] = a.store.State.ExistingPi
+			out["existing_selection"] = deepCopy(a.store.State.ExistingPi)
 		}
 		writeJSON(w, 200, out)
 	case strings.HasPrefix(path, "setup/") && r.Method == "POST":
@@ -478,13 +556,20 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		// Network actions run WITHOUT a.mu; snapshot key/config first.
 		var key string
 		var cfgSnap *LiteLLMConfig
+		// Stored key is only reused for the same host it was stored
+		// for; the target is the URL being tested/saved (or the
+		// configured URL for test-message with no URL given).
+		targetURL := body.URL
 		if setupNet {
 			a.mu.Lock()
-			key = a.resolveSetupKey(body.Key)
 			cfgSnap, _, _ = a.effectiveLiteLLM()
+			if targetURL == "" && cfgSnap != nil {
+				targetURL = cfgSnap.BaseURL
+			}
+			key = a.resolveSetupKey(body.Key, targetURL)
 			a.mu.Unlock()
 		} else {
-			key = a.resolveSetupKey(body.Key)
+			key = a.resolveSetupKey(body.Key, targetURL)
 		}
 		switch action {
 		case "use-existing":
@@ -620,25 +705,50 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})
 	case path == "upload" && r.Method == "POST":
-		r.ParseMultipartForm(20 << 20)
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			writeJSON(w, 400, map[string]any{"error": "上傳格式錯誤或檔案太大（上限 20MB）"})
+			return
+		}
+		defer r.MultipartForm.RemoveAll()
 		file, header, err := r.FormFile("file")
 		if err != nil {
 			writeJSON(w, 400, map[string]any{"error": "沒有收到檔案"})
 			return
 		}
 		defer file.Close()
+		if header.Size > maxUploadBytes {
+			writeJSON(w, 413, map[string]any{"error": "檔案太大（上限 20MB）"})
+			return
+		}
 		dir := filepath.Join(a.store.Home, "attachments")
-		os.MkdirAll(dir, 0o755)
-		name := filepath.Base(header.Filename)
-		name = strings.ReplaceAll(name, "/", "_")
-		dest := filepath.Join(dir, fmt.Sprintf("%d-%s", time.Now().Unix(), name))
-		out, err := os.Create(dest)
+		os.MkdirAll(dir, 0o700)
+		name := filepath.Base(strings.ReplaceAll(header.Filename, "\\", "/"))
+		name = strings.Map(func(r rune) rune {
+			if r < 0x20 || r == 0x7f {
+				return '_'
+			}
+			return r
+		}, name)
+		if name == "" || name == "." || name == ".." {
+			name = "attachment"
+		}
+		dest, cerr := containedJoin(dir, fmt.Sprintf("%d-%s-%s", time.Now().Unix(), newToken()[:8], name))
+		if cerr != nil {
+			writeJSON(w, 400, map[string]any{"error": "檔名不合法"})
+			return
+		}
+		out, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			writeJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
-		io.Copy(out, io.LimitReader(file, 20<<20))
+		written, copyErr := io.Copy(out, io.LimitReader(file, maxUploadBytes+1))
 		out.Close()
+		if copyErr != nil || written > maxUploadBytes {
+			os.Remove(dest)
+			writeJSON(w, 413, map[string]any{"error": "檔案太大（上限 20MB）"})
+			return
+		}
 		writeJSON(w, 200, map[string]any{"path": dest, "name": name})
 	default:
 		writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})

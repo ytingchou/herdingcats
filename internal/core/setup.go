@@ -219,6 +219,17 @@ func (a *app) saveLiteLLM(cfg *LiteLLMConfig, key string) error {
 	if entry == nil {
 		entry = map[string]any{}
 	}
+	if key == "" {
+		// Preserving the stored key while pointing at a different host
+		// would send that key to the new host. Require a fresh key.
+		if oldBase, _ := entry["baseUrl"].(string); oldBase != "" {
+			if oldKey, _ := entry["apiKey"].(string); oldKey != "" &&
+				!sameLiteLLMHost(oldBase, base) {
+				return fmt.Errorf("網址主機已變更（%s → %s），不能沿用原本的 API Key；請填入新主機的金鑰",
+					redactURLForDisplay(oldBase), redactURLForDisplay(base))
+			}
+		}
+	}
 	entry["name"] = "公司 LiteLLM"
 	entry["baseUrl"] = base + "/v1"
 	entry["api"] = "openai-completions"
@@ -300,7 +311,16 @@ func liteLLMClient(insecure bool) *http.Client {
 	if insecure {
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // explicit user opt-in, warned in UI
 	}
-	return &http.Client{Timeout: liteLLMTimeout, Transport: tr}
+	return &http.Client{Timeout: liteLLMTimeout, Transport: tr,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return fmt.Errorf("重新導向太多次")
+			}
+			if !sameOrigin(via[0].URL.String(), req.URL.String()) {
+				return fmt.Errorf("LiteLLM 重新導向到不同來源，已拒絕（不轉送 API Key）")
+			}
+			return nil
+		}}
 }
 
 type LiteLLMModel struct {
@@ -441,15 +461,35 @@ func testLiteLLMMessage(baseURL, key, model string, insecure bool) (string, erro
 	return "（模型有回應，但格式看不懂）", nil
 }
 
-// resolveSetupKey: provided > LITELLM_API_KEY env > existing stored key.
-func (a *app) resolveSetupKey(provided string) string {
+// sameLiteLLMHost reports whether two URLs share scheme+host (port
+// included). A stored key may only be reused for its own host: sending
+// it to a different host (typo, pasted URL, attacker link) leaks it.
+func sameLiteLLMHost(a, b string) bool {
+	na, err1 := normalizeLiteLLMURL(a)
+	nb, err2 := normalizeLiteLLMURL(b)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	ua, _ := url.Parse(na)
+	ub, _ := url.Parse(nb)
+	return strings.EqualFold(ua.Scheme, ub.Scheme) && strings.EqualFold(ua.Host, ub.Host)
+}
+
+// resolveSetupKey: provided > LITELLM_API_KEY env > existing stored key
+// ONLY when targetURL is the same host the key was stored for. With no
+// target (or a different host) the stored key is never returned.
+func (a *app) resolveSetupKey(provided, targetURL string) string {
 	if strings.TrimSpace(provided) != "" {
 		return strings.TrimSpace(provided)
 	}
 	if k := os.Getenv("LITELLM_API_KEY"); k != "" {
 		return k
 	}
-	_, key, _ := existingLiteLLM()
+	cfg, key, _ := existingLiteLLM()
+	if cfg == nil || cfg.BaseURL == "" || targetURL == "" ||
+		!sameLiteLLMHost(cfg.BaseURL, targetURL) {
+		return ""
+	}
 	return key
 }
 
@@ -610,12 +650,14 @@ func (a *app) cmdSetupWizard(flags map[string]string) error {
 	key := os.Getenv("LITELLM_API_KEY")
 	if key == "" {
 		hint := "2) API Key（貼上後按 Enter）："
-		if keySet {
-			hint = "2) API Key（已設定，直接按 Enter 保留原本的）："
+		if keySet && sameLiteLLMHost(cfg.BaseURL, base) {
+			hint = "2) API Key（已設定且主機相同，直接按 Enter 保留原本的）："
+		} else if keySet {
+			hint = "2) API Key（主機已變更，不能沿用原本的金鑰，請填新主機的金鑰）："
 		}
 		key = a.readSecret(reader, hint)
 	}
-	key = a.resolveSetupKey(key)
+	key = a.resolveSetupKey(key, base)
 	if key == "" {
 		return fmt.Errorf("需要 API Key 才能連線。請向公司 IT 索取，或設定環境變數 LITELLM_API_KEY")
 	}

@@ -534,7 +534,21 @@ func (a *app) startTeamRun(goal, groupID string, memberIDs []string, opts teamOp
 	for _, w := range warnings {
 		a.teamSay(run, rt, "system", "", "system", w, "")
 	}
-	a.spawn(func() { a.runTeam(run, rt, opts) })
+	if !a.spawn(func() { a.runTeam(run, rt, opts) }) {
+		close(rt.done)
+		a.mu.Lock()
+		run.Status = "cancelled"
+		run.FinishedAt = time.Now()
+		run.UpdatedAt = run.FinishedAt
+		for _, t := range run.Tasks {
+			if t.Status == "todo" || t.Status == "running" {
+				t.Status = "cancelled"
+			}
+		}
+		a.store.Save()
+		a.mu.Unlock()
+		return run, fmt.Errorf("程式正在關閉，團隊任務未開始")
+	}
 	return run, nil
 }
 
@@ -547,12 +561,13 @@ func (a *app) teamSay(run *TeamRun, rt *teamRuntime, from, to, kind, text, taskI
 		run.Messages = run.Messages[len(run.Messages)-500:]
 	}
 	run.UpdatedAt = time.Now()
+	status := run.Status
 	a.store.Save()
 	a.mu.Unlock()
 	if rt != nil {
 		rt.mu.Lock()
 		rt.seq++
-		ev := TeamEvent{Seq: rt.seq, RunID: run.ID, Type: "message", Msg: &msg, Status: run.Status, At: time.Now()}
+		ev := TeamEvent{Seq: rt.seq, RunID: run.ID, Type: "message", Msg: &msg, Status: status, At: time.Now()}
 		rt.events = append(rt.events, ev)
 		for ch := range rt.subs {
 			select {
@@ -568,9 +583,12 @@ func (a *app) teamBoardEvent(run *TeamRun, rt *teamRuntime) {
 	if rt == nil {
 		return
 	}
+	a.mu.Lock()
+	status, runID := run.Status, run.ID
+	a.mu.Unlock()
 	rt.mu.Lock()
 	rt.seq++
-	ev := TeamEvent{Seq: rt.seq, RunID: run.ID, Type: "board", Status: run.Status, At: time.Now()}
+	ev := TeamEvent{Seq: rt.seq, RunID: runID, Type: "board", Status: status, At: time.Now()}
 	rt.events = append(rt.events, ev)
 	for ch := range rt.subs {
 		select {
@@ -1049,7 +1067,9 @@ func (a *app) teamAction(runID, action, taskID, botID string, confirmBudget bool
 			a.mu.Unlock()
 		}
 	case "cancel-task":
+		a.mu.Lock()
 		t := teamTaskByID(run, taskID)
+		a.mu.Unlock()
 		if t == nil {
 			return nil, fmt.Errorf("找不到任務 %s", taskID)
 		}
@@ -1067,25 +1087,31 @@ func (a *app) teamAction(runID, action, taskID, botID string, confirmBudget bool
 		a.store.Save()
 		a.mu.Unlock()
 	case "reassign":
+		a.mu.Lock()
 		t := teamTaskByID(run, taskID)
+		var tStatus string
+		if t != nil {
+			tStatus = t.Status
+		}
+		a.mu.Unlock()
 		if t == nil {
 			return nil, fmt.Errorf("找不到任務 %s", taskID)
 		}
-		if t.Status == "running" || t.Status == "done" {
+		if tStatus == "running" || tStatus == "done" {
 			return nil, fmt.Errorf("任務 %s 已經在進行/完成，不能改派", taskID)
 		}
 		if _, err := FindBot(a.store.Home, botID); err != nil {
 			return nil, err
 		}
 		a.mu.Lock()
-		old := t.BotID
+		old, title := t.BotID, t.Title
 		t.BotID = botID
 		if t.Status == "waiting" || t.Status == "failed" || t.Status == "needs-you" {
 			t.Status = "todo"
 		}
 		a.store.Save()
 		a.mu.Unlock()
-		a.teamSay(run, rt, "user", botID, "constraint", fmt.Sprintf("任務「%s」改派：%s → %s", t.Title, old, botID), taskID)
+		a.teamSay(run, rt, "user", botID, "constraint", fmt.Sprintf("任務「%s」改派：%s → %s", title, old, botID), taskID)
 	default:
 		return nil, fmt.Errorf("不認識的動作 %q", action)
 	}
@@ -1440,6 +1466,9 @@ func (ws *webServer) teamEvents(w http.ResponseWriter, r *http.Request, run *Tea
 		flusher.Flush()
 		return true
 	}
+	ws.app.mu.Lock()
+	run = deepCopy(run) // snapshot: runTeam mutates the live run under a.mu
+	ws.app.mu.Unlock()
 	rt := ws.app.teamRT(run.ID)
 	if rt == nil {
 		seq := after
@@ -1505,7 +1534,10 @@ func (ws *webServer) teamEvents(w http.ResponseWriter, r *http.Request, run *Tea
 				return
 			}
 		case <-ticker.C:
-			if !send(TeamEvent{Seq: rt.seq, RunID: run.ID, Type: "heartbeat", Status: run.Status, At: time.Now()}) {
+			rt.mu.Lock()
+			seq := rt.seq
+			rt.mu.Unlock()
+			if !send(TeamEvent{Seq: seq, RunID: run.ID, Type: "heartbeat", Status: run.Status, At: time.Now()}) {
 				return
 			}
 		}

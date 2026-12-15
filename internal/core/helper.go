@@ -52,7 +52,7 @@ var helperFAQ = []faqEntry{
 	{[]string{"demo", "練習模式", "示範"},
 		"練習模式（DEMO）是還沒連上 AI 時的示範流程喵：Bot 的回覆是示範內容，不花 token、不是真的 AI 在回答。\n到「設定」連上 AI（沿用 Pi 設定或 LiteLLM）之後，DEMO 標示就會消失，變成真的喵。"},
 	{[]string{"怎麼更新", "更新程式", "更新版本", "update", "新版", "sync", "升級", "tag"},
-		"更新 HerdingCats 喵：公司 sync 新版 tag（例如 v0.6.1）後，重新雙擊 start.bat / HerdingCats.desktop 開啟就好。\n你的 Bot、記憶和設定都在 ~/.herdingcats，不會被更新覆蓋；新版內建 Bot 會自動補進來喵。"},
+		"更新 HerdingCats 喵：公司 sync 新版 tag（例如 v0.9.0）後，重新雙擊 start.bat / HerdingCats.desktop 開啟就好。\n你的 Bot、記憶和設定都在 ~/.herdingcats，不會被更新覆蓋；新版內建 Bot 會自動補進來喵。"},
 	{[]string{"綁定專案", "綁專案", "專案綁定", "project", "綁定", "資料夾"},
 		"綁定專案喵：左側邊欄「綁定專案」選你的工作資料夾，系統自動偵測 git 和技術棧，之後 Bot 會在正確的目錄工作、改 code 用 git worktree 隔離，不會弄亂你正在用的分支。\n每個專案可以設預設 Bot/群組喵。"},
 	{[]string{"信任", "trust", "權限", "supervised"},

@@ -20,10 +20,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,6 +36,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 const mcpProtocolVersion = "2024-11-05"
@@ -153,6 +157,14 @@ func redactMCPValue(v string) string {
 
 func redactedMCPConfig(c *MCPServerConfig) *MCPServerConfig {
 	cp := *c
+	cp.Command = redactArgForDisplay(c.Command)
+	cp.URL = redactURLForDisplay(c.URL)
+	if c.Args != nil {
+		cp.Args = make([]string, len(c.Args))
+		for i, a := range c.Args {
+			cp.Args[i] = redactArgForDisplay(a)
+		}
+	}
 	if c.Env != nil {
 		cp.Env = map[string]string{}
 		for k, v := range c.Env {
@@ -170,12 +182,24 @@ func redactedMCPConfig(c *MCPServerConfig) *MCPServerConfig {
 
 // ---------- JSON-RPC client ----------
 
+// mcpToolAnnotations mirrors the MCP spec tool annotations. Hints are
+// untrusted server claims: destructiveHint=true always gates, and
+// readOnlyHint only helps when the name carries no destructive token.
+type mcpToolAnnotations struct {
+	Title           string `json:"title,omitempty"`
+	ReadOnlyHint    *bool  `json:"readOnlyHint,omitempty"`
+	DestructiveHint *bool  `json:"destructiveHint,omitempty"`
+	IdempotentHint  *bool  `json:"idempotentHint,omitempty"`
+	OpenWorldHint   *bool  `json:"openWorldHint,omitempty"`
+}
+
 type mcpTool struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description,omitempty"`
-	InputSchema json.RawMessage `json:"inputSchema,omitempty"`
-	Server      string          `json:"server,omitempty"` // filled by pool
-	Destructive bool            `json:"destructive,omitempty"`
+	Name        string              `json:"name"`
+	Description string              `json:"description,omitempty"`
+	InputSchema json.RawMessage     `json:"inputSchema,omitempty"`
+	Annotations *mcpToolAnnotations `json:"annotations,omitempty"`
+	Server      string              `json:"server,omitempty"` // filled by pool
+	Destructive bool                `json:"destructive,omitempty"`
 }
 
 type rpcRequest struct {
@@ -224,7 +248,28 @@ type mcpClient struct {
 }
 
 func newMCPClient(name string, cfg *MCPServerConfig) *mcpClient {
-	return &mcpClient{name: name, cfg: cfg, httpClient: &http.Client{}}
+	return &mcpClient{name: name, cfg: cfg, httpClient: &http.Client{
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return fmt.Errorf("MCP server %s 重新導向太多次", name)
+			}
+			// Never forward configured headers (may carry secrets) to a
+			// different origin via redirect.
+			if !sameOrigin(cfg.URL, req.URL.String()) {
+				return fmt.Errorf("MCP server %s 重新導向到不同來源，已拒絕", name)
+			}
+			return nil
+		},
+	}}
+}
+
+func sameOrigin(a, b string) bool {
+	ua, err1 := url.Parse(a)
+	ub, err2 := url.Parse(b)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return strings.EqualFold(ua.Scheme, ub.Scheme) && strings.EqualFold(ua.Host, ub.Host)
 }
 
 func (c *mcpClient) close() {
@@ -339,7 +384,10 @@ func (c *mcpClient) startStdio() error {
 		args[i], _ = expandEnvRefs(a)
 	}
 	cmd := exec.Command(c.cfg.Command, args...)
-	env := os.Environ()
+	// Minimal environment: a stdio MCP server must not inherit every
+	// secret in the parent process. Only a small allowlist passes
+	// through, plus whatever the config explicitly declares in env.
+	env := minimalStdioEnv()
 	var missing []string
 	for k, v := range c.cfg.Env {
 		ev, miss := expandEnvRefs(v)
@@ -361,11 +409,28 @@ func (c *mcpClient) startStdio() error {
 	c.stderr = &bytes.Buffer{}
 	cmd.Stderr = &limitedWriter{buf: c.stderr, max: 8192}
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("啟動 MCP server %s 失敗 (%s): %w", c.name, c.cfg.Command, err)
+		return fmt.Errorf("啟動 MCP server %s 失敗 (%s): %w", c.name, redactArgForDisplay(c.cfg.Command), err)
 	}
 	c.cmd, c.stdin = cmd, stdin
 	c.stdout = bufio.NewReaderSize(stdout, 64*1024)
 	return nil
+}
+
+var stdioEnvAllowlist = []string{
+	"PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE",
+	"TERM", "TMPDIR", "TEMP", "TMP", "TZ",
+	"SystemRoot", "WINDIR", "PATHEXT", "COMSPEC", "APPDATA",
+	"LOCALAPPDATA", "USERPROFILE", "ProgramFiles", "ProgramData",
+}
+
+func minimalStdioEnv() []string {
+	var env []string
+	for _, k := range stdioEnvAllowlist {
+		if v, ok := os.LookupEnv(k); ok {
+			env = append(env, k+"="+v)
+		}
+	}
+	return env
 }
 
 type limitedWriter struct {
@@ -563,18 +628,25 @@ func (c *mcpClient) startSSE(ctx context.Context) error {
 	}()
 	select {
 	case ep := <-endpointCh:
-		if strings.HasPrefix(ep, "http://") || strings.HasPrefix(ep, "https://") {
-			c.ssePost = ep
-		} else {
-			base := c.cfg.URL
-			if i := strings.Index(base[8:], "/"); i >= 0 {
-				base = base[:8+i]
-			}
-			if !strings.HasPrefix(ep, "/") {
-				ep = "/" + ep
-			}
-			c.ssePost = base + ep
+		base, err := url.Parse(c.cfg.URL)
+		if err != nil {
+			cancel()
+			return fmt.Errorf("MCP server %s (SSE) URL 不合法", c.name)
 		}
+		ref, err := url.Parse(ep)
+		if err != nil {
+			cancel()
+			return fmt.Errorf("MCP server %s (SSE) endpoint 不合法", c.name)
+		}
+		resolved := base.ResolveReference(ref)
+		// The endpoint event is server-controlled: it must stay on the
+		// configured origin, otherwise configured headers (secrets)
+		// would be POSTed to an attacker-chosen host.
+		if !sameOrigin(c.cfg.URL, resolved.String()) {
+			cancel()
+			return fmt.Errorf("MCP server %s (SSE) endpoint 指向不同來源（%s），已拒絕", c.name, redactURLForDisplay(resolved.String()))
+		}
+		c.ssePost = resolved.String()
 		return nil
 	case <-ctx.Done():
 		cancel()
@@ -654,7 +726,7 @@ func (c *mcpClient) listTools(ctx context.Context) ([]mcpTool, error) {
 		}
 		for _, t := range page.Tools {
 			t.Server = c.name
-			t.Destructive = mcpToolDestructive(t.Name)
+			t.Destructive = mcpToolNeedsApproval(t)
 			tools = append(tools, t)
 		}
 		if page.NextCursor == "" {
@@ -695,6 +767,13 @@ func (c *mcpClient) status() map[string]any {
 }
 
 // ---------- destructive heuristic + approval ----------
+//
+// Default-deny: a Bot call needs human approval unless the tool is
+// positively read-only. Positive evidence is either (a) an exact
+// read-verb first token with no destructive token anywhere in the name,
+// or (b) readOnlyHint=true with no destructive token and no
+// destructiveHint. Unknown verbs (echo, process, handle, sync, ...)
+// gate. destructiveHint=true always gates, even for read-looking names.
 
 var destructiveTokens = map[string]bool{
 	"delete": true, "remove": true, "destroy": true, "drop": true,
@@ -705,29 +784,69 @@ var destructiveTokens = map[string]bool{
 	"rename": true, "upload": true, "publish": true, "deploy": true,
 	"kill": true, "stop": true, "restart": true, "set": true,
 	"insert": true, "push": true, "merge": true, "approve": true,
+	"add": true, "append": true, "clear": true, "purge": true,
+	"wipe": true, "reset": true, "cancel": true, "revoke": true,
+	"grant": true, "invite": true, "archive": true, "close": true,
+	"post": true, "put": true, "patch": true, "import": true,
+	"export": true, "download": true, "share": true, "assign": true,
+	"submit": true, "apply": true, "install": true, "uninstall": true,
+	"enable": true, "disable": true, "start": true, "trigger": true,
 }
 
-// mcpToolDestructive: name-token heuristic. Read-ish prefixes win
-// (get/list/read/search/fetch/query/describe/show/view/check are safe even
-// if a later token looks destructive, e.g. get_delete_status).
-func mcpToolDestructive(name string) bool {
-	toks := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
-		return r == '_' || r == '-' || r == '.' || r == '/'
+var readVerbTokens = map[string]bool{
+	"get": true, "list": true, "read": true, "search": true,
+	"fetch": true, "query": true, "describe": true, "show": true,
+	"view": true, "check": true, "find": true, "count": true,
+	"status": true, "health": true, "lookup": true, "inspect": true,
+	"exists": true, "is": true, "has": true, "can": true,
+}
+
+// mcpNameTokens splits snake/kebab/dot names and camelCase humps:
+// deleteFile -> [delete file], HTTPRequestDelete -> [http request delete].
+func mcpNameTokens(name string) []string {
+	var spaced strings.Builder
+	runes := []rune(name)
+	for i, r := range runes {
+		if i > 0 && unicode.IsUpper(r) {
+			prev := runes[i-1]
+			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
+				spaced.WriteRune(' ')
+			}
+		}
+		spaced.WriteRune(r)
+	}
+	return strings.FieldsFunc(strings.ToLower(spaced.String()), func(r rune) bool {
+		return r == '_' || r == '-' || r == '.' || r == '/' || r == ' ' || r == ':'
 	})
+}
+
+func mcpToolNeedsApproval(t mcpTool) bool {
+	if t.Annotations != nil && t.Annotations.DestructiveHint != nil && *t.Annotations.DestructiveHint {
+		return true
+	}
+	toks := mcpNameTokens(t.Name)
 	if len(toks) == 0 {
-		return false
+		return true
 	}
-	switch toks[0] {
-	case "get", "list", "read", "search", "fetch", "query", "describe",
-		"show", "view", "check", "find", "count", "status", "health":
-		return false
-	}
-	for _, t := range toks {
-		if destructiveTokens[t] {
+	for _, tok := range toks {
+		if destructiveTokens[tok] {
 			return true
 		}
 	}
-	return false
+	if readVerbTokens[toks[0]] {
+		return false
+	}
+	if t.Annotations != nil && t.Annotations.ReadOnlyHint != nil && *t.Annotations.ReadOnlyHint &&
+		(t.Annotations.DestructiveHint == nil || !*t.Annotations.DestructiveHint) {
+		return false
+	}
+	return true // unknown verb: default-deny
+}
+
+// mcpToolDestructive kept for name-only checks; same default-deny rule.
+func mcpToolDestructive(name string) bool {
+	return mcpToolNeedsApproval(mcpTool{Name: name})
 }
 
 // ---------- manager / pool ----------
@@ -897,36 +1016,119 @@ type mcpCallResult struct {
 	Result        json.RawMessage `json:"result,omitempty"`
 	Text          string          `json:"text,omitempty"`
 	NeedsApproval bool            `json:"needs_approval,omitempty"`
-	InboxID       string            `json:"inbox_id,omitempty"`
+	InboxID       string          `json:"inbox_id,omitempty"`
 	Message       string          `json:"message,omitempty"`
 }
 
 // mcpApprovalKey identifies one pending destructive call in the inbox.
+// The full SourceKey is key + ":" + argsHash + ":" + expiryUnix + ":" +
+// nonce, binding the approval to the exact arguments, single use, with
+// an expiry. Approving one call never approves different arguments.
 func mcpApprovalKey(botID, server, tool string) string {
 	return "mcp:" + botID + ":" + server + "/" + tool
 }
 
+const mcpApprovalTTL = 30 * time.Minute
+
+func mcpArgsHash(botID, server, tool string, args map[string]any) string {
+	if args == nil {
+		args = map[string]any{}
+	}
+	data, _ := json.Marshal(map[string]any{
+		"bot": botID, "server": server, "tool": tool, "args": args,
+	})
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// redactArgsForApproval renders argument VALUES for the human approver
+// with secrets masked: secret-named keys are fully redacted, other
+// values pass through the share sanitizer + Redact.
+func (a *app) redactArgsForApproval(args map[string]any) string {
+	if len(args) == 0 {
+		return "（無參數）"
+	}
+	san := a.shareSanitizer()
+	var clean func(v any, key string) any
+	clean = func(v any, key string) any {
+		if key != "" && credKeyRe.MatchString(key) {
+			return "[已移除]"
+		}
+		switch t := v.(type) {
+		case string:
+			return Redact(san.clean("mcp.args", t))
+		case map[string]any:
+			out := map[string]any{}
+			for k, e := range t {
+				out[k] = clean(e, k)
+			}
+			return out
+		case []any:
+			out := make([]any, len(t))
+			for i, e := range t {
+				out[i] = clean(e, "")
+			}
+			return out
+		default:
+			return v
+		}
+	}
+	data, _ := json.MarshalIndent(clean(args, ""), "", "  ")
+	return truncate(string(data), 800)
+}
+
 // mcpCallTool is the single gate every MCP invocation goes through:
-// allowlist -> destructive approval (bot callers below autonomous trust)
-// -> execute -> audit (server/tool/bot only, never argument values).
-// bot == nil means a human at the CLI/web UI: no approval needed.
-func (a *app) mcpCallTool(ctx context.Context, bot *Bot, server, tool string, args map[string]any, approvedID string) (*mcpCallResult, error) {
+// identity -> allowlist -> destructive approval (bot callers below
+// autonomous trust) -> execute -> audit (server/tool/bot only, never
+// argument values). Identity is explicit: either a validated Bot, or
+// human=true from an internal CLI/web path. Omitting the bot is NOT
+// treated as human (that let the Pi extension bypass approval).
+func (a *app) mcpCallTool(ctx context.Context, bot *Bot, human bool, server, tool string, args map[string]any, approvedID string) (*mcpCallResult, error) {
+	if bot == nil && !human {
+		return nil, fmt.Errorf("MCP 呼叫必須指定 Bot 身分（--bot <id>）；省略 Bot 不會被當成人類。Extension/自動化路徑請帶 bot，人類操作請用 --human 明確宣告")
+	}
+	if bot != nil && human {
+		return nil, fmt.Errorf("MCP 呼叫身分衝突：Bot 與 --human 只能選一個")
+	}
+	if bot != nil {
+		// Server-side existence validation: the claimed bot must exist.
+		if _, err := FindBot(a.store.Home, bot.ID); err != nil {
+			return nil, fmt.Errorf("MCP 呼叫的 Bot 身分不合法：%w", err)
+		}
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
 	if bot != nil && !mcpAllowed(a.mcpBotAllowlist(bot), server, tool) {
 		return nil, fmt.Errorf("Bot %s 的 MCP 白名單不包含 %s/%s（在設定頁 MCP 區或 bot.yaml mcp_tools 調整）", bot.ID, server, tool)
-	}
-	if bot != nil && mcpToolDestructive(tool) && a.trustLevel(bot.ID) != "autonomous" {
-		if !a.mcpApprovalGranted(bot.ID, server, tool, approvedID) {
-			id := a.mcpRequestApproval(bot, server, tool, args)
-			return &mcpCallResult{
-				OK: false, Server: server, Tool: tool,
-				NeedsApproval: true, InboxID: id,
-				Message: fmt.Sprintf("⚠️ %s/%s 看起來會改變外部狀態，Bot %s 信任等級 %s 需要人類核准。已送到「需要你」收件匣（%s）；核准後用 approved_id=%s 重新呼叫。", server, tool, bot.ID, a.trustLevel(bot.ID), id, id),
-			}, nil
-		}
 	}
 	c, _, err := a.mcpClientFor(server)
 	if err != nil {
 		return nil, err
+	}
+	if bot != nil && a.trustLevel(bot.ID) != "autonomous" {
+		// Classify with the server's annotations when available. If the
+		// tool list cannot be fetched, fall back to name-only
+		// default-deny classification.
+		needs := mcpToolDestructive(tool)
+		if tools, lerr := c.listTools(ctx); lerr == nil {
+			for _, t := range tools {
+				if t.Name == tool {
+					needs = mcpToolNeedsApproval(t)
+					break
+				}
+			}
+		}
+		if needs {
+			if !a.mcpConsumeApproval(bot.ID, server, tool, args, approvedID) {
+				id := a.mcpRequestApproval(bot, server, tool, args)
+				return &mcpCallResult{
+					OK: false, Server: server, Tool: tool,
+					NeedsApproval: true, InboxID: id,
+					Message: fmt.Sprintf("⚠️ %s/%s 需要人類核准（破壞性/未知工具預設把關），Bot %s 信任等級 %s。已送到「需要你」收件匣（%s），核准綁定這次的參數、30 分鐘內單次有效；核准後用 approved_id=%s 以相同參數重新呼叫。", server, tool, bot.ID, a.trustLevel(bot.ID), id, id),
+				}, nil
+			}
+		}
 	}
 	raw, err := c.callTool(ctx, tool, args)
 	botID := "human"
@@ -967,42 +1169,70 @@ func mcpResultText(raw json.RawMessage) string {
 }
 
 func (a *app) mcpRequestApproval(bot *Bot, server, tool string, args map[string]any) string {
+	hash := mcpArgsHash(bot.ID, server, tool, args)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	key := mcpApprovalKey(bot.ID, server, tool)
+	key := mcpApprovalKey(bot.ID, server, tool) + ":" + hash
 	for _, it := range a.store.State.Inbox {
 		if strings.HasPrefix(it.SourceKey, key+":") && it.Status == "open" {
-			return it.ID
+			// Same exact call already pending; check it has not expired.
+			if exp, ok := mcpApprovalExpiry(it.SourceKey); ok && time.Now().Unix() <= exp {
+				return it.ID
+			}
+			it.Status = "expired"
 		}
 	}
-	key = key + ":" + strconv.FormatInt(time.Now().UnixNano(), 36)
-	argKeys := make([]string, 0, len(args))
-	for k := range args {
-		argKeys = append(argKeys, k)
-	}
-	sort.Strings(argKeys)
+	expiry := time.Now().Add(mcpApprovalTTL).Unix()
+	fullKey := key + ":" + strconv.FormatInt(expiry, 10) + ":" +
+		strconv.FormatInt(time.Now().UnixNano(), 36)
 	it := &InboxItem{
-		Kind: "approval", BotID: bot.ID, SourceKey: key,
+		Kind: "approval", BotID: bot.ID, SourceKey: fullKey,
 		Title: fmt.Sprintf("🔌 MCP 核准：%s 想呼叫 %s/%s", bot.Name, server, tool),
-		Body: fmt.Sprintf("Bot %s（信任 %s）想呼叫 MCP 工具 %s/%s，參數欄位：%s（值不顯示，避免外洩）。\n核准後 Bot 會用 approved_id 重新呼叫；拒絕則不會執行。",
-			bot.ID, a.trustLevel(bot.ID), server, tool, strings.Join(argKeys, ", ")),
+		Body: fmt.Sprintf("Bot %s（信任 %s）想呼叫 MCP 工具 %s/%s。\n參數（機密已遮罩）：\n%s\n核准綁定以上參數、30 分鐘內單次有效；參數不同或逾時需重新核准。拒絕則不會執行。",
+			bot.ID, a.trustLevel(bot.ID), server, tool, a.redactArgsForApproval(args)),
 	}
 	a.addInboxItem(it)
 	a.store.Save()
 	return it.ID
 }
 
-func (a *app) mcpApprovalGranted(botID, server, tool, approvedID string) bool {
+func mcpApprovalExpiry(sourceKey string) (int64, bool) {
+	parts := strings.Split(sourceKey, ":")
+	// mcp:<bot>:<server>/<tool>:<hash>:<expiry>:<nonce>
+	if len(parts) < 6 {
+		return 0, false
+	}
+	exp, err := strconv.ParseInt(parts[len(parts)-2], 10, 64)
+	return exp, err == nil
+}
+
+// mcpConsumeApproval verifies and consumes (single-use) an approved
+// inbox item bound to these exact arguments. Expired approvals are
+// marked expired and refused.
+func (a *app) mcpConsumeApproval(botID, server, tool string, args map[string]any, approvedID string) bool {
 	if approvedID == "" {
 		return false
 	}
+	hash := mcpArgsHash(botID, server, tool, args)
+	wantPrefix := mcpApprovalKey(botID, server, tool) + ":" + hash + ":"
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, it := range a.store.State.Inbox {
-		if it.ID == approvedID && it.Status == "approved" &&
-			strings.HasPrefix(it.SourceKey, mcpApprovalKey(botID, server, tool)+":") {
-			return true
+		if it.ID != approvedID {
+			continue
 		}
+		if it.Status != "approved" || !strings.HasPrefix(it.SourceKey, wantPrefix) {
+			return false
+		}
+		if exp, ok := mcpApprovalExpiry(it.SourceKey); !ok || time.Now().Unix() > exp {
+			it.Status = "expired"
+			a.store.Save()
+			return false
+		}
+		it.Status = "consumed"
+		it.Answer = "MCP approval consumed (single-use)"
+		a.store.Save()
+		return true
 	}
 	return false
 }
@@ -1070,9 +1300,10 @@ func (a *app) cmdMCP(args []string) error {
 			if c.Disabled {
 				state = "停用"
 			}
-			target := c.Command + " " + strings.Join(c.Args, " ")
+			red := redactedMCPConfig(c)
+			target := red.Command + " " + strings.Join(red.Args, " ")
 			if c.URL != "" {
-				target = c.URL
+				target = red.URL
 			}
 			a.printf("🔌 %s [%s/%s] %s", n, c.transport(), state, strings.TrimSpace(target))
 		}
@@ -1175,6 +1406,12 @@ func (a *app) cmdMCP(args []string) error {
 		return nil
 	case "tools":
 		var bot *Bot
+		if flags["bot"] != "" && flags["human"] == "true" {
+			return usageErr("mcp tools --bot <id> 與 --human 只能選一個")
+		}
+		if flags["bot"] == "" && flags["human"] != "true" {
+			return usageErr("mcp tools 需要身分：--bot <id>（Bot 視角）或 --human（人類明確宣告）；省略 Bot 不會被當成人類")
+		}
 		if flags["bot"] != "" {
 			b, err := FindBot(a.store.Home, flags["bot"])
 			if err != nil {
@@ -1218,7 +1455,13 @@ func (a *app) cmdMCP(args []string) error {
 		return nil
 	case "call":
 		if len(pos) < 3 {
-			return usageErr("mcp call <server> <tool> [--bot <id>] [--args-json '{...}'] [--approved <inbox-id>]")
+			return usageErr("mcp call <server> <tool> (--bot <id>|--human) [--args-json '{...}'] [--approved <inbox-id>]")
+		}
+		if flags["bot"] != "" && flags["human"] == "true" {
+			return usageErr("mcp call --bot <id> 與 --human 只能選一個")
+		}
+		if flags["bot"] == "" && flags["human"] != "true" {
+			return usageErr("mcp call 需要身分：--bot <id>（Extension/Bot 路徑必填）或 --human（人類在終端機明確宣告）；省略 Bot 不會被當成人類")
 		}
 		var bot *Bot
 		if flags["bot"] != "" {
@@ -1234,7 +1477,7 @@ func (a *app) cmdMCP(args []string) error {
 				return fmt.Errorf("--args-json 不是 JSON 物件: %w", err)
 			}
 		}
-		res, err := a.mcpCallTool(ctx, bot, pos[1], pos[2], callArgs, flags["approved"])
+		res, err := a.mcpCallTool(ctx, bot, flags["human"] == "true", pos[1], pos[2], callArgs, flags["approved"])
 		if err != nil {
 			return err
 		}
@@ -1401,6 +1644,10 @@ func (ws *webServer) mcpAPI(w http.ResponseWriter, r *http.Request, path string)
 		}
 	case path == "mcp/tools" && r.Method == "GET":
 		var bot *Bot
+		if r.URL.Query().Get("bot") == "" && r.URL.Query().Get("human") != "true" {
+			writeJSON(w, 400, map[string]any{"error": "需要身分：bot=<id> 或 human=true（省略 Bot 不會被當成人類）"})
+			return
+		}
 		if id := r.URL.Query().Get("bot"); id != "" {
 			b, err := FindBot(a.store.Home, id)
 			if err != nil {
@@ -1417,10 +1664,19 @@ func (ws *webServer) mcpAPI(w http.ResponseWriter, r *http.Request, path string)
 			Tool       string         `json:"tool"`
 			Args       map[string]any `json:"args"`
 			Bot        string         `json:"bot"`
+			Human      bool           `json:"human"`
 			ApprovedID string         `json:"approved_id"`
 		}
 		if json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body) != nil || body.Server == "" || body.Tool == "" {
 			writeJSON(w, 400, map[string]any{"error": "需要 server 與 tool"})
+			return
+		}
+		if body.Bot == "" && !body.Human {
+			writeJSON(w, 400, map[string]any{"error": "需要身分：bot=<id> 或 human=true（省略 Bot 不會被當成人類）"})
+			return
+		}
+		if body.Bot != "" && body.Human {
+			writeJSON(w, 400, map[string]any{"error": "bot 與 human 只能選一個"})
 			return
 		}
 		var bot *Bot
@@ -1432,7 +1688,7 @@ func (ws *webServer) mcpAPI(w http.ResponseWriter, r *http.Request, path string)
 			}
 			bot = b
 		}
-		res, err := a.mcpCallTool(ctx, bot, body.Server, body.Tool, body.Args, body.ApprovedID)
+		res, err := a.mcpCallTool(ctx, bot, body.Human, body.Server, body.Tool, body.Args, body.ApprovedID)
 		if err != nil {
 			writeJSON(w, 200, map[string]any{"ok": false, "error": err.Error()})
 			return

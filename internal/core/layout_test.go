@@ -274,6 +274,8 @@ func TestLayoutOfficeUIWiring(t *testing.T) {
 	for _, want := range []string{
 		"layoutBtn", "layoutMenu", "layoutRoot", "layoutDrawer",
 		"function renderLayout", "function switchLayout", "function cycleLayout",
+		"function layoutFirstView", "function layoutShowAfterSwitch",
+		"layoutOrig[block].el", "sceneEl.parentNode.removeChild(sceneEl)",
 		"function pollLayout", "Ctrl+Shift+L", "layouts/active",
 		"function openOfficeCard", "officeCardAct", "office/desk-order",
 		"officeSocialLine", "officeSmallTalk", "Z z z", "officeDecor",

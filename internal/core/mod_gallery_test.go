@@ -212,7 +212,13 @@ func TestPrivateImportValidation(t *testing.T) {
 		w.Write(raw)
 	}))
 	defer srv.Close()
-	p, src, err := fetchPackSource(srv.URL + "/group/repo/-/raw/main/risky.json")
+	// Private host: blocked without explicit confirm+allowlist (SSRF),
+	// works with both (company GitLab/Azure path).
+	if _, _, err := fetchPackSource(srv.URL + "/group/repo/-/raw/main/risky.json"); err == nil {
+		t.Fatal("private url fetched without confirmation")
+	}
+	p, src, err := fetchPackSourceOpts(srv.URL+"/group/repo/-/raw/main/risky.json",
+		[]string{"127.0.0.1"}, true)
 	if err != nil || src != "private-url" || p.Name != "risky" {
 		t.Fatalf("private url fetch: p=%+v src=%s err=%v", p, src, err)
 	}

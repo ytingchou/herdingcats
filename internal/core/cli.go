@@ -37,6 +37,19 @@ type app struct {
 	mcp        *mcpManager // MCP server pool (mcp.go)
 }
 
+// refreshExternal merges external state.json changes (another CLI
+// process) into memory. Long-running web/watch/daemon call it per
+// request/tick; short commands load fresh under the command lock.
+// Errors are logged to errw but never fatal: in-memory state stays.
+func (a *app) refreshExternal() {
+	a.mu.Lock()
+	_, err := a.store.Refresh()
+	a.mu.Unlock()
+	if err != nil && a.errw != nil {
+		fmt.Fprintln(a.errw, "注意：讀取外部狀態變更失敗，保留目前狀態：", err)
+	}
+}
+
 var boolFlags = map[string]bool{
 	"json": true, "yes": true, "force-external": true, "demo": true,
 	"once": true, "help": true, "h": true, "no-session": true,
@@ -111,12 +124,12 @@ Bots:
   bot eval add|list|run|history <bot>         Bot 評測（測試案例+回歸警告）
   cost [--quota tokens] [--rate model=usd] [--cheap model] [--csv]  成本中心
   gallery list [--kind layout|mod|theme]|install <id>|uninstall <id>  內建離線 Gallery（不用連外網）
-  gallery import <資料夾|.zip|.json|私有GitLab/Azure網址> [--yes]  審查後安裝 pack
+  gallery import <資料夾|.zip|.json|私有GitLab/Azure網址> [--yes] [--allow-private-host <host>]  審查後安裝 pack（私有主機需 --yes 確認＋allowlist）
   gallery export <mod|layout|theme> <name>    匯出 pack JSON（commit 到私有 Git 分享）
   mod list|check [name]|enable|disable|remove <name>  沙箱 mod 面板（權限橋，不能連網/讀檔）
-  mod install <資料夾|.zip|.json|私有網址> [--yes]
+  mod install <資料夾|.zip|.json|私有網址> [--yes] [--allow-private-host <host>]
   mcp list|add <name> --command <cmd>|--url <url>|remove|enable|disable <name>
-  mcp test <name>|tools [server] [--bot <id>]|call <server> <tool> [--bot <id>] [--args-json '{...}']  MCP 工具池（所有 Bot 共用）
+  mcp test <name>|tools [server] (--bot <id>|--human)|call <server> <tool> (--bot <id>|--human) [--args-json '{...}'] [--approved <id>]  MCP 工具池（省略 bot 不等於人類）
   ask --chief "<anything>"                    交給統籌 Chief of Staff 分派
   group share <id> [--out file] [--code] [--yes] | group restore-backup <id>
   chat <bot> [message] [--stream]  Direct conversation, replies stream live on a tty
@@ -189,18 +202,65 @@ group chat, messages, and Bot replies hand off a delegated task to that Bot.
 Exit codes: 0 ok, 1 error, 2 usage error.
 `
 
+// commandLockClass decides cross-process locking for a CLI invocation:
+//   - read-only commands take no lock (atomic rename makes reads safe,
+//     and `status` must work while the web UI is running);
+//   - long-running commands lock only for load, then release — Save's
+//     short lock + external-change merge prevents lost updates without
+//     blocking other CLI commands for the process lifetime;
+//   - every other (write) command holds the lock for its whole run and
+//     fails clearly if another writer holds it past the wait budget.
+func commandLockClass(args []string) (readOnly, longRunning bool) {
+	if len(args) == 0 {
+		// Bare invocation: home screen, or web UI on Windows double-click.
+		return runtime.GOOS != "windows", runtime.GOOS == "windows"
+	}
+	switch args[0] {
+	case "version", "status", "home", "health", "usage", "stop":
+		return true, false
+	case "patience":
+		return len(args) == 1, false // show = read-only, set = write
+	case "config":
+		return len(args) < 2 || args[1] == "show", false
+	case "open", "watch", "daemon", "start", "tui", "quickstart":
+		return false, true
+	}
+	return false, false
+}
+
 func Main(args []string, in io.Reader, out, errw io.Writer) int {
 	if len(args) > 0 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprint(out, usageText)
 		return 0
 	}
+	readOnly, longRunning := commandLockClass(args)
+	// Lock BEFORE OpenStore so the load itself is inside the critical
+	// section (previously two writers could load the same state, then
+	// serialize only their saves and still lose each other's updates).
+	var cmdLock *fileLock
+	if !readOnly {
+		l, err := acquireFileLock(HomeDir(), lockWaitBudget())
+		if err != nil {
+			fmt.Fprintln(errw, "error:", err)
+			return 1
+		}
+		cmdLock = l
+	}
 	store, err := OpenStore()
 	if err != nil {
+		if cmdLock != nil {
+			cmdLock.release()
+		}
 		fmt.Fprintln(errw, "error:", friendlyError(err))
 		return 1
 	}
-	unlock, _ := store.Lock()
-	defer unlock()
+	if cmdLock != nil {
+		store.AttachLock(cmdLock)
+		defer store.Unlock()
+	}
+	if store.Recovered() {
+		fmt.Fprintln(errw, "注意：state.json 損壞或遺失，已從 state.json.bak 復原上次的狀態。")
+	}
 	// First-run: install built-in templates if missing (preserves customization).
 	if _, _, err := InstallTemplates(store.Home); err != nil {
 		fmt.Fprintln(errw, "error: installing templates:", err)
@@ -208,6 +268,12 @@ func Main(args []string, in io.Reader, out, errw io.Writer) int {
 	}
 	a := &app{store: store, in: in, out: out, errw: errw}
 	a.ensureLayoutFiles() // built-in layouts + agent guide, never overwrites edits
+	if longRunning {
+		// Web/watch/daemon/tui run indefinitely: holding the lock would
+		// block every other CLI write. Save's short lock + merge and
+		// Refresh() keep state consistent from here on.
+		store.ReleaseCommandLock()
+	}
 	if len(args) == 0 {
 		// Double-click friendly: on Windows, bare exe opens the web UI.
 		if runtime.GOOS == "windows" && os.Getenv("HERDINGCATS_NO_BROWSER") != "1" {

@@ -1652,8 +1652,7 @@ func (a *app) handleMeetingInbox(it *InboxItem, action string, async bool) (hand
 	}
 	// meeting-escalation
 	opts := meetingOptions{forceDemo: m.Demo}
-	if async {
-		a.spawn(func() { a.resolveMeetingEscalation(m, action == "approve", opts) })
+	if async && a.spawn(func() { a.resolveMeetingEscalation(m, action == "approve", opts) }) {
 		if action == "approve" {
 			return true, m, "✅ 已核准升級決策，行動執行中（高風險逐項核准）", nil
 		}

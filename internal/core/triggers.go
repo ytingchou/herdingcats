@@ -67,6 +67,8 @@ func renderTemplate(tmpl string, vars map[string]string) string {
 
 // createTrigger validates and stores a trigger (disabled unless enable).
 func (a *app) createTrigger(t *Trigger, enable bool) (*Trigger, string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if t.Name == "" {
 		return nil, "", fmt.Errorf("觸發器要有名字（例如「改了就跑測試」）")
 	}
@@ -163,7 +165,10 @@ func (a *app) triggerRunsToday(t *Trigger, now time.Time) int {
 	return n
 }
 
+// recordTriggerRun locks a.mu itself and returns a snapshot.
 func (a *app) recordTriggerRun(t *Trigger, status, reason, taskID, detail string, vars map[string]string) *TriggerRun {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	r := &TriggerRun{ID: a.store.NextID("trun"), TriggerID: t.ID, Status: status,
 		Reason: reason, TaskID: taskID, Detail: detail, Vars: vars, CreatedAt: time.Now()}
 	a.store.State.TriggerRuns = append(a.store.State.TriggerRuns, r)
@@ -171,32 +176,40 @@ func (a *app) recordTriggerRun(t *Trigger, status, reason, taskID, detail string
 		a.store.State.TriggerRuns = a.store.State.TriggerRuns[len(a.store.State.TriggerRuns)-500:]
 	}
 	a.store.Save()
-	return r
+	return deepCopy(r)
 }
 
 // fireTrigger runs one trigger task (or dry-run preview). Enforces
-// cooldown, max/day, max-concurrent; failures go to inbox.
+// cooldown, max/day, max-concurrent; failures go to inbox. Locking:
+// state checks/updates take a.mu in short segments; bot lookup and
+// task execution run unlocked. eng.mu and a.mu are never held at the
+// same time (lock-ordering rule for this file).
 func (a *app) fireTrigger(t *Trigger, reason string, vars map[string]string, dryRun bool) (*TriggerRun, error) {
 	now := time.Now()
 	if vars == nil {
 		vars = map[string]string{}
 	}
+	a.mu.Lock()
 	if p := a.findProject(t.ProjectID); p != nil {
 		vars["project"] = p.Name
 	}
 	vars["event"] = reason
 	prompt := renderTemplate(t.Prompt, vars)
+	cooldown, maxPerDay := t.CooldownSec, t.MaxRunsPerDay
+	lastRun := t.LastRunAt
+	runsToday := a.triggerRunsToday(t, now)
+	a.mu.Unlock()
 	if dryRun {
 		r := a.recordTriggerRun(t, "dry-run", reason, "", "（試跑，不會真的派工）"+prompt, vars)
 		return r, nil
 	}
-	if !t.LastRunAt.IsZero() && now.Sub(t.LastRunAt) < time.Duration(t.CooldownSec)*time.Second {
+	if !lastRun.IsZero() && now.Sub(lastRun) < time.Duration(cooldown)*time.Second {
 		return a.recordTriggerRun(t, "skipped", reason, "",
-			fmt.Sprintf("冷卻中（%d 秒內只跑一次），這次先跳過", t.CooldownSec), vars), nil
+			fmt.Sprintf("冷卻中（%d 秒內只跑一次），這次先跳過", cooldown), vars), nil
 	}
-	if a.triggerRunsToday(t, now) >= t.MaxRunsPerDay {
+	if runsToday >= maxPerDay {
 		return a.recordTriggerRun(t, "skipped", reason, "",
-			fmt.Sprintf("已達每日上限 %d 次，明天再跑", t.MaxRunsPerDay), vars), nil
+			fmt.Sprintf("已達每日上限 %d 次，明天再跑", maxPerDay), vars), nil
 	}
 	eng := a.engine()
 	eng.mu.Lock()
@@ -218,7 +231,9 @@ func (a *app) fireTrigger(t *Trigger, reason string, vars map[string]string, dry
 		return a.recordTriggerRun(t, "skipped", reason, "", "同時跑的觸發任務已達上限，先跳過", vars), nil
 	}
 
-	botID, groupID := t.BotID, t.GroupID
+	a.mu.Lock()
+	botID, groupID, trigType, projectID := t.BotID, t.GroupID, t.Type, t.ProjectID
+	a.mu.Unlock()
 	if groupID != "" {
 		g, err := FindGroup(a.store.Home, groupID)
 		if err != nil {
@@ -230,20 +245,32 @@ func (a *app) fireTrigger(t *Trigger, reason string, vars map[string]string, dry
 	if err != nil {
 		return a.failTrigger(t, reason, vars, err)
 	}
+	a.mu.Lock()
 	t.LastRunAt = now
 	a.store.Save()
+	a.mu.Unlock()
 	task, runErr := a.executeTaskOpts(bot, prompt, nil, groupID, execOptions{
-		source: "trigger", projectID: t.ProjectID,
-		useCurrentProject: t.ProjectID == "", route: "cheap-first"})
+		source: "trigger", projectID: projectID,
+		useCurrentProject: projectID == "", route: "cheap-first"})
 	// Loop protection: absorb changes the Bot itself just made.
-	if t.Type == "file" {
-		if p := a.findProject(t.ProjectID); p != nil {
+	if trigType == "file" {
+		a.mu.Lock()
+		var projPath string
+		if p := a.findProject(projectID); p != nil {
+			projPath = p.Path
+		}
+		trigSnap := deepCopy(t)
+		a.mu.Unlock()
+		if projPath != "" {
+			snap := snapshotTriggerFiles(projPath, trigSnap) // walk unlocked
 			eng.mu.Lock()
-			eng.snapshots[t.ID] = snapshotTriggerFiles(p.Path, t)
-			t.FileSnapshot = eng.snapshots[t.ID]
-			a.store.Save()
+			eng.snapshots[t.ID] = snap
 			delete(eng.pending, t.ID)
 			eng.mu.Unlock()
+			a.mu.Lock()
+			t.FileSnapshot = snap
+			a.store.Save()
+			a.mu.Unlock()
 		}
 	}
 	if runErr != nil || task == nil || task.Status == "Failed" {
@@ -251,15 +278,21 @@ func (a *app) fireTrigger(t *Trigger, reason string, vars map[string]string, dry
 		if task != nil && task.Error != "" {
 			msg = task.Error
 		}
+		a.mu.Lock()
 		t.LastResult, t.LastError = "failed", msg
+		a.mu.Unlock()
 		r := a.recordTriggerRun(t, "failed", reason, taskIDOf(task), msg, vars)
+		a.mu.Lock()
 		a.addInboxItem(&InboxItem{Kind: "trigger", BotID: botID, TaskID: taskIDOf(task),
 			Title: "觸發器「" + t.Name + "」失敗", Body: msg,
 			SourceKey: "trigger:" + r.ID})
 		a.store.Save()
+		a.mu.Unlock()
 		return r, nil
 	}
+	a.mu.Lock()
 	t.LastResult, t.LastError = "completed", ""
+	a.mu.Unlock()
 	r := a.recordTriggerRun(t, "completed", reason, task.ID,
 		"任務 "+task.ID+" ["+task.Status+"]", vars)
 	a.store.Audit("trigger.fire", t.ID+" "+reason+" task="+task.ID)
@@ -274,11 +307,16 @@ func taskIDOf(t *Task) string {
 }
 
 func (a *app) failTrigger(t *Trigger, reason string, vars map[string]string, err error) (*TriggerRun, error) {
+	a.mu.Lock()
 	t.LastResult, t.LastError = "failed", err.Error()
+	name := t.Name
+	a.mu.Unlock()
 	r := a.recordTriggerRun(t, "failed", reason, "", err.Error(), vars)
-	a.addInboxItem(&InboxItem{Kind: "trigger", Title: "觸發器「" + t.Name + "」失敗",
+	a.mu.Lock()
+	a.addInboxItem(&InboxItem{Kind: "trigger", Title: "觸發器「" + name + "」失敗",
 		Body: err.Error(), SourceKey: "trigger:" + r.ID})
 	a.store.Save()
+	a.mu.Unlock()
 	return r, nil
 }
 
@@ -369,37 +407,34 @@ func diffSnapshot(old, new map[string]string) []string {
 }
 
 // pollTriggers checks every enabled trigger once; returns runs created.
-// Called by `watch`, daemon, and the web server loop.
+// Called by `watch`, daemon, and the web server loop. It never holds
+// a.mu across file walks, Jira/Git calls, or task execution: trigger
+// list is snapshotted under a.mu and each poll locks only to read/
+// update trigger fields. Firing runs in the caller's goroutine (the
+// web loop spawns it as tracked background work — see startTriggerLoop).
 func (a *app) pollTriggers(now time.Time) []*TriggerRun {
-	var runs []*TriggerRun
-	// copy list: firing mutates state
+	a.mu.Lock()
 	trigs := append([]*Trigger{}, a.store.State.Triggers...)
+	a.mu.Unlock()
+	var runs []*TriggerRun
 	for _, t := range trigs {
-		if !t.Enabled {
+		a.mu.Lock()
+		enabled, typ := t.Enabled, t.Type
+		a.mu.Unlock()
+		if !enabled {
 			continue
 		}
-		switch t.Type {
+		switch typ {
 		case "file":
 			if r := a.pollFileTrigger(t, now); r != nil {
 				runs = append(runs, r)
 			}
 		case "schedule":
-			if !t.NextRun.IsZero() && !t.NextRun.After(now) {
-				slot := t.NextRun
-				if c, err := ParseCron(t.Cron); err == nil {
-					loc, _ := LoadTZ(t.Timezone)
-					t.NextRun = c.Next(now, loc)
-					a.store.Save()
-				}
-				if r, _ := a.fireTrigger(t, "排程時間到（"+slot.Format("2006-01-02 15:04")+"）",
-					map[string]string{"time": slot.Format("2006-01-02 15:04")}, false); r != nil {
-					runs = append(runs, r)
-				}
+			if r := a.pollScheduleTrigger(t, now); r != nil {
+				runs = append(runs, r)
 			}
 		case "jira":
-			if r := a.pollJiraTrigger(t); r != nil {
-				runs = append(runs, r...)
-			}
+			runs = append(runs, a.pollJiraTrigger(t)...)
 		case "git":
 			if r := a.pollGitTrigger(t); r != nil {
 				runs = append(runs, r)
@@ -409,48 +444,86 @@ func (a *app) pollTriggers(now time.Time) []*TriggerRun {
 	return runs
 }
 
-func (a *app) pollFileTrigger(t *Trigger, now time.Time) *TriggerRun {
-	p := a.findProject(t.ProjectID)
-	if p == nil {
+func (a *app) pollScheduleTrigger(t *Trigger, now time.Time) *TriggerRun {
+	a.mu.Lock()
+	if t.NextRun.IsZero() || t.NextRun.After(now) {
+		a.mu.Unlock()
 		return nil
 	}
+	slot := t.NextRun
+	if c, err := ParseCron(t.Cron); err == nil {
+		loc, _ := LoadTZ(t.Timezone)
+		t.NextRun = c.Next(now, loc)
+		a.store.Save()
+	}
+	a.mu.Unlock()
+	r, _ := a.fireTrigger(t, "排程時間到（"+slot.Format("2006-01-02 15:04")+"）",
+		map[string]string{"time": slot.Format("2006-01-02 15:04")}, false)
+	return r
+}
+
+func (a *app) pollFileTrigger(t *Trigger, now time.Time) *TriggerRun {
+	a.mu.Lock()
+	p := a.findProject(t.ProjectID)
+	var projPath string
+	if p != nil {
+		projPath = p.Path
+	}
+	trigSnap := deepCopy(t)
+	a.mu.Unlock()
+	if projPath == "" {
+		return nil
+	}
+	cur := snapshotTriggerFiles(projPath, trigSnap) // walk unlocked
 	eng := a.engine()
-	cur := snapshotTriggerFiles(p.Path, t)
 	eng.mu.Lock()
 	base, ok := eng.snapshots[t.ID]
-	if !ok && len(t.FileSnapshot) > 0 {
-		base, ok = t.FileSnapshot, true // restart-safe persisted baseline
+	if !ok && len(trigSnap.FileSnapshot) > 0 {
+		base, ok = trigSnap.FileSnapshot, true // restart-safe persisted baseline
 		eng.snapshots[t.ID] = base
 	}
 	if !ok {
 		eng.snapshots[t.ID] = cur // baseline: existing files don't fire
+		eng.mu.Unlock()
+		a.mu.Lock()
 		t.FileSnapshot = cur
 		a.store.Save()
-		eng.mu.Unlock()
+		a.mu.Unlock()
 		return nil
 	}
 	changed := diffSnapshot(base, cur)
 	if len(changed) == 0 {
 		delete(eng.pending, t.ID)
-		t.PendingSince, t.PendingFiles = time.Time{}, nil
 		eng.mu.Unlock()
+		a.mu.Lock()
+		if !t.PendingSince.IsZero() || t.PendingFiles != nil {
+			t.PendingSince, t.PendingFiles = time.Time{}, nil
+			a.store.Save()
+		}
+		a.mu.Unlock()
 		return nil
 	}
+	eng.mu.Unlock()
+	a.mu.Lock()
 	if t.PendingSince.IsZero() {
 		t.PendingSince = now
 	}
 	t.PendingFiles = changed
+	pendingSince, debounce := t.PendingSince, t.DebounceSec
 	a.store.Save()
-	if now.Sub(t.PendingSince) < time.Duration(t.DebounceSec)*time.Second {
-		eng.mu.Unlock()
+	a.mu.Unlock()
+	if now.Sub(pendingSince) < time.Duration(debounce)*time.Second {
 		return nil // debounce: wait for edits to settle
 	}
-	t.PendingSince, t.PendingFiles = time.Time{}, nil
+	eng.mu.Lock()
 	eng.snapshots[t.ID] = cur
-	t.FileSnapshot = cur
-	a.store.Save()
 	delete(eng.pending, t.ID)
 	eng.mu.Unlock()
+	a.mu.Lock()
+	t.PendingSince, t.PendingFiles = time.Time{}, nil
+	t.FileSnapshot = cur
+	a.store.Save()
+	a.mu.Unlock()
 	vars := map[string]string{"file": changed[0], "files": strings.Join(changed, ", "),
 		"count": strconv.Itoa(len(changed))}
 	r, _ := a.fireTrigger(t, "檔案變更："+strings.Join(changed, ", "), vars, false)
@@ -468,29 +541,41 @@ var jiraSearchFn = func(jql string) ([]JiraIssue, error) {
 }
 
 func (a *app) pollJiraTrigger(t *Trigger) []*TriggerRun {
+	a.mu.Lock()
 	jql := t.Condition
+	a.mu.Unlock()
 	if jql == "" {
 		jql = "assignee = currentUser() ORDER BY updated DESC"
 	}
-	issues, err := jiraSearchFn(jql)
+	issues, err := jiraSearchFn(jql) // network unlocked
 	if err != nil {
 		// record once per distinct error to avoid inbox spam
-		if t.LastError != err.Error() {
+		a.mu.Lock()
+		already := t.LastError == err.Error()
+		if !already {
 			t.LastError = err.Error()
-			r := a.recordTriggerRun(t, "failed", "Jira 查詢失敗", "", err.Error(), nil)
-			a.addInboxItem(&InboxItem{Kind: "trigger", Title: "觸發器「" + t.Name + "」連不上 Jira",
-				Body:      err.Error() + "（檢查 HERDINGCATS_JIRA_URL / HERDINGCATS_JIRA_TOKEN 與公司網路）",
-				SourceKey: "trigger-jira:" + t.ID + ":" + err.Error()})
-			a.store.Save()
-			return []*TriggerRun{r}
 		}
-		return nil
+		name := t.Name
+		a.mu.Unlock()
+		if already {
+			return nil
+		}
+		r := a.recordTriggerRun(t, "failed", "Jira 查詢失敗", "", err.Error(), nil)
+		a.mu.Lock()
+		a.addInboxItem(&InboxItem{Kind: "trigger", Title: "觸發器「" + name + "」連不上 Jira",
+			Body:      err.Error() + "（檢查 HERDINGCATS_JIRA_URL / HERDINGCATS_JIRA_TOKEN 與公司網路）",
+			SourceKey: "trigger-jira:" + t.ID + ":" + err.Error()})
+		a.store.Save()
+		a.mu.Unlock()
+		return []*TriggerRun{r}
 	}
+	type toFire struct{ key, summary, status string }
+	var fires []toFire
+	a.mu.Lock()
 	seen := map[string]bool{}
 	for _, s := range t.Seen {
 		seen[s] = true
 	}
-	var runs []*TriggerRun
 	for _, is := range issues {
 		key := is.Key + "@" + is.Updated
 		if seen[key] {
@@ -501,40 +586,51 @@ func (a *app) pollJiraTrigger(t *Trigger) []*TriggerRun {
 		if !t.Baselined {
 			continue // first poll: baseline existing tickets, don't flood
 		}
-		vars := map[string]string{"ticket": is.Key, "summary": is.Summary, "status": is.Status}
-		if r, _ := a.fireTrigger(t, "Jira "+is.Key+" "+is.Summary, vars, false); r != nil {
-			runs = append(runs, r)
-		}
+		fires = append(fires, toFire{is.Key, is.Summary, is.Status})
 	}
 	if len(t.Seen) > 1000 {
 		t.Seen = t.Seen[len(t.Seen)-1000:]
 	}
-	if !t.Baselined {
-		t.Baselined = true
-	}
+	t.Baselined = true
 	a.store.Save()
+	a.mu.Unlock()
+	var runs []*TriggerRun
+	for _, f := range fires {
+		vars := map[string]string{"ticket": f.key, "summary": f.summary, "status": f.status}
+		if r, _ := a.fireTrigger(t, "Jira "+f.key+" "+f.summary, vars, false); r != nil {
+			runs = append(runs, r)
+		}
+	}
 	return runs
 }
 
 func (a *app) pollGitTrigger(t *Trigger) *TriggerRun {
+	a.mu.Lock()
 	p := a.findProject(t.ProjectID)
-	if p == nil || !p.Git {
+	var projPath string
+	isGit := false
+	if p != nil {
+		projPath, isGit = p.Path, p.Git
+	}
+	a.mu.Unlock()
+	if projPath == "" || !isGit {
 		return nil
 	}
-	head, err := gitRun(p.Path, "rev-parse", "HEAD")
+	head, err := gitRun(projPath, "rev-parse", "HEAD") // git unlocked, timed out
 	if err != nil {
 		return nil
 	}
 	head = strings.TrimSpace(head)
-	branch, _ := gitRun(p.Path, "rev-parse", "--abbrev-ref", "HEAD")
+	branch, _ := gitRun(projPath, "rev-parse", "--abbrev-ref", "HEAD")
 	branch = strings.TrimSpace(branch)
-	refsOut, _ := gitRun(p.Path, "for-each-ref", "refs/heads", "--format=%(refname:short)")
+	refsOut, _ := gitRun(projPath, "for-each-ref", "refs/heads", "--format=%(refname:short)")
 	var refs []string
 	for _, l := range strings.Split(strings.TrimSpace(refsOut), "\n") {
 		if l = strings.TrimSpace(l); l != "" {
 			refs = append(refs, "branch:"+l)
 		}
 	}
+	a.mu.Lock()
 	seen := map[string]bool{}
 	for _, s := range t.Seen {
 		seen[s] = true
@@ -553,11 +649,13 @@ func (a *app) pollGitTrigger(t *Trigger) *TriggerRun {
 	}
 	wasBaselined := t.Baselined
 	t.Baselined = true
+	condition := t.Condition
 	a.store.Save()
+	a.mu.Unlock()
 	if !wasBaselined {
 		return nil // baseline
 	}
-	if t.Condition != "" && branch != t.Condition && len(newRefs) == 0 {
+	if condition != "" && branch != condition && len(newRefs) == 0 {
 		return nil // watching a specific branch only
 	}
 	if newCommit {
@@ -753,7 +851,8 @@ func (a *app) printTrigger(t *Trigger) {
 	}
 }
 
-// cmdWatch runs trigger polling in the foreground.
+// cmdWatch runs trigger polling in the foreground. SIGINT/SIGTERM
+// stops polling and waits for in-flight trigger jobs (graceful).
 func (a *app) cmdWatch(args []string) error {
 	_, flags := parseArgs(args)
 	interval := 2 * time.Second
@@ -762,49 +861,68 @@ func (a *app) cmdWatch(args []string) error {
 			interval = time.Duration(n) * time.Second
 		}
 	}
+	a.mu.Lock()
 	enabled := 0
 	for _, t := range a.store.State.Triggers {
 		if t.Enabled {
 			enabled++
 		}
 	}
+	a.mu.Unlock()
 	defer a.shutdownBackground() // wait for jobs spawned by triggers
+	sig, stopSig := interruptChan()
+	defer stopSig()
 	a.printf("👀 觸發器監看中（%d 個啟用，每 %s 檢查一次，Ctrl+C 停止）", enabled, interval)
 	a.printf("   檔案變更 / 排程 / Jira / Git 都在這裡跑；關掉視窗就停止（不會偷偷常駐）。")
 	for {
+		a.refreshExternal()
 		for _, r := range a.pollTriggers(time.Now()) {
+			a.mu.Lock()
 			name := r.TriggerID
 			if t := a.findTrigger(r.TriggerID); t != nil {
 				name = t.Name
 			}
+			a.mu.Unlock()
 			a.printf("⚡ [%s] %s — %s %s", r.Status, name, r.Reason, r.Detail)
 		}
 		if flags["once"] == "true" {
 			return nil
 		}
-		time.Sleep(interval)
-		if fresh, err := OpenStore(); err == nil {
-			// pick up CLI enable/disable/create; keep engine snapshots
-			a.mu.Lock()
-			a.store.State = fresh.State
-			a.mu.Unlock()
+		select {
+		case <-sig:
+			a.printf("收到停止訊號，等待進行中的工作結束…")
+			return nil
+		case <-time.After(interval):
 		}
 	}
 }
 
 // startTriggerLoop runs polling beside the web server. It exits when
 // shutdownBackground closes the stop channel, and is tracked so
-// shutdown waits for any in-flight poll (which writes state).
+// shutdown waits for any in-flight poll. Polling/firing/look-around
+// run WITHOUT a.mu (short segments inside), and each tick's work is
+// spawned as tracked background work so a slow trigger task never
+// delays the next tick or a web request; overlapping ticks are
+// skipped while a poll is still running.
 func (a *app) startTriggerLoop() {
 	stop := a.bgStopChan()
 	a.spawn(func() {
+		var pollMu sync.Mutex
 		for {
-			a.mu.Lock()
-			a.pollTriggers(time.Now())
-			if a.lookDue(time.Now()) {
-				a.lookAround(time.Now()) // 主動巡視：只產生建議，不動手
+			if pollMu.TryLock() {
+				started := a.spawn(func() {
+					defer pollMu.Unlock()
+					a.refreshExternal() // pick up CLI trigger/patience edits
+					a.pollTriggers(time.Now())
+					if a.lookDue(time.Now()) {
+						a.lookAround(time.Now()) // 主動巡視：只產生建議，不動手
+					}
+				})
+				if !started {
+					pollMu.Unlock()
+					return
+				}
 			}
-			a.mu.Unlock()
 			select {
 			case <-stop:
 				return

@@ -747,6 +747,7 @@ func (a *app) findPatrol(name string) *Patrol {
 // runPatrol executes one check. Silent on ok: records the run only.
 // Anomaly/error: inbox item + optional investigation Bot task.
 func (a *app) runPatrol(p *Patrol, forceDemo bool) *PatrolRun {
+	a.mu.Lock()
 	result, detail := a.patrolCheck(p)
 	run := &PatrolRun{ID: a.store.NextID("prun"), PatrolID: p.ID, Name: p.Name,
 		Result: result, Detail: detail, CreatedAt: time.Now()}
@@ -757,25 +758,31 @@ func (a *app) runPatrol(p *Patrol, forceDemo bool) *PatrolRun {
 	}
 	a.store.State.PatrolRuns = append(a.store.State.PatrolRuns, run)
 	a.store.Audit("patrol.run", fmt.Sprintf("%s %s %s", p.Name, result, detail))
+	botID, check := p.BotID, p.Check
 	if result != "ok" {
-		it := a.addInboxItem(&InboxItem{Kind: "patrol", BotID: p.BotID,
+		it := a.addInboxItem(&InboxItem{Kind: "patrol", BotID: botID,
 			Title: "Patrol " + p.Name + ": " + result, Body: detail,
 			SourceKey: "patrol:" + run.ID})
 		run.InboxID = it.ID
-		if p.BotID != "" {
-			if bot, err := FindBot(a.store.Home, p.BotID); err == nil {
-				t, terr := a.executeTaskOpts(bot,
-					fmt.Sprintf("Patrol %s found an anomaly (%s): %s\nInvestigate and report; do not make irreversible changes.", p.Name, p.Check, detail),
-					nil, "", execOptions{forceDemo: forceDemo, source: "patrol"})
-				if t != nil {
-					run.TaskID = t.ID
-				}
-				_ = terr
+	}
+	a.store.Save()
+	a.mu.Unlock()
+	if result != "ok" && botID != "" {
+		if bot, err := FindBot(a.store.Home, botID); err == nil {
+			t, _ := a.executeTaskOpts(bot,
+				fmt.Sprintf("Patrol %s found an anomaly (%s): %s\nInvestigate and report; do not make irreversible changes.", run.Name, check, detail),
+				nil, "", execOptions{forceDemo: forceDemo, source: "patrol"})
+			if t != nil {
+				a.mu.Lock()
+				run.TaskID = t.ID
+				a.store.Save()
+				a.mu.Unlock()
 			}
 		}
 	}
-	a.store.Save()
-	return run
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return deepCopy(run)
 }
 
 func (a *app) patrolCheck(p *Patrol) (string, string) {

@@ -96,6 +96,28 @@ func validateModManifest(m ModManifest) []string {
 	return problems
 }
 
+// modPermissionWarnings: read permissions are not harmless — they expose
+// task objectives, inbox bodies, meeting decisions etc. to mod JS, so
+// install-time audit warns about every declared permission, read or
+// action, instead of only action:*.
+func modPermissionWarnings(perms []string) []string {
+	var out []string
+	for _, perm := range perms {
+		label := modPermissions[perm]
+		switch {
+		case strings.HasPrefix(perm, "action:"):
+			out = append(out, "要求動作權限 "+perm+"（"+label+"）")
+		case strings.HasPrefix(perm, "read:") && perm != "read:bots":
+			// read:bots (names/roles) is low-sensitivity; inbox/tasks/
+			// cost/meetings/artifacts expose private content.
+			out = append(out, "要求讀取權限 "+perm+"（"+label+"；mod JS 將能看到這些內容）")
+		case perm == "storage":
+			out = append(out, "要求 storage 權限（"+label+"）")
+		}
+	}
+	return out
+}
+
 func sortedModPermissions() []string {
 	out := make([]string, 0, len(modPermissions))
 	for p := range modPermissions {
@@ -267,14 +289,14 @@ func (a *app) installModFiles(m ModManifest, js, source string) []string {
 	}
 	m = normalizeModManifest(m)
 	dir := filepath.Join(modsDir(a.store.Home), m.Name)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return []string{err.Error()}
 	}
 	raw, _ := json.MarshalIndent(m, "", "  ")
-	if err := os.WriteFile(filepath.Join(dir, "mod.json"), append(raw, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "mod.json"), append(raw, '\n'), 0o600); err != nil {
 		return []string{err.Error()}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "main.js"), []byte(js), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "main.js"), []byte(js), 0o600); err != nil {
 		return []string{err.Error()}
 	}
 	if a.store.State.ModEnabled == nil {
@@ -312,6 +334,45 @@ func (a *app) removeModLocked(name string) error {
 	return nil
 }
 
+var (
+	modActionLimiter  = newRateLimiter(10, time.Minute)
+	modReadLimiter    = newRateLimiter(120, time.Minute)
+	modStorageLimiter = newRateLimiter(60, time.Minute)
+)
+
+// modTriggeredItem reports whether an inbox item / candidate originated
+// from work this same mod triggered (its chat job or meeting). A mod
+// must never approve its own triggered work — that would defeat the
+// human-approval gate it is supposed to sit behind.
+func (a *app) modTriggeredItem(modName, id string) bool {
+	origin := "mod:" + modName
+	for _, c := range a.store.State.MemoryCandidates {
+		if c.ID == id && c.TaskID != "" {
+			if t := a.store.FindTask(c.TaskID); t != nil && t.Source == origin {
+				return true
+			}
+		}
+	}
+	for _, it := range a.store.State.Inbox {
+		if it.ID != id {
+			continue
+		}
+		if it.TaskID != "" {
+			if t := a.store.FindTask(it.TaskID); t != nil && t.Source == origin {
+				return true
+			}
+		}
+		if it.MeetingID != "" {
+			for _, m := range a.store.State.Meetings {
+				if m.ID == it.MeetingID && m.Source == origin {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // modCall executes one bridge method after the server-side permission
 // check. This is the security boundary: the iframe can ask for anything,
 // only declared permissions get through.
@@ -337,6 +398,19 @@ func (ws *webServer) modCall(name, method string, params map[string]any) (any, e
 	if !m.hasPermission(perm) {
 		a.store.Audit("mod.denied", name+" "+method+" needs "+perm)
 		return nil, fmt.Errorf("權限不足：mod %s 沒有宣告 %s（%s），已擋下", name, perm, modPermissions[perm])
+	}
+	// Rate limits per mod: actions are scarce, reads bounded, storage
+	// writes bounded. A looping/hostile mod cannot spam jobs/approvals.
+	limiter, class := modReadLimiter, "read"
+	switch {
+	case strings.HasPrefix(perm, "action:"):
+		limiter, class = modActionLimiter, "action"
+	case perm == "storage":
+		limiter, class = modStorageLimiter, "storage"
+	}
+	if !limiter.allow(name + ":" + class) {
+		a.store.Audit("mod.rate_limited", name+" "+method)
+		return nil, fmt.Errorf("mod %s 呼叫太頻繁（%s 上限 %d/分鐘），稍後再試", name, class, limiter.limit)
 	}
 	str := func(k string) string {
 		if v, ok := params[k].(string); ok {
@@ -418,6 +492,13 @@ func (ws *webServer) modCall(name, method string, params map[string]any) (any, e
 		return out, nil
 	case "approve":
 		id, act := str("id"), str("action")
+		a.mu.Lock()
+		own := a.modTriggeredItem(name, id)
+		a.mu.Unlock()
+		if own {
+			a.store.Audit("mod.self_approve_denied", name+" "+id)
+			return nil, fmt.Errorf("mod %s 不能核准自己觸發的工作（%s）；請人類在「需要你」處理", name, id)
+		}
 		if act == "" {
 			act = "approve"
 		}
@@ -552,6 +633,10 @@ func (ws *webServer) modAPI(w http.ResponseWriter, r *http.Request, path string)
 	case action == "code" && r.Method == "GET":
 		a.mu.Lock()
 		defer a.mu.Unlock()
+		if v, ok := a.store.State.ModEnabled[name]; ok && !v {
+			writeJSON(w, 403, map[string]any{"error": "mod " + name + " 目前停用中，不會載入"})
+			return
+		}
 		m, js, problems, warnings := checkMod(filepath.Join(modsDir(a.store.Home), name))
 		if len(problems) > 0 {
 			writeJSON(w, 400, map[string]any{"error": "mod 有問題：" + strings.Join(problems, "；"),
@@ -710,7 +795,7 @@ func (a *app) cmdMod(args []string) error {
 		if len(pos) < 2 {
 			return usageErr("mod install <資料夾|.zip|.json|私有GitLab/Azure網址> [--yes]")
 		}
-		return a.importPack(pos[1], flags["yes"] == "true", "mod")
+		return a.importPackOpts(pos[1], flags["yes"] == "true", "mod", splitCSVFlag(flags["allow-private-host"]))
 	default:
 		return usageErr("mod list|check [name]|enable|disable|remove <name>|install <path-or-url> [--yes]")
 	}

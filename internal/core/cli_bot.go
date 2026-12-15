@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bufio"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -103,7 +102,7 @@ func (a *app) cmdBot(args []string) error {
 		if _, err := os.Stat(dst); err == nil {
 			return fmt.Errorf("bot %q already exists", pos[1])
 		}
-		if err := CopyDir(src.Dir, dst); err != nil {
+		if err := copyBotDirAllowlist(src.Dir, dst); err != nil {
 			return err
 		}
 		// rewrite id in cloned bot.yaml
@@ -111,7 +110,7 @@ func (a *app) cmdBot(args []string) error {
 		data, _ := os.ReadFile(p)
 		re := regexp.MustCompile(`(?m)^(\s*id:\s*).*$`)
 		data = re.ReplaceAll(data, []byte("${1}"+pos[1]))
-		os.WriteFile(p, data, 0o644)
+		os.WriteFile(p, data, 0o600)
 		a.store.Audit("bot.clone", pos[0]+" -> "+pos[1])
 		a.printf("cloned %s -> %s at %s (edit SOUL.md/AGENTS.md to customize)", pos[0], pos[1], dst)
 		return nil
@@ -141,17 +140,31 @@ func (a *app) cmdBot(args []string) error {
 			return err
 		}
 		dest := pos[1]
+		// Sanitized allowlist pipeline: never copy the raw Bot folder
+		// (it may hold memory/credentials/scripts).
+		staging, err := os.MkdirTemp("", "herdingcats-export-*")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(staging)
+		staged := filepath.Join(staging, b.ID)
+		redactions, err := a.writeSanitizedBotDir(b.ID, staged)
+		if err != nil {
+			return err
+		}
+		printRedactions(a, redactions)
 		if strings.HasSuffix(dest, ".zip") {
-			if err := zipDir(b.Dir, dest); err != nil {
+			if err := zipDir(staged, dest); err != nil {
 				return err
 			}
 		} else {
-			if err := CopyDir(b.Dir, filepath.Join(dest, b.ID)); err != nil {
+			if err := copyBotDirAllowlist(staged, filepath.Join(dest, b.ID)); err != nil {
 				return err
 			}
 			dest = filepath.Join(dest, b.ID)
 		}
-		a.printf("exported bot %s to %s (share via Git; contains no credentials by validation)", b.ID, dest)
+		a.store.Audit("bot.export", b.ID)
+		a.printf("exported bot %s to %s (sanitized allowlist: bot.yaml/SOUL/AGENTS/examples only; no memory/credentials)", b.ID, dest)
 		return nil
 	case "share":
 		return a.cmdBotShare(pos, flags)
@@ -182,6 +195,7 @@ func (a *app) cmdBot(args []string) error {
 	return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback|eval")
 }
 
+// zipDir zips only allowlisted Bot definition files from src.
 func zipDir(src, dest string) error {
 	f, err := os.Create(dest)
 	if err != nil {
@@ -190,22 +204,28 @@ func zipDir(src, dest string) error {
 	defer f.Close()
 	zw := zip.NewWriter(f)
 	defer zw.Close()
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return err
-		}
-		rel, _ := filepath.Rel(filepath.Dir(src), path)
-		w, err := zw.Create(filepath.ToSlash(rel))
+	for _, name := range botAllowlistFiles {
+		path := filepath.Join(src, name)
+		fi, err := os.Lstat(path)
 		if err != nil {
-			return err
+			continue
+		}
+		if fi.Mode()&os.ModeSymlink != 0 || fi.IsDir() {
+			return fmt.Errorf("refusing to zip unsafe file %s", name)
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
-		_, err = w.Write(data)
-		return err
-	})
+		w, err := zw.Create(filepath.ToSlash(filepath.Join(filepath.Base(src), name)))
+		if err != nil {
+			return err
+		}
+		if _, err := w.Write(data); err != nil {
+			return err
+		}
+	}
+	return zw.Close()
 }
 
 func (a *app) botImport(path string, yes bool) error {
@@ -222,29 +242,36 @@ func (a *app) botImport(path string, yes bool) error {
 			return err
 		}
 		defer os.RemoveAll(tmp)
+		if len(r.File) > maxZipFiles {
+			return fmt.Errorf("zip 檔案太多（上限 %d）", maxZipFiles)
+		}
+		remaining := int64(maxZipTotalBytes)
 		for _, f := range r.File {
-			// path traversal guard
-			target := filepath.Join(tmp, f.Name)
-			if !strings.HasPrefix(target, tmp+string(os.PathSeparator)) {
+			if f.Mode()&os.ModeSymlink != 0 {
+				return fmt.Errorf("unsafe symlink in zip: %s", f.Name)
+			}
+			// path traversal guard (containment, incl. symlinks)
+			target, cerr := containedJoin(tmp, filepath.FromSlash(f.Name))
+			if cerr != nil {
 				return fmt.Errorf("unsafe path in zip: %s", f.Name)
 			}
 			if f.FileInfo().IsDir() {
 				os.MkdirAll(target, 0o755)
 				continue
 			}
-			os.MkdirAll(filepath.Dir(target), 0o755)
+			os.MkdirAll(filepath.Dir(target), 0o700)
 			rc, err := f.Open()
 			if err != nil {
 				return err
 			}
-			out, err := os.Create(target)
-			if err != nil {
-				rc.Close()
+			data, rerr := readZipEntryLimited(rc, &remaining)
+			rc.Close()
+			if rerr != nil {
+				return rerr
+			}
+			if err := os.WriteFile(target, data, 0o600); err != nil {
 				return err
 			}
-			io.Copy(out, rc)
-			out.Close()
-			rc.Close()
 		}
 		// find bot.yaml
 		srcDir = tmp
@@ -268,11 +295,15 @@ func (a *app) botImport(path string, yes bool) error {
 	a.printf("  skills: %s", strings.Join(b.Skills, ", "))
 	a.printf("  required capabilities: %s", strings.Join(b.Capabilities, ", "))
 	a.printf("  permissions: %v", b.Permissions)
-	dst := filepath.Join(a.store.Home, "bots", b.ID)
+	dst, err := containedJoin(a.store.Home, "bots", b.ID)
+	if err != nil {
+		return err
+	}
 	if _, err := os.Stat(dst); err == nil && !yes {
 		return fmt.Errorf("bot %q already exists; pass --yes to overwrite", b.ID)
 	}
-	if err := CopyDir(srcDir, dst); err != nil {
+	// Allowlist only: memory/credentials/scripts in the source never import.
+	if err := copyBotDirAllowlist(srcDir, dst); err != nil {
 		return err
 	}
 	a.store.Audit("bot.import", b.ID+" from "+path)

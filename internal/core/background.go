@@ -10,7 +10,23 @@ package core
 // cleanup) believed everything was finished — the CI flake
 // "TempDir RemoveAll cleanup: directory not empty".
 
-import "sync"
+import (
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+)
+
+// interruptChan delivers SIGINT/SIGTERM for graceful shutdown of the
+// long-running foreground commands (web/watch/daemon). Previously
+// Ctrl+C killed the process mid-Save/mid-job with no cleanup; now the
+// command stops accepting work, calls shutdownBackground, and exits 0.
+// Call stop when done to restore default signal behavior.
+func interruptChan() (<-chan os.Signal, func()) {
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, os.Interrupt, syscall.SIGTERM)
+	return ch, func() { signal.Stop(ch) }
+}
 
 // bgState is embedded in app; zero value is ready to use.
 type bgState struct {

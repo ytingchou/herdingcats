@@ -790,7 +790,8 @@ var token=new URLSearchParams(location.search).get('token')||'';
 var currentBot='',currentGroup='',attachments=[],botsCache=[];
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':token,'Content-Type':'application/json'},opts.headers||{});
  return fetch('/api/'+path,opts).then(function(r){return r.json()})}
-function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function safeColor(c,fb){return /^#[0-9a-fA-F]{6}$/.test(String(c||''))?String(c):(fb||'#ffe3cc')}
 function jsa(s){return esc(JSON.stringify(String(s==null?'':s)))}
 function show(v){['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','gallery','settings'].forEach(function(x){
  var mounted=(typeof layoutState!=='undefined'&&!layoutState.legacy&&
@@ -821,7 +822,7 @@ function loadBots(){api('bots').then(function(bots){botsCache=bots;
   '<button class="secondary" onclick="openBotGrowth('+jsa(b.ID)+')">🧠 個性與記憶</button>'+
   '<button class="secondary" onclick="runEval('+jsa(b.ID)+','+jsa(b.Name)+')">🧪 評測</button>'+
   '<button class="secondary" onclick="openAppearance('+jsa(b.ID)+','+jsa(b.Name)+','+jsa(b.Emoji)+','+jsa((b.Color||'#ffe3cc'))+','+jsa((b.Tone||''))+')">🎨 頭像</button>'+
-  '<label style="align-self:center"><input type="checkbox" class="sharePick" value="'+b.ID+'"> 勾選</label></div></div>'}).join('')});
+  '<label style="align-self:center"><input type="checkbox" class="sharePick" value="'+esc(b.ID)+'"> 勾選</label></div></div>'}).join('')});
  api('groups').then(function(gs){document.getElementById('groups').innerHTML=(gs||[]).map(function(g){
   return '<div class="card"><div class="emoji">👥</div><div class="name">'+esc(g.name)+'</div><div class="job">'+esc((g.members||[]).join('、'))+'</div>'+
   '<div class="row"><button onclick="openGroup('+jsa(g.id)+','+jsa(g.name)+')">💬 群聊</button>'+
@@ -850,7 +851,7 @@ function hideJobBar(){clearInterval(elapsedTimer);document.getElementById('jobBa
 function stuckBanner(job,ev){
  var area=document.getElementById('stuckArea');
  var opts=botsCache.filter(function(b){return b.ID!==job.bot}).map(function(b){
-  return '<option value="'+b.ID+'">'+esc(b.Name)+'</option>'}).join('');
+  return '<option value="'+esc(b.ID)+'">'+esc(b.Name)+'</option>'}).join('');
  area.innerHTML='<div class="stuck"><b>'+esc(ev.label)+'</b><div>'+
  '<button class="green" onclick="jobAct(\'wait\')">👌 繼續等</button>'+
  '<button onclick="jobAct(\'steer\')">👉 輕推一下</button>'+
@@ -959,15 +960,15 @@ function loadInbox(){api('inbox').then(function(cards){cards=cards||[];
   '<div>'+esc(c.body)+'</div>'+acts+'</div>'}).join('')})}
 function candActInbox(btn,id,act){if(btn){btn.disabled=true;btn.textContent='⏳ 處理中…'}
  api('growth/candidates/'+id,{method:'POST',body:JSON.stringify({action:act})}).then(function(r){
-  toast(r.error?'❌ '+esc(r.error):(act==='approve'?'🧠 已記住':'已略過，不記這條'));
+  toast(r.error?'❌ '+r.error:(act==='approve'?'🧠 已記住':'已略過，不記這條'));
   loadInbox();setTimeout(loadHealth,300)}).catch(function(){toast('❌ 連線出問題');loadInbox()})}
 function inboxAct(btn,id,act){if(btn){btn.disabled=true;btn.textContent='⏳ 處理中…'}
  api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
-  toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 處理好了'));
+  toast(r.error?'❌ '+r.error:r.message||'✅ 處理好了');
   loadInbox();setTimeout(loadHealth,300)}).catch(function(){toast('❌ 連線出問題');loadInbox()})}
 function inboxAnswer(id){var t=prompt('你的回答：');if(!t)return;
  api('inbox/'+id+'/answer',{method:'POST',body:JSON.stringify({answer:t})}).then(function(r){
-  toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 已回答，Bot 執行中'));loadInbox();setTimeout(loadHealth,300)})}
+  toast(r.error?'❌ '+r.error:r.message||'✅ 已回答，Bot 執行中');loadInbox();setTimeout(loadHealth,300)})}
 var statusMap={Completed:'✅ 完成',Running:'⚙️ 工作中',Queued:'⏳ 排隊中',WaitingForHuman:'🔔 需要你核准',Failed:'❌ 失敗',Cancelled:'已取消',Verifying:'🔍 驗證中',Paused:'⏸️ 暫停'};
 function loadTasks(){api('tasks').then(function(tasks){var el=document.getElementById('taskList');
  if(!tasks||!tasks.length){el.innerHTML='<div class="item">還沒有任務，在首頁問第一件事吧。</div>';return}
@@ -1144,7 +1145,7 @@ function testMCP(name,btn){
 function mcpServerAct(name,act){
  if(act==='delete'&&!confirm('移除 MCP server '+name+'？'))return;
  api('mcp/servers/'+encodeURIComponent(name)+'/'+act,{method:'POST',body:'{}'}).then(function(r){
-  toast(r.error?'❌ '+esc(r.error):'✅ 已處理 '+name);loadMCP()})}
+  toast(r.error?'❌ '+r.error:'✅ 已處理 '+name);loadMCP()})}
 function parseLinesKV(text,sep){
  var out={};
  (text||'').split('\n').forEach(function(line){
@@ -1318,7 +1319,10 @@ function removeSetup(){if(!confirm('確定要移除公司 AI 連線和金鑰嗎�
 
 // ---------- Bot 分享 / 匯入 ----------
 var shareReq=null,importContent='';
-function toast(html){var t=document.getElementById('toast');t.innerHTML=html;t.style.display='block';
+function toast(text,actionLabel,actionFn){var t=document.getElementById('toast');t.textContent=String(text==null?'':text);
+ if(actionLabel&&actionFn){var b=document.createElement('button');b.type='button';b.textContent=actionLabel;
+  b.onclick=function(){t.style.display='none';actionFn()};t.appendChild(document.createTextNode(' '));t.appendChild(b)}
+ t.style.display='block';
  clearTimeout(t._timer);t._timer=setTimeout(function(){t.style.display='none'},12000)}
 function closeModal(){document.getElementById('shareModal').style.display='none'}
 function openModal(html){document.getElementById('shareModalBox').innerHTML=html;
@@ -1332,7 +1336,7 @@ function shareSelected(){var ids=Array.prototype.map.call(
  shareBots(ids,'')}
 function shareBots(ids,groupId){shareReq={bot_ids:ids,group_id:groupId,author:''};
  api('bot-share/preview',{method:'POST',body:JSON.stringify(shareReq)}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   var bots=r.bots.map(function(b){return '<li>🤖 <b>'+esc(b.name)+'</b>（'+esc(b.id)+'）模型 '+esc(b.model||'繼承')+'、提示詞 '+b.prompt_chars+' 字</li>'}).join('');
   var grp=r.group?'<li>👥 群組 <b>'+esc(r.group.name)+'</b>（成員 '+esc((r.group.members||[]).join('、'))+'）</li>':'';
   openModal('<h2>📤 分享預覽</h2><ul>'+bots+grp+'</ul>'+
@@ -1344,7 +1348,7 @@ function shareBots(ids,groupId){shareReq={bot_ids:ids,group_id:groupId,author:''
    '<button class="secondary" onclick="closeModal()">取消</button></div>')})}
 function confirmShare(){shareReq.author=document.getElementById('shareAuthor').value.trim();
  api('bot-share/export',{method:'POST',body:JSON.stringify(shareReq)}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   window._shareFile=r;
   openModal('<h2>✅ 分享檔準備好了</h2><p>檔案：<b>'+esc(r.filename)+'</b></p>'+
    '<div class="chips"><button onclick="downloadShare()">⬇️ 下載分享檔</button>'+
@@ -1355,7 +1359,7 @@ function confirmShare(){shareReq.author=document.getElementById('shareAuthor').v
 function downloadShare(){var r=window._shareFile;
  var a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([r.content],{type:'application/json'}));
- a.download=r.filename;a.click();toast('✅ 已下載 '+esc(r.filename))}
+ a.download=r.filename;a.click();toast('✅ 已下載 '+r.filename)}
 function copyShareCode(){var code=window._shareFile.code;
  if(navigator.clipboard&&navigator.clipboard.writeText){
   navigator.clipboard.writeText(code).then(function(){toast('✅ 分享碼已複製，貼給同事就好')},
@@ -1390,15 +1394,15 @@ function previewImport(){api('bot-import/preview',{method:'POST',body:JSON.strin
    '<button class="secondary" onclick="closeModal()">取消</button></div>')})}
 function applyImport(mode){api('bot-import/apply',{method:'POST',body:JSON.stringify({content:importContent,mode:mode})})
  .then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   closeModal();loadBots();loadHealth();
-  var res=r.result,html='✅ '+esc(res.message);
-  if(res.first_bot_id){html+='<button onclick="openChat('+jsa(res.first_bot_id)+','+jsa(res.first_bot_name||res.first_bot_id)+')">💬 使用這個 Bot</button>'}
-  if(res.updated&&res.updated.length){html+='<button onclick="restoreBackup('+jsa(res.updated[0])+')">↩️ 還原備份</button>'}
-  toast(html)})}
+  var res=r.result;
+  if(res.first_bot_id){toast('✅ '+res.message,'💬 使用這個 Bot',function(){openChat(res.first_bot_id,res.first_bot_name||res.first_bot_id)})}
+  else if(res.updated&&res.updated.length){toast('✅ '+res.message,'↩️ 還原備份',function(){restoreBackup(res.updated[0])})}
+  else toast('✅ '+res.message)})}
 function restoreBackup(botId){api('bot-import/restore',{method:'POST',body:JSON.stringify({bot_id:botId})})
- .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}
-  loadBots();toast('✅ '+esc(r.message))})}
+ .then(function(r){if(r.error){toast('❌ '+r.error);return}
+  loadBots();toast('✅ '+r.message)})}
 document.getElementById('importFile').addEventListener('change',function(e){
  if(e.target.files[0])readImportFile(e.target.files[0])});
 var importDrop=document.getElementById('importDrop');
@@ -1412,7 +1416,7 @@ document.getElementById('shareModal').addEventListener('click',function(e){
 function loadProjects(){api('projects').then(function(r){
  var sel=document.getElementById('projectSelect');
  sel.innerHTML='<option value="">（未綁定）</option>'+r.projects.map(function(p){
-  return '<option value="'+p.id+'"'+(p.current?' selected':'')+'>'+esc(p.name)+(p.pinned?' 📌':'')+'</option>'}).join('');
+  return '<option value="'+esc(p.id)+'"'+(p.current?' selected':'')+'>'+esc(p.name)+(p.pinned?' 📌':'')+'</option>'}).join('');
  document.getElementById('projectList').innerHTML=r.projects.length?r.projects.map(function(p){
   var meta=(p.git?'🌿 Git '+esc(p.branch||'')+(p.dirty?'（有未提交變更）':''):'📁 一般資料夾')+
    ((p.stack&&p.stack.length)?' · '+esc(p.stack.join('、')):'')+(p.has_agents?' · 有 AGENTS.md':'')+(p.has_readme?' · 有 README':'');
@@ -1426,8 +1430,8 @@ function loadProjects(){api('projects').then(function(r){
 function addProject(){var path=document.getElementById('projectPath').value.trim();
  if(!path){toast('請先貼上專案資料夾路徑');return}
  api('projects',{method:'POST',body:JSON.stringify({path:path,name:document.getElementById('projectName').value.trim()})})
- .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}
-  document.getElementById('projectResult').textContent=r.message;loadProjects();toast('✅ '+esc(r.message))})}
+ .then(function(r){if(r.error){toast('❌ '+r.error);return}
+  document.getElementById('projectResult').textContent=r.message;loadProjects();toast('✅ '+r.message)})}
 function useProject(id){if(!id)return;api('projects/'+id+'/use',{method:'POST',body:'{}'}).then(function(){loadProjects();loadHealth()})}
 function projectAct(id,act){api('projects/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(){loadProjects()})}
 function projectNote(id){var t=prompt('專案筆記（Bot 之後會看到）：');if(!t)return;
@@ -1449,7 +1453,7 @@ function setTrig(name,type,cond,cron,prompt){
 function loadTriggers(){api('triggers').then(function(r){
  var botSel=document.getElementById('trigBot');
  if(botsCache.length)botSel.innerHTML=botsCache.map(function(b){
-  return '<option value="'+b.ID+'">'+esc(b.Name)+'（'+b.ID+'）</option>'}).join('');
+  return '<option value="'+esc(b.ID)+'">'+esc(b.Name)+'（'+b.ID+'）</option>'}).join('');
  document.getElementById('triggerList').innerHTML=r.triggers.length?r.triggers.map(function(t){
   return '<div class="item"><b>'+(t.enabled?'▶️':'⏸️')+' '+esc(t.name)+'</b> ['+esc(t.type)+'] → '+esc(t.bot_id||t.group_id)+
   '<div class="hint">條件：'+esc(t.condition||'（預設）')+' · 冷卻 '+t.cooldown_sec+' 秒 · 每日上限 '+t.max_runs_per_day+' 次'+
@@ -1466,12 +1470,12 @@ function createTrigger(){var body={name:document.getElementById('trigName').valu
  cron:document.getElementById('trigCron').value.trim(),bot_id:document.getElementById('trigBot').value,
  prompt:document.getElementById('trigPrompt').value.trim(),enabled:false};
  api('triggers',{method:'POST',body:JSON.stringify(body)}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   var msg=r.message;if(r.webhook_token_once)msg+=' Webhook token（只顯示一次）：'+r.webhook_token_once;
-  document.getElementById('trigResult').textContent=msg;loadTriggers();toast('✅ '+esc(r.message))})}
+  document.getElementById('trigResult').textContent=msg;loadTriggers();toast('✅ '+r.message)})}
 function triggerAct(id,act){api('triggers/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
- if(r.error){toast('❌ '+esc(r.error));return}
- if(r.message)toast('✅ '+esc(r.message));loadTriggers()})}
+ if(r.error){toast('❌ '+r.error);return}
+ if(r.message)toast('✅ '+r.message);loadTriggers()})}
 
 
 // ---- Bot growth: briefing, memory, skills ----
@@ -1524,7 +1528,7 @@ function teachSkill(taskId){api('skills/teach',{method:'POST',body:JSON.stringif
  if(r.error){toast('❌ '+r.error);return}openSkillDraft(r)})}
 function saveSkillDraft(){readSkillDraftForm();
  api('skills/save',{method:'POST',body:JSON.stringify(skillDraft)}).then(function(r){
-  closeModal();toast(r.error?'❌ '+esc(r.error):'🎓 技能已存好');loadSkills();loadSkillChips();loadSkillPatterns()})}
+  closeModal();toast(r.error?'❌ '+r.error:'🎓 技能已存好');loadSkills();loadSkillChips();loadSkillPatterns()})}
 function fmtLastUsed(sk){if(!sk.last_used_at||sk.last_used_at.indexOf('0001')===0)return '還沒用過';
  return '上次使用 '+sk.last_used_at.slice(0,16).replace('T',' ')}
 function skillCardHTML(sk){
@@ -1543,7 +1547,7 @@ function loadSkills(){var q='';var si=document.getElementById('skillSearch');if(
   var lib=document.getElementById('skillLibrary');if(lib)lib.innerHTML=html})}
 function runSkillUI(id){toast('🎓 執行技能中…');
  api('skills/'+id+'/run',{method:'POST',body:'{}'}).then(function(r){
-  toast(r.error?'❌ '+r.error:esc(r.message||'🎓 技能執行中'));setTimeout(loadSkills,3000)})}
+  toast(r.error?'❌ '+r.error:r.message||'🎓 技能執行中');setTimeout(loadSkills,3000)})}
 function shareSkillUI(id){api('bot-share/export',{method:'POST',body:JSON.stringify({skill_ids:[id]})}).then(function(r){
  if(r.error){toast('❌ '+r.error);return}
  var box=document.getElementById('shareModalBox');
@@ -1556,7 +1560,7 @@ function shareSkillUI(id){api('bot-share/export',{method:'POST',body:JSON.string
 
 // ---- Bot 首頁四區 + 建立 Bot 精靈 ----
 var homeTimer=null;
-function avatarHTML(emoji,color,size){var z=Math.round((size||44)*(window.__avatarScale||1));return '<span class="avatar" style="background:'+esc(color||'#ffe3cc')+';width:'+z+'px;height:'+z+'px;font-size:'+Math.round(z*0.55)+'px">'+esc(emoji||'🤖')+'</span>'}
+function avatarHTML(emoji,color,size){var z=Math.round((size||44)*(window.__avatarScale||1));return '<span class="avatar" style="background:'+safeColor(color)+';width:'+z+'px;height:'+z+'px;font-size:'+Math.round(z*0.55)+'px">'+esc(emoji||'🤖')+'</span>'}
 function homeCard(c){
  var acts='';
  (c.actions||[]).forEach(function(act){
@@ -1600,19 +1604,19 @@ function loadHome(){if(homePending)return;homePending=true;api('home').then(func
 }).catch(function(){}).then(function(){homePending=false})}
 function homeInbox(btn,id,act){if(btn){btn.disabled=true;btn.textContent='⏳ 處理中…'}
  api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
- toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 處理好了'));
+ toast(r.error?'❌ '+r.error:r.message||'✅ 處理好了');
  loadHome();setTimeout(loadHealth,300);loadInbox()}).catch(function(){toast('❌ 連線出問題');loadHome()})}
 function homeAnswer(id){var t=prompt('你的回答：');if(!t)return;
  api('inbox/'+id+'/answer',{method:'POST',body:JSON.stringify({answer:t})}).then(function(r){
- toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 已回答，Bot 執行中'));loadHome();setTimeout(loadHealth,300)})}
+ toast(r.error?'❌ '+r.error:r.message||'✅ 已回答，Bot 執行中');loadHome();setTimeout(loadHealth,300)})}
 function homeViewJob(id){show('chat');addBubble('👀 看這個工作的進度…','me');followJob({id:id},'')}
 function homeJobAct(id,act){api('jobs/'+id+'/action',{method:'POST',body:JSON.stringify({action:act})}).then(function(r){
- if(r.error){toast('❌ '+esc(r.error));return}
+ if(r.error){toast('❌ '+r.error);return}
  if(act==='retry'&&r.job){show('chat');followJob(r.job,'')}
  else toast('✅ 已送出');setTimeout(loadHome,600)})}
 function homeTaskAct(id,act){api('home/action',{method:'POST',body:JSON.stringify({kind:'task',id:id,action:act})}).then(function(r){
- if(r.error){toast('❌ '+esc(r.error));return}
- toast('✅ '+esc(r.message||'好了'));
+ if(r.error){toast('❌ '+r.error);return}
+ toast('✅ '+r.message||'好了');
  if(r.job){show('chat');followJob(r.job,'')}
  setTimeout(loadHome,600)})}
 
@@ -1637,7 +1641,7 @@ function wizChip(btn){document.getElementById('wizDesc').value=btn.textContent;d
 function wizDraftGen(){var desc=document.getElementById('wizDesc').value.trim();
  if(!desc){toast('先描述一下工作，例如「幫我盯 Airflow 失敗」');return}
  api('bot-wizard/draft',{method:'POST',body:JSON.stringify({description:desc})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   wizDraft=r.draft;wizAnswers={};wizStep=2;wizRenderQuestions()})}
 function wizRenderQuestions(){var d=wizDraft;
  var qs=d.questions.map(function(q){
@@ -1661,7 +1665,7 @@ function wizCollect(){var d=wizDraft;if(!d)return d;
  d.answers=wizAnswers;return d}
 function wizPreview(){wizCollect();var d=wizDraft;wizStep=3;
  var avatars=d.avatar_choices.map(function(e){return '<button class="chip'+(e===d.emoji?' onchip':'')+'" style="font-size:26px" onclick="wizSetEmoji('+jsa(e)+',this)">'+e+'</button>'}).join('');
- var colors=d.color_choices.map(function(c){return '<button class="colorbtn'+(c===d.color?' oncolor':'')+'" style="background:'+c+'" onclick="wizSetColor('+jsa(c)+',this)" aria-label="顏色"></button>'}).join('');
+ var colors=d.color_choices.map(function(c){return '<button class="colorbtn'+(c===d.color?' oncolor':'')+'" style="background:'+safeColor(c)+'" onclick="wizSetColor('+jsa(c)+',this)" aria-label="顏色"></button>'}).join('');
  var tones=d.tone_choices.map(function(t){return '<button class="chip'+(t===d.tone?' onchip':'')+'" onclick="wizSetTone('+jsa(t)+',this)">'+t+'</button>'}).join('');
  var auto='';
  if(d.patrol)auto+='<div>🗓️ '+esc(d.patrol.description)+'</div>';
@@ -1690,7 +1694,7 @@ function wizSetTone(t,btn){wizDraft.tone=t;wizAnswers.tone=t;
  Array.prototype.forEach.call(btn.parentNode.children,function(b){b.className='chip'});btn.className='chip onchip'}
 function wizTestDrive(){var d=wizCollect();var task=document.getElementById('wizExample').value.trim();
  api('bot-wizard/test-drive',{method:'POST',body:JSON.stringify({draft:d,task:task})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   closeModal();show('chat');addBubble('🧪 試跑「'+d.name+'」：'+task,'me');
   if(r.demo)addBubble('（練習模式 DEMO：示範流程，不花 token）','bot');
   followJob(r.job,'')})}
@@ -1699,10 +1703,9 @@ function wizCreate(mode){var d=wizCollect();
  api('bot-wizard/create',{method:'POST',body:JSON.stringify({draft:d,mode:mode,with_automation:!!(auto&&auto.checked)})}).then(function(r){
   if(r.duplicate){document.getElementById('wizResult').innerHTML='<div class="warn">⚠️ '+esc(r.error)+'</div>'+
    '<div class="chips"><button class="green" onclick="wizUseSuggested('+jsa(r.suggested_id)+')">用 '+esc(r.suggested_id)+' 建立</button></div>';return}
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   closeModal();loadBots();loadHome();loadHealth();
-  toast(esc(r.message)+((r.automation&&r.automation.length)?' '+esc(r.automation.join('；')):'')+
-   '<button onclick="openChat('+jsa(r.bot.id)+','+jsa(r.bot.name)+')">💬 跟它聊聊</button>')})}
+  toast(r.message+((r.automation&&r.automation.length)?' '+r.automation.join('；'):''),'💬 跟它聊聊',function(){openChat(r.bot.id,r.bot.name)})})}
 function wizUseSuggested(id){document.getElementById('wizId').value=id;wizCreate('')}
 function wizFromTemplate(srcId,srcName){
  openModal('<h2>✨ 從「'+esc(srcName)+'」開始</h2><div class="hint">複製一位現有 Bot，改名字和頭像就是你的了。</div>'+
@@ -1721,8 +1724,8 @@ function wizClone(srcId,mode){
  api('bot-wizard/clone',{method:'POST',body:JSON.stringify(body)}).then(function(r){
   if(r.duplicate){document.getElementById('wizResult').innerHTML='<div class="warn">⚠️ '+esc(r.error)+'</div>'+
    '<div class="chips"><button class="green" onclick="document.getElementById(\'cloneId\').value='+jsa(r.suggested_id)+';wizClone('+jsa(srcId)+',\'\')">用 '+esc(r.suggested_id)+' 建立</button></div>';return}
-  if(r.error){toast('❌ '+esc(r.error));return}
-  closeModal();loadBots();loadHome();toast(esc(r.message)+'<button onclick="openChat('+jsa(r.bot.id)+','+jsa(r.bot.name)+')">💬 跟它聊聊</button>')})}
+  if(r.error){toast('❌ '+r.error);return}
+  closeModal();loadBots();loadHome();toast(r.message,'💬 跟它聊聊',function(){openChat(r.bot.id,r.bot.name)})})}
 function openAppearance(id,name,emoji,color,tone){
  var emojis=['🐱','🤖','🦊','🦉','🐰','🐢','🌟','🔍','📰','⏰','🧪','🎨'];
  var colors=['#ffe3cc','#d9f2e3','#dbeafe','#f3e8ff','#ffe4e6','#fef3c7','#e0e7ff','#dcfce7'];
@@ -1730,7 +1733,7 @@ function openAppearance(id,name,emoji,color,tone){
  openModal('<h2>🎨 '+esc(name)+' 的頭像與個性</h2>'+
   '<div id="appPreview">'+avatarHTML(emoji,color,64)+'</div>'+
   '<label>頭像</label><div class="chips">'+emojis.map(function(e){return '<button class="chip" style="font-size:26px" onclick="appPick(\'emoji\','+jsa(e)+')">'+e+'</button>'}).join('')+'</div>'+
-  '<label>底色</label><div class="chips">'+colors.map(function(c){return '<button class="colorbtn" style="background:'+c+'" onclick="appPick(\'color\','+jsa(c)+')"></button>'}).join('')+'</div>'+
+  '<label>底色</label><div class="chips">'+colors.map(function(c){return '<button class="colorbtn" style="background:'+safeColor(c)+'" onclick="appPick(\'color\','+jsa(c)+')"></button>'}).join('')+'</div>'+
   '<label>說話風格</label><div class="chips">'+['專業','親切','簡潔','幽默'].map(function(t){return '<button class="chip'+(t===window._appSel.tone?' onchip':'')+'" onclick="appPick(\'tone\','+jsa(t)+')">'+t+'</button>'}).join('')+'</div>'+
   '<div class="chips"><button class="green" onclick="saveAppearance('+jsa(id)+')">💾 儲存</button>'+
   '<button class="secondary" onclick="closeModal()">取消</button></div>')}
@@ -1738,13 +1741,13 @@ function appPick(k,v){window._appSel[k]=v;
  document.getElementById('appPreview').innerHTML=avatarHTML(window._appSel.emoji,window._appSel.color,64)}
 function saveAppearance(id){var s=window._appSel;
  api('bot-wizard/appearance',{method:'POST',body:JSON.stringify({bot_id:id,emoji:s.emoji,color:s.color,tone:s.tone})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   closeModal();loadBots();loadHome();toast('🎨 頭像與個性已更新')})}
 
 var teamRunId='',teamES=null,teamPoll=null;
 function teamStatusZh(s){return {todo:'📋 待辦',running:'▶️ 進行中',waiting:'⏳ 等待',done:'✅ 完成',failed:'❌ 失敗','needs-you':'🔔 需要你',cancelled:'🛑 已取消',skipped:'⏭️ 略過',paused:'⏸️ 已暫停',completed:'✅ 已完成'}[s]||s}
 function loadTeam(){api('groups').then(function(gs){var sel=document.getElementById('teamGroup');
- sel.innerHTML=(gs||[]).map(function(g){return '<option value="'+g.id+'">'+esc(g.name)+'（'+esc((g.members||[]).join('、'))+'）</option>'}).join('')});
+ sel.innerHTML=(gs||[]).map(function(g){return '<option value="'+esc(g.id)+'">'+esc(g.name)+'（'+esc((g.members||[]).join('、'))+'）</option>'}).join('')});
  api('team').then(function(runs){document.getElementById('teamHistory').innerHTML=(runs||[]).slice().reverse().map(function(r){
   return '<div class="item"><b>'+teamStatusZh(r.status)+'</b> '+esc(r.goal)+'<div class="hint">'+r.id+' · '+(r.tasks||[]).length+' 個任務</div>'+
   '<button class="secondary" onclick="openTeamRun('+jsa(r.id)+')">看任務板</button></div>'}).join('')||'<div class="hint">還沒有團隊執行紀錄。</div>'})}
@@ -1765,7 +1768,7 @@ function renderTeam(run){document.getElementById('teamTitle').textContent='👥 
  document.getElementById('teamBoard').innerHTML=(run.tasks||[]).map(function(t){
   var reassign=(t.status==='todo'||t.status==='waiting'||t.status==='failed'||t.status==='needs-you')?
    '<div><label>改派給 <select onchange="teamReassign('+jsa(t.id)+',this.value)"><option value="">選擇 Bot…</option>'+
-   members.filter(function(m){return m!==t.bot_id}).map(function(m){return '<option value="'+m+'">'+esc(m)+'</option>'}).join('')+'</select></label></div>':'';
+   members.filter(function(m){return m!==t.bot_id}).map(function(m){return '<option value="'+esc(m)+'">'+esc(m)+'</option>'}).join('')+'</select></label></div>':'';
   var cancel=(t.status==='todo'||t.status==='waiting'||t.status==='running')?
    '<button class="secondary" onclick="teamCancelTask('+jsa(t.id)+')">取消此任務</button>':'';
   return '<div class="tcard"><div class="st">'+teamStatusZh(t.status)+' · '+esc(t.bot_id)+'</div><b>'+esc(t.title)+'</b>'+
@@ -1783,15 +1786,15 @@ function connectTeamES(){if(teamES)teamES.close();
  teamES.addEventListener('done',function(){refreshTeam();loadTeam();if(teamES)teamES.close()})}
 function teamAct(action,confirmBudget){if(!teamRunId)return;
  api('team/'+teamRunId+'/action',{method:'POST',body:JSON.stringify({action:action,confirm_budget:!!confirmBudget})})
- .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}renderTeam(r.run)})}
+ .then(function(r){if(r.error){toast('❌ '+r.error);return}renderTeam(r.run)})}
 function teamCancelTask(tid){api('team/'+teamRunId+'/action',{method:'POST',body:JSON.stringify({action:'cancel-task',task:tid})})
- .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}renderTeam(r.run)})}
+ .then(function(r){if(r.error){toast('❌ '+r.error);return}renderTeam(r.run)})}
 function teamReassign(tid,bot){if(!bot)return;
  api('team/'+teamRunId+'/action',{method:'POST',body:JSON.stringify({action:'reassign',task:tid,bot:bot})})
- .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}renderTeam(r.run);toast('已改派給 '+esc(bot))})}
+ .then(function(r){if(r.error){toast('❌ '+r.error);return}renderTeam(r.run);toast('已改派給 '+bot)})}
 function sendTeamSay(){var el=document.getElementById('teamSay');var t=el.value.trim();if(!t||!teamRunId)return;el.value='';
  api('team/'+teamRunId+'/message',{method:'POST',body:JSON.stringify({text:t})})
- .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}renderTeam(r.run)})}
+ .then(function(r){if(r.error){toast('❌ '+r.error);return}renderTeam(r.run)})}
 (function(){var el=document.getElementById('teamSay');var composing=false;
  el.addEventListener('compositionstart',function(){composing=true});
  el.addEventListener('compositionend',function(){composing=false});
@@ -1850,7 +1853,7 @@ function mdSafe(t){var h=esc(t);
  h=h.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
  return h}
 function openArtifact(id){api('artifacts/'+id).then(function(r){
- if(r.error){toast('❌ '+esc(r.error));return}
+ if(r.error){toast('❌ '+r.error);return}
  var a=r.artifact;currentArtifact=a;
  var cur=(a.versions||[]).filter(function(v){return v.version===a.current_version})[0]||{};
  var vers=(a.versions||[]).map(function(v){
@@ -1872,18 +1875,18 @@ function artifactDiff(id,from,to){api('artifacts/diff',{method:'POST',body:JSON.
  document.getElementById('artifactDiff').innerHTML='<h4>🔀 v'+from+' → v'+to+'</h4><pre style="white-space:pre-wrap">'+esc((r.diff||[]).join('\n'))+'</pre>'})}
 function artifactRestore(id,v){if(!confirm('回復到 v'+v+'？目前版會保留在歷史裡，不會消失。'))return;
  api('artifacts/restore',{method:'POST',body:JSON.stringify({id:id,version:v})}).then(function(r){
-  toast(r.error?'❌ '+esc(r.error):'✅ '+esc(r.message));loadArtifacts();openArtifact(id)})}
+  toast(r.error?'❌ '+r.error:'✅ '+r.message);loadArtifacts();openArtifact(id)})}
 function handoffArtifact(id){
  var opts=botsCache.map(function(b){return b.ID}).join('、');
  var bot=prompt('交給哪位 Bot 審查/改進？輸入 id（例如 code-reviewer、architect）\n可選：'+opts,'code-reviewer');
  if(!bot)return;
  var ins=prompt('指示（留空＝審查並產出改進新版）：','')||'';
  api('artifacts/handoff',{method:'POST',body:JSON.stringify({id:id,bot:bot,instruction:ins})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  toast('✅ '+esc(r.message));show('chat');addBubble('🤝 成果交接給 '+bot,'me');followJob(r.job,'')})}
+  if(r.error){toast('❌ '+r.error);return}
+  toast('✅ '+r.message);show('chat');addBubble('🤝 成果交接給 '+bot,'me');followJob(r.job,'')})}
 function runEval(botId,name){toast('🧪 評測 '+name+' 中…');
  api('eval/'+botId+'/run',{method:'POST',body:'{}'}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   var run=r.run;
   var lines=(run.results||[]).map(function(x){return (x.passed?(x.manual?'👀':'✅'):'❌')+' '+esc(x.name)}).join('<br>');
   openModal('<h2>🧪 '+esc(name)+' 評測結果</h2><p>✅ '+run.passed+' 通過、❌ '+run.failed+' 失敗、👀 '+run.manual+' 人工判斷（'+esc(run.mode)+(run.mode==='demo'?' 練習模式，僅驗證流程':'')+'）</p><div>'+lines+'</div>'+
@@ -1916,7 +1919,7 @@ function saveCost(apply){
   ask_default:document.getElementById('askChiefDefault').checked?'chief-of-staff':'',
   apply_routing:!!apply};
  api('cost/settings',{method:'POST',body:JSON.stringify(body)}).then(function(r){
-  toast(r.error?'❌ '+esc(r.error):'✅ '+esc(r.message));loadCost()})}
+  toast(r.error?'❌ '+r.error:'✅ '+r.message);loadCost()})}
 function downloadCSV(){window.location='/api/cost/csv?token='+encodeURIComponent(token)}
 
 /* ===== UI redesign layer: theme, palette, inspector, shortcuts ===== */
@@ -2049,7 +2052,7 @@ function loadSkillPatterns(){api('skills/suggestions').then(function(pats){pats=
 function dismissPattern(key){api('skills/suggestions/dismiss',{method:'POST',body:JSON.stringify({key:key})}).then(loadSkillPatterns)}
 function minePattern(idsJSON){var ids=[];try{ids=JSON.parse(idsJSON)}catch(e){}
  api('skills/mine',{method:'POST',body:JSON.stringify({task_ids:ids,source:'pattern'})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}openSkillDraft(r)})}
+  if(r.error){toast('❌ '+r.error);return}openSkillDraft(r)})}
 function loadTimeline(){var bot=document.getElementById('mineBot').value;
  var topic=document.getElementById('mineTopic').value.trim();
  var days=document.getElementById('mineDays').value;
@@ -2076,8 +2079,8 @@ function mineSkills(useModel){var ids=[];
   topic:document.getElementById('mineTopic').value.trim(),days:parseInt(document.getElementById('mineDays').value)||0};
  toast('⛏️ 萃取中…');
  api('skills/mine',{method:'POST',body:JSON.stringify(body)}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  if(r.message)toast(esc(r.message));
+  if(r.error){toast('❌ '+r.error);return}
+  if(r.message)toast(r.message);
   openSkillDraft(r);
   if(r.job_id)pollModelDraft(r.job_id)})}
 function pollModelDraft(jobId){var tries=0;
@@ -2127,7 +2130,7 @@ function readSkillDraftForm(){skillDraft.name=document.getElementById('skName').
  skillDraft.verification=document.getElementById('skVerify').value;return skillDraft}
 function mergeSkillDraft(){if(!skillSimilar)return;readSkillDraftForm();
  api('skills/merge',{method:'POST',body:JSON.stringify({existing_id:skillSimilar.id,draft:skillDraft})}).then(function(r){
-  closeModal();toast(r.error?'❌ '+esc(r.error):esc(r.message||'🎓 已合併'));loadSkills();loadSkillPatterns()})}
+  closeModal();toast(r.error?'❌ '+r.error:r.message||'🎓 已合併');loadSkills();loadSkillPatterns()})}
 function testSkillDraft(){readSkillDraftForm();
  var sample=document.getElementById('skSample').value.trim();
  var el=document.getElementById('skTestResult');el.innerHTML='<div class="hint">🧪 試跑中…</div>';
@@ -2140,10 +2143,10 @@ function testSkillDraft(){readSkillDraftForm();
      '<div class="hint">滿意就按「存成技能」；不滿意直接改步驟再試。</div></div>'}}).catch(function(){clearInterval(iv)})},2000)})}
 function toggleCapture(){if(!currentBot){toast('先選一位 Bot 聊聊，再開始錄製');return}
  if(!captureActive){api('skills/capture/start',{method:'POST',body:JSON.stringify({bot:currentBot})}).then(function(r){
-   if(r.error){toast('❌ '+esc(r.error));return}captureActive=true;renderCaptureBtn();toast(esc(r.message))})}
+   if(r.error){toast('❌ '+r.error);return}captureActive=true;renderCaptureBtn();toast(r.message)})}
  else{api('skills/capture/stop',{method:'POST',body:JSON.stringify({bot:currentBot})}).then(function(r){
    captureActive=false;renderCaptureBtn();
-   if(r.error){toast('❌ '+esc(r.error));return}
+   if(r.error){toast('❌ '+r.error);return}
    toast('⏹️ 錄製完成，已整理成技能草稿');openSkillDraft(r)})}}
 function renderCaptureBtn(){var b=document.getElementById('captureBtn');if(!b)return;
  b.textContent=captureActive?'⏹️ 停止錄製，整理成技能':'⏺️ 開始錄製技能';
@@ -2164,11 +2167,11 @@ function applySkillChip(name){var el=document.getElementById('chatText');
 var curTheme=null,themePresetsCache=[],savedThemesCache=[],lastHome=null;
 function applyThemeVars(t){if(!t)return;curTheme=t;
  var r=document.documentElement.style;
- r.setProperty('--bg',t.bg);r.setProperty('--sidebar',t.sidebar);
- r.setProperty('--surface',t.surface);r.setProperty('--surface2',t.surface2);
- r.setProperty('--ink',t.ink);r.setProperty('--muted',t.muted);
- r.setProperty('--accent',t.accent);r.setProperty('--accent-ink',t.accent_ink);
- r.setProperty('--line',t.line);r.setProperty('--focus',t.accent);
+ r.setProperty('--bg',safeColor(t.bg,'#fff'));r.setProperty('--sidebar',safeColor(t.sidebar,'#eee'));
+ r.setProperty('--surface',safeColor(t.surface,'#fff'));r.setProperty('--surface2',safeColor(t.surface2,'#eee'));
+ r.setProperty('--ink',safeColor(t.ink,'#111'));r.setProperty('--muted',safeColor(t.muted,'#666'));
+ r.setProperty('--accent',safeColor(t.accent,'#36c'));r.setProperty('--accent-ink',safeColor(t.accent_ink,'#fff'));
+ r.setProperty('--line',safeColor(t.line,'#ddd'));r.setProperty('--focus',t.accent);
  r.setProperty('--r',t.radius+'px');r.setProperty('--r-sm',Math.max(4,t.radius-4)+'px');
  r.setProperty('--font-scale',t.font_scale);r.setProperty('--sidebar-w',t.sidebar_width+'px');
  r.setProperty('--avatar-scale',t.avatar_scale);window.__avatarScale=t.avatar_scale;
@@ -2199,41 +2202,41 @@ function themeChip(p){document.getElementById('themePrompt').value=p;applyThemeP
 function applyThemePrompt(){var el=document.getElementById('themePrompt');var p=el.value.trim();
  if(!p){toast('打一句話，例如「深海夜晚、辦公室場景」');el.focus();return}
  api('theme/prompt',{method:'POST',body:JSON.stringify({prompt:p})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  applyThemeVars(r.theme);themeMsg(r.message||'');toast(esc(r.message||'🎨 已套用'));
-  if(r.layout)renderLayout(r.layout,true)})}
+  if(r.error){toast('❌ '+r.error);return}
+  applyThemeVars(r.theme);themeMsg(r.message||'');toast(r.message||'🎨 已套用');
+  if(r.layout){renderLayout(r.layout,true);layoutShowAfterSwitch(r.layout)}})}
 function applyPreset(id,promptElId){var p=promptElId?document.getElementById(promptElId).value.trim():'';
  var preset=null;themePresetsCache.forEach(function(x){if(x.id===id)preset=x});
  if(preset&&p&&p!==preset.prompt){
   api('theme/prompt',{method:'POST',body:JSON.stringify({prompt:p})}).then(function(r){
-   if(r.error){toast('❌ '+esc(r.error));return}
-   applyThemeVars(r.theme);themeMsg(r.message||'');closeModal();toast(esc(r.message||'🎨 已套用'))});
+   if(r.error){toast('❌ '+r.error);return}
+   applyThemeVars(r.theme);themeMsg(r.message||'');closeModal();toast(r.message||'🎨 已套用')});
   return}
  api('theme/preset',{method:'POST',body:JSON.stringify({preset_id:id})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  applyThemeVars(r.theme);themeMsg(r.message||'');closeModal();toast(esc(r.message||'🎨 已套用'))})}
+  if(r.error){toast('❌ '+r.error);return}
+  applyThemeVars(r.theme);themeMsg(r.message||'');closeModal();toast(r.message||'🎨 已套用')})}
 function applySavedTheme(i){var t=savedThemesCache[i];if(!t)return;
  api('theme/apply',{method:'POST',body:JSON.stringify({theme:t})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  applyThemeVars(r.theme);closeModal();toast(esc(r.message||'🎨 已套用'))})}
+  if(r.error){toast('❌ '+r.error);return}
+  applyThemeVars(r.theme);closeModal();toast(r.message||'🎨 已套用')})}
 function undoTheme(){api('theme/undo',{method:'POST',body:'{}'}).then(function(r){
- if(r.theme)applyThemeVars(r.theme);themeMsg(r.message||'');toast(esc(r.message||''))})}
+ if(r.theme)applyThemeVars(r.theme);themeMsg(r.message||'');toast(r.message||'')})}
 function resetTheme(){api('theme/reset',{method:'POST',body:'{}'}).then(function(r){
- if(r.theme)applyThemeVars(r.theme);themeMsg(r.message||'');toast(esc(r.message||''))})}
+ if(r.theme)applyThemeVars(r.theme);themeMsg(r.message||'');toast(r.message||'')})}
 function toggleOffice(){if(!curTheme){loadTheme();return}
  var t=Object.assign({},curTheme);
  t.scene=t.scene==='office'?'classic':'office';
  api('theme/apply',{method:'POST',body:JSON.stringify({theme:t})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   applyThemeVars(r.theme);
   toast(r.theme.scene==='office'?'🏢 辦公室場景開了，Bot 都在座位上':'📋 回到經典版面')})}
 function saveTheme(){var name=prompt('幫這個主題取個名字：',(curTheme&&curTheme.name)||'我的主題');
  if(!name)return;
  api('theme/save',{method:'POST',body:JSON.stringify({name:name})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  savedThemesCache=r.saved||savedThemesCache;toast(esc(r.message||'💾 已存'))})}
+  if(r.error){toast('❌ '+r.error);return}
+  savedThemesCache=r.saved||savedThemesCache;toast(r.message||'💾 已存')})}
 function exportTheme(){api('theme/export',{method:'POST',body:'{}'}).then(function(r){
- if(r.error){toast('❌ '+esc(r.error));return}
+ if(r.error){toast('❌ '+r.error);return}
  openModal('<h2>📦 主題 mod 包</h2><div class="hint">複製下面整段給同事，他在預設畫廊按「匯入 mod 包」貼上，就能用同一套版面。</div>'+
   '<textarea id="themePackOut" style="min-height:220px">'+esc(r.pack)+'</textarea>'+
   '<div class="row"><button class="green" onclick="copyThemePack()">📋 複製</button>'+
@@ -2243,17 +2246,17 @@ function copyThemePack(){var el=document.getElementById('themePackOut');el.selec
 function importTheme(){var el=document.getElementById('themePackIn');var v=el.value.trim();
  if(!v){toast('先貼上同事給的 mod 包');return}
  api('theme/import',{method:'POST',body:JSON.stringify({pack:v})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  applyThemeVars(r.theme);closeModal();toast(esc(r.message||'📥 已匯入'))})}
+  if(r.error){toast('❌ '+r.error);return}
+  applyThemeVars(r.theme);closeModal();toast(r.message||'📥 已匯入')})}
 function openPresetGallery(){api('theme').then(function(r){
  themePresetsCache=r.presets||themePresetsCache;savedThemesCache=r.saved||[];
  var cards=themePresetsCache.map(function(p,i){var t=p.theme;
   return '<div class="presetCard"><b>'+esc(p.emoji)+' '+esc(p.name)+'</b>'+
   '<div class="hint">'+esc(p.desc)+'</div>'+
-  '<div class="swatches"><span class="sw" style="background:'+esc(t.bg)+'"></span>'+
-  '<span class="sw" style="background:'+esc(t.surface)+'"></span>'+
-  '<span class="sw" style="background:'+esc(t.accent)+'"></span>'+
-  '<span class="sw" style="background:'+esc(t.ink)+'"></span></div>'+
+  '<div class="swatches"><span class="sw" style="background:'+safeColor(t.bg,'#eee')+'"></span>'+
+  '<span class="sw" style="background:'+safeColor(t.surface,'#eee')+'"></span>'+
+  '<span class="sw" style="background:'+safeColor(t.accent,'#eee')+'"></span>'+
+  '<span class="sw" style="background:'+safeColor(t.ink,'#eee')+'"></span></div>'+
   '<label class="hint">對應的 prompt（可以改）</label>'+
   '<textarea id="presetPrompt'+i+'">'+esc(p.prompt)+'</textarea>'+
   '<button class="green" onclick="applyPreset('+jsa(p.id)+','+jsa('presetPrompt'+i)+')">✨ 立刻套用看變化</button></div>'}).join('');
@@ -2493,7 +2496,7 @@ function officeChar(ctx,c,now,pal){var b=c.bot;if(!b)return;
  ctx.beginPath();ctx.moveTo(x-5,y+12);ctx.lineTo(x-5+swing,y+24);
  ctx.moveTo(x+5,y+12);ctx.lineTo(x+5-swing,y+24);ctx.stroke();
  /* body */
- ctx.fillStyle=b.color||'#ffe3cc';rr(ctx,x-14,y-6,28,24,10);ctx.fill();
+ ctx.fillStyle=safeColor(b.color);rr(ctx,x-14,y-6,28,24,10);ctx.fill();
  ctx.strokeStyle='rgba(0,0,0,0.18)';ctx.lineWidth=1.5;ctx.stroke();
  /* arms: typing / raised hand / coffee */
  ctx.strokeStyle='#e8b88a';ctx.lineWidth=5;
@@ -2741,8 +2744,8 @@ function officeZoomAt(px,py,f){var cam=office.cam;
     if(lastHome)lastHome.desk_order=order;
     renderOffice(lastHome);
     api('office/desk-order',{method:'POST',body:JSON.stringify({order:order})})
-     .then(function(r){toast(r.error?'❌ '+esc(r.error):
-      '🪑 '+esc(dragBot.name)+' 和 '+esc(bots[targetSeat].name)+' 換座位了（已存好）')})
+     .then(function(r){toast(r.error?'❌ '+r.error:
+      '🪑 '+dragBot.name+' 和 '+bots[targetSeat].name+' 換座位了（已存好）')})
      .catch(function(){toast('❌ 座位沒存成功')});
    }else officeDraw();
    return}
@@ -2773,7 +2776,9 @@ var layoutBlockLabels={sidebar:'🧭 側邊欄',office:'🏢 辦公室','home-zo
 var layoutOrig={};
 function layoutNodeEl(block){
  var ids={sidebar:'sidebar',office:'officeScene','home-zones':'view-home',chat:'view-chat','team-board':'view-team',inbox:'view-inbox',tasks:'view-tasks',artifacts:'view-artifacts',cost:'view-cost','cat-helper':'catPanel'};
- return ids[block]?document.getElementById(ids[block]):null}
+ var el=ids[block]?document.getElementById(ids[block]):null;
+ if(!el&&layoutOrig[block])el=layoutOrig[block].el;
+ return el}
 function layoutRememberOrig(){
  Object.keys(layoutBlockLabels).forEach(function(b){
   if(layoutOrig[b])return;var el=layoutNodeEl(b);
@@ -2835,7 +2840,8 @@ function layoutRenderNode(node,path){
    if(i===sel)btn.className='on';
    btn.onclick=function(){layoutState.stackSel[path]=i;
     Array.prototype.forEach.call(tabs.children,function(b,j){b.className=(j===i?'on':'')});
-    body.innerHTML='';body.appendChild(layoutRenderNode(kid,path+'/'+i));
+    while(body.firstChild)body.removeChild(body.firstChild);
+    body.appendChild(layoutRenderNode(kid,path+'/'+i));
     layoutAfterMount()};
    tabs.appendChild(btn)});
   if(kids.length)body.appendChild(layoutRenderNode(kids[sel],path+'/'+sel));
@@ -2896,10 +2902,15 @@ function renderLayout(payload,quiet){
   layoutState.blocks=layoutCollectBlocks(layout.root,{});
   var floating=layoutFloatingNode(layout);
   if(floating&&floating.block)layoutState.blocks[floating.block]=true;
-  root.innerHTML='';root.appendChild(layoutRenderNode(layout.root,'root'));
+  if(layoutState.blocks.office&&layoutState.blocks['home-zones']){
+   var sceneEl=layoutNodeEl('office');
+   if(sceneEl&&sceneEl.parentNode)sceneEl.parentNode.removeChild(sceneEl)}
+  while(root.firstChild)root.removeChild(root.firstChild);
+  root.appendChild(layoutRenderNode(layout.root,'root'));
   root.style.display='block';
   if(mainEl)mainEl.style.display='none';
-  var dbody=document.getElementById('layoutDrawerBody');dbody.innerHTML='';
+  var dbody=document.getElementById('layoutDrawerBody');
+  while(dbody.firstChild)dbody.removeChild(dbody.firstChild);
   if(floating){
    document.getElementById('layoutDrawerTitle').textContent=
     floating.title||layoutBlockLabels[floating.block]||'抽屜';
@@ -2911,8 +2922,8 @@ function renderLayout(payload,quiet){
  }
  layoutUpdateButton();layoutRenderMenu();
  if(layoutState.error&&layoutState.error!==prevError){
-  toast('⚠️ '+esc(layoutState.error)+'（按 Ctrl+Shift+L 或版面選單可切換）')}
- else if(!quiet&&payload.message)toast(esc(payload.message))}
+  toast('⚠️ '+layoutState.error+'（按 Ctrl+Shift+L 或版面選單可切換）')}
+ else if(!quiet&&payload.message)toast(payload.message)}
 function layoutUpdateButton(){
  var btn=document.getElementById('layoutBtn');if(!btn)return;
  var label=layoutState.active;
@@ -2935,11 +2946,23 @@ function toggleLayoutMenu(force){
  var menu=document.getElementById('layoutMenu');
  var open=(typeof force==='boolean')?force:!menu.classList.contains('open');
  menu.classList.toggle('open',open);if(open)layoutRenderMenu()}
+function layoutFirstView(layout){
+ var found=null;
+ (function walk(n){if(!n||found)return;
+  if(n.type==='block'&&layoutBlockViews[n.block]){found=layoutBlockViews[n.block];return}
+  (n.children||[]).forEach(walk)})(layout&&layout.root);
+ return found}
+function layoutShowAfterSwitch(payload){
+ var blocks=layoutState.blocks||{};
+ var curInLayout=Object.keys(layoutBlockViews).some(function(b){
+  return layoutBlockViews[b]===currentView&&blocks[b]});
+ if(layoutState.legacy||curInLayout){show(currentView||'home');return}
+ show(layoutFirstView(payload&&payload.layout)||'home')}
 function switchLayout(name){
  toggleLayoutMenu(false);
  api('layouts/switch',{method:'POST',body:JSON.stringify({name:name})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  renderLayout(r);show(currentView||'home')}).catch(function(){toast('❌ 連線出問題')})}
+  if(r.error){toast('❌ '+r.error);return}
+  renderLayout(r);layoutShowAfterSwitch(r)}).catch(function(){toast('❌ 連線出問題')})}
 function cycleLayout(){
  var names=layoutState.layouts.filter(function(l){return l.valid!==false})
   .map(function(l){return l.name});
@@ -2949,12 +2972,12 @@ function cycleLayout(){
 function resetLayout(){
  toggleLayoutMenu(false);
  api('layouts/reset',{method:'POST',body:'{}'}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   renderLayout(r);show('home')})}
 function exportLayout(){
  toggleLayoutMenu(false);
  api('layouts/export',{method:'POST',body:JSON.stringify({name:layoutState.active})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   openModal('<h3>📦 匯出版面 '+esc(r.filename)+'</h3>'+
    '<div class="hint">存成 layouts/'+esc(r.filename)+'，或貼給同事匯入。</div>'+
    '<textarea readonly style="min-height:260px;font-size:13px">'+esc(r.content)+'</textarea>'+
@@ -2973,8 +2996,8 @@ function doImportLayout(){
  var content=document.getElementById('layoutImportText').value.trim();
  if(!content){toast('先貼上版面 JSON');return}
  api('layouts/import',{method:'POST',body:JSON.stringify({name:name,content:content})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  closeModal();renderLayout(r);show(currentView||'home')})}
+  if(r.error){toast('❌ '+r.error);return}
+  closeModal();renderLayout(r);layoutShowAfterSwitch(r)})}
 function loadLayout(){
  api('layouts').then(function(r){if(r&&r.layout)renderLayout(r,true)}).catch(function(){})}
 function pollLayout(){
@@ -2983,7 +3006,7 @@ function pollLayout(){
   if(r.etag!==layoutState.etag||r.active!==layoutState.active||(r.error||'')!==layoutState.error){
    api('layouts').then(function(full){
     renderLayout(full||r,true);
-    toast('🧩 版面已更新（hot-reload）：'+esc(layoutState.active))})}
+    toast('🧩 版面已更新（hot-reload）：'+layoutState.active)})}
  }).catch(function(){})}
 function toggleLayoutDrawer(force){
  var d=document.getElementById('layoutDrawer');
@@ -3043,14 +3066,14 @@ function officeCardAct(btn,id,kind,act){
  var path=(kind==='candidate')?('growth/candidates/'+id):('inbox/'+id+'/'+act);
  var body=(kind==='candidate')?JSON.stringify({action:act}):'{}';
  api(path,{method:'POST',body:body}).then(function(r){
-  toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 處理好了'));
+  toast(r.error?'❌ '+r.error:r.message||'✅ 處理好了');
   loadHome();loadInbox();setTimeout(loadHealth,300);
   setTimeout(function(){if(officeCardBot)openOfficeCard(officeCardBot)},700);
  }).catch(function(){toast('❌ 連線出問題')})}
 function officeCardAnswer(id){
  var t=prompt('你的回答：');if(!t)return;
  api('inbox/'+id+'/answer',{method:'POST',body:JSON.stringify({answer:t})}).then(function(r){
-  toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 已回答，Bot 執行中'));
+  toast(r.error?'❌ '+r.error:r.message||'✅ 已回答，Bot 執行中');
   loadHome();loadInbox();setTimeout(loadHealth,300);
   setTimeout(function(){if(officeCardBot)openOfficeCard(officeCardBot)},700)})}
 
@@ -3086,7 +3109,7 @@ function startMeetingUI(){var body=meetingFormBody();if(!body.topic){toast('請�
 function proposeMeetingUI(){var body=meetingFormBody();if(!body.topic){toast('請先輸入會議議題');return}
  body.by='chief-of-staff';
  api('meetings/propose',{method:'POST',body:JSON.stringify(body)}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   toast('🤖 Bot 已提議開會，進「需要你」等你核准');loadMeetings();loadHealth()})}
 function openMeeting(id){meetingId=id;document.getElementById('meetingRoom').style.display='block';
  refreshMeeting();connectMeetingES();
@@ -3142,12 +3165,12 @@ function connectMeetingES(){if(meetingES)meetingES.close();
  meetingES.addEventListener('done',function(){refreshMeeting();loadMeetings();loadHealth();if(meetingES)meetingES.close()})}
 function meetingAct(act){if(!meetingId)return;
  api('meetings/'+meetingId+'/'+act,{method:'POST',body:'{}'}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   renderMeeting(r);toast(act==='veto'?'🚫 已否決決策行動':'🛑 會議停止中');loadHealth()})}
 function sendMeetingInterject(){var el=document.getElementById('meetingSay');var t=el.value.trim();
  if(!t||!meetingId)return;el.value='';
  api('meetings/'+meetingId+'/interject',{method:'POST',body:JSON.stringify({text:t})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}renderMeeting(r);toast('🙋 已插話，下一位 Bot 會回應')})}
+  if(r.error){toast('❌ '+r.error);return}renderMeeting(r);toast('🙋 已插話，下一位 Bot 會回應')})}
 (function(){var el=document.getElementById('meetingSay');if(!el)return;var composing=false;
  el.addEventListener('compositionstart',function(){composing=true});
  el.addEventListener('compositionend',function(){composing=false});
@@ -3217,11 +3240,11 @@ function loadGallery(){api('gallery').then(function(r){
  .catch(function(){toast('❌ Gallery 載入失敗')})}
 function galPreview(e){
  if(e.kind==='theme'){return '<div class="galPreview">'+(e.colors||[]).map(function(c){
-   return '<div style="background:'+esc(c)+'"></div>'}).join('')+'</div>'}
+   return '<div style="background:'+safeColor(c,'#eee')+'"></div>'}).join('')+'</div>'}
  var cols=e.colors||['#eee','#ddd'];
  var parts=(e.sketch&&e.sketch.length)?e.sketch:[e.emoji+' '+e.label];
  return '<div class="galPreview">'+parts.map(function(t,i){
-  return '<div style="background:'+esc(cols[i%cols.length])+'">'+esc(t)+'</div>'}).join('')+'</div>'}
+  return '<div style="background:'+safeColor(cols[i%cols.length],'#eee')+'">'+esc(t)+'</div>'}).join('')+'</div>'}
 function renderGallery(){
  var q=(document.getElementById('galSearch').value||'').toLowerCase();
  var list=galEntries.filter(function(e){
@@ -3243,24 +3266,29 @@ function galleryInstall(id){
   var perms=e.permission_labels.map(function(p){return '• '+p.label+'（'+p.id+'）'}).join('\n');
   if(!confirm('安裝 mod「'+e.label+'」？\n它會在沙箱裡執行，不能連網/讀檔/執行程式。\n它要求的權限：\n'+perms))return}
  api('gallery/install',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  toast(esc(r.message||'✅ 已安裝'));
+  if(r.error){toast('❌ '+r.error);return}
+  toast(r.message||'✅ 已安裝');
   if(r.theme&&typeof applyThemeVars==='function')applyThemeVars(r.theme);
-  if(r.layout&&typeof renderLayout==='function')renderLayout(r.layout);
+  if(r.layout&&typeof renderLayout==='function'){renderLayout(r.layout);layoutShowAfterSwitch(r.layout)}
   loadGallery()}).catch(function(){toast('❌ 安裝失敗，連線出問題')})}
 function galleryUninstall(id){
  if(!confirm('移除這個項目？'))return;
  api('gallery/uninstall',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
-  toast(esc(r.message||'已移除'));
+  if(r.error){toast('❌ '+r.error);return}
+  toast(r.message||'已移除');
   if(r.theme&&typeof applyThemeVars==='function')applyThemeVars(r.theme);
-  if(r.layout&&typeof renderLayout==='function')renderLayout(r.layout);
+  if(r.layout&&typeof renderLayout==='function'){renderLayout(r.layout);layoutShowAfterSwitch(r.layout)}
   loadGallery()}).catch(function(){toast('❌ 移除失敗')})}
-function galleryImport(confirmIt){
+function galleryImport(confirmIt,allowHost){
  var src=document.getElementById('galImportSource').value.trim();
  if(!src){toast('先貼私有 GitLab/Azure 網址或本機路徑');return}
- api('gallery/import',{method:'POST',body:JSON.stringify({source:src,confirm:!!confirmIt})}).then(function(r){
+ api('gallery/import',{method:'POST',body:JSON.stringify({source:src,confirm:!!confirmIt,allow_private_host:allowHost||''})}).then(function(r){
   var box=document.getElementById('galImportResult');
+  if(r.needs_private_confirm){
+   box.innerHTML='<div class="item"><b>⚠️ 私有主機確認</b><div>'+esc(r.message)+'</div>'+
+    '<div class="hint">只有你信任這個公司私有主機（'+esc(r.host)+'）時才確認；確認後只允許這一個主機。</div></div>';
+   var btn=document.createElement('button');btn.className='green';btn.textContent='我確認信任 '+r.host+'，繼續匯入';
+   btn.onclick=function(){galleryImport(true,r.host)};box.firstChild.appendChild(btn);return}
   if(r.error){box.innerHTML='<div class="warn">❌ '+esc(r.error)+'</div>';return}
   if(r.needs_confirm){
    var a=r.audit||{};
@@ -3270,15 +3298,16 @@ function galleryImport(confirmIt){
     (perms?'<div>🔐 要求權限：<br>'+perms+'</div>':'')+
     (warns?'<div>'+warns+'</div>':'')+
     '<div class="hint">mod 跑在沙箱裡（不能連網/讀檔/執行程式），動作權限仍要你點頭。</div>'+
-    '<button class="green" onclick="galleryImport(true)">我確認來源可信，安裝</button></div>';
+    '<button class="green" onclick="galleryImport(true,'+jsa(allowHost||'')+')">我確認來源可信，安裝</button></div>';
    return}
   box.innerHTML='<div class="item">✅ '+esc(r.message||'已安裝')+'</div>';
   if(r.theme&&typeof applyThemeVars==='function')applyThemeVars(r.theme);
-  if(r.layout&&typeof renderLayout==='function')renderLayout(r.layout);
+  if(r.layout&&typeof renderLayout==='function'){renderLayout(r.layout);layoutShowAfterSwitch(r.layout)}
   loadGallery()}).catch(function(){toast('❌ 匯入失敗，連線出問題')})}
 function renderModShelf(mods){
  var shelf=document.getElementById('modShelf');if(!shelf)return;
  if(!mods.length){shelf.innerHTML='<div class="item">還沒有 mod，從上面 Gallery 一鍵安裝，或從公司私有 Git 匯入。</div>';return}
+ mods.forEach(function(m){modEnabledCache[m.name]=!!m.enabled});
  shelf.innerHTML=mods.map(function(m){
   var perms=(m.permission_labels||[]).map(function(p){return esc(p.label)}).join('、');
   return '<div class="galCard"><div><b>'+esc(m.emoji)+' '+esc(m.label)+'</b> <span class="hint">'+esc(m.name)+' '+(m.enabled?'· 啟用':'· 停用')+'</span></div>'+
@@ -3293,27 +3322,31 @@ function renderModShelf(mods){
   mountMod(el,el.getAttribute('data-mod-host'))})}
 function modToggle(name,enable){
  api('mods/'+name+'/'+(enable?'enable':'disable'),{method:'POST',body:'{}'}).then(function(r){
-  toast(esc(r.message||'好了'));loadGallery()})}
+  toast(r.message||'好了');loadGallery()})}
 function modRemove(name){
  if(!confirm('移除 mod「'+name+'」？它的 storage 資料也會刪掉。'))return;
  api('mods/'+name+'/remove',{method:'POST',body:'{}'}).then(function(r){
-  toast(esc(r.message||'已移除'));loadGallery()})}
+  toast(r.message||'已移除');loadGallery()})}
 function modExport(name){
  api('gallery/export',{method:'POST',body:JSON.stringify({kind:'mod',name:name})}).then(function(r){
-  if(r.error){toast('❌ '+esc(r.error));return}
+  if(r.error){toast('❌ '+r.error);return}
   var blob=new Blob([r.content],{type:'application/json'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=r.filename;a.click();
   toast('📦 pack 已下載，commit 到公司私有 GitLab/Azure 分享')})}
+var modEnabledCache={};
 function mountMod(el,name){
  if(!el)return;
+ if(modEnabledCache[name]===false){el.innerHTML='<div class="hint">⏸️ mod 已停用，不會載入。</div>';delete modFrames[name];return}
  api('mods/'+name+'/code').then(function(r){
   if(r.error){el.innerHTML='<div class="warn">⚠️ '+esc(r.error)+'</div>';return}
   modEtags[name]=r.etag;
-  var bridge='<script>window.hc={_id:0,_pending:{},call:function(method,params){'+
-   'return new Promise(function(resolve,reject){var id=++window.hc._id;'+
+  var bridge='<script>window.hc={_pending:{},call:function(method,params){'+
+   'return new Promise(function(resolve,reject){'+
+   'var buf=new Uint8Array(16);(window.crypto||{}).getRandomValues?crypto.getRandomValues(buf):buf.forEach(function(_,i){buf[i]=Math.floor(Math.random()*256)});'+
+   'var id=Array.prototype.map.call(buf,function(b){return ("0"+b.toString(16)).slice(-2)}).join("");'+
    'window.hc._pending[id]={resolve:resolve,reject:reject};'+
    'parent.postMessage({hc:1,id:id,method:method,params:params||{}},"*")})}};'+
-   'window.addEventListener("message",function(e){var d=e.data;if(!d||d.hc!==2)return;'+
+   'window.addEventListener("message",function(e){if(e.source!==window.parent)return;var d=e.data;if(!d||d.hc!==2)return;'+
    'var p=window.hc._pending[d.id];if(!p)return;delete window.hc._pending[d.id];'+
    'if(d.error)p.reject(new Error(d.error));else p.resolve(d.result)});<\/script>';
   var style='<style>body{font-family:system-ui,sans-serif;margin:10px;font-size:14px}'+
@@ -3337,14 +3370,17 @@ function mountMod(el,name){
  }).catch(function(){el.innerHTML='<div class="warn">⚠️ mod 載入失敗</div>'})}
 window.addEventListener('message',function(e){
  var d=e.data;if(!d||d.hc!==1)return;
- var name=null;
+ if(typeof d.id!=='string'||!/^[0-9a-f]{32}$/.test(d.id))return;
+ if(typeof d.method!=='string'||!d.method)return;
+ var name=null,frame=null;
  Object.keys(modFrames).forEach(function(n){
-  if(modFrames[n]&&modFrames[n].contentWindow===e.source)name=n});
- if(!name)return;
+  if(modFrames[n]&&modFrames[n].contentWindow===e.source){name=n;frame=modFrames[n]}});
+ if(!name||!frame)return;
+ if(modEnabledCache[name]===false)return;
  api('mods/'+name+'/call',{method:'POST',body:JSON.stringify({method:d.method,params:d.params||{}})})
   .then(function(r){
-   e.source.postMessage({hc:2,id:d.id,error:r.error||null,result:r.result},'*')})
-  .catch(function(){e.source.postMessage({hc:2,id:d.id,error:'host 連線失敗'},'*')})});
+   frame.contentWindow.postMessage({hc:2,id:d.id,error:r.error||null,result:r.result},'*')})
+  .catch(function(){frame.contentWindow.postMessage({hc:2,id:d.id,error:'host 連線失敗'},'*')})});
 setInterval(function(){
  var hosts=document.querySelectorAll('[data-mod-host]');
  if(!hosts.length||document.hidden)return;

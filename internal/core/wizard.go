@@ -621,7 +621,7 @@ func (a *app) cloneBotWizard(srcID, newID, name, emoji, color, tone, mode string
 		}
 	}
 	dst := filepath.Join(a.store.Home, "bots", newID)
-	if err := CopyDir(src.Dir, dst); err != nil {
+	if err := copyBotDirAllowlist(src.Dir, dst); err != nil {
 		return nil, err
 	}
 	if name == "" {

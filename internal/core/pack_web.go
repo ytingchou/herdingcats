@@ -69,7 +69,10 @@ func (ws *webServer) packAPI(w http.ResponseWriter, r *http.Request, path string
 			writeJSON(w, 404, map[string]any{"error": "找不到這位 Bot"})
 			return
 		}
-		a.spawn(func() { _, _ = a.runEval(bot, false) })
+		if !a.spawn(func() { _, _ = a.runEval(bot, false) }) {
+			writeJSON(w, 503, map[string]any{"error": "程式正在關閉，評測未開始"})
+			return
+		}
 		writeJSON(w, 202, map[string]any{"ok": true, "accepted": true,
 			"message": "🧪 評測執行中，完成後再打開評測看結果"})
 		return

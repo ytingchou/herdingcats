@@ -1,11 +1,11 @@
-// Package core implements HerdingCats v0.9.0: a local-first, Git-native,
+// Package core implements HerdingCats v0.9.1: a local-first, Git-native,
 // multi-agent Bot platform built on Herdr (interactive) and Pi (runtime).
 // Stdlib only by design; see .agent/DECISIONS.md.
 package core
 
 import "time"
 
-const Version = "0.9.0"
+const Version = "0.9.1"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -211,6 +211,7 @@ type Registry struct {
 }
 
 type State struct {
+	SchemaVersion          int                          `json:"schema_version,omitempty"` // guarded in store.go; newer-than-supported refuses to load/save
 	Seq                    int                          `json:"seq"`
 	Tasks                  []*Task                      `json:"tasks"`
 	Messages               []*Message                   `json:"messages"`
@@ -264,6 +265,15 @@ type State struct {
 	ModEnabled             map[string]bool              `json:"mod_enabled,omitempty"`       // mod name -> enabled (default true)
 	ModStorage             map[string]map[string]string `json:"mod_storage,omitempty"`       // per-mod sandboxed key/value
 	GalleryInstalled       map[string]string            `json:"gallery_installed,omitempty"` // "kind:name" -> source (gallery|private|local)
+	Tombstones             []*Tombstone                 `json:"tombstones,omitempty"`        // explicit entity deletions for cross-process merge (store.go)
+}
+
+// Tombstone records an explicit top-level entity deletion
+// ("<json-field>:<entity-id>") so merge can tell a real deletion from
+// a stale process simply not having seen the entity yet.
+type Tombstone struct {
+	ID string    `json:"id"`
+	At time.Time `json:"at"`
 }
 
 // Artifact is one versioned work product in the 成果庫. Content lives in

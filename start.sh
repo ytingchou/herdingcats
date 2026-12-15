@@ -1,7 +1,11 @@
 #!/bin/sh
 # HerdingCats 一鍵啟動（Linux / macOS）
 # 雙擊 HerdingCats.desktop，或在終端機跑 sh start.sh（不需要執行權限）。
-# 有現成 binary 就直接開；有 Go 就組裝一次；缺 Go 會先用中文問你要不要安裝。
+#
+# 更新規則（重要）：sync 新版原始碼後，舊 binary 不能繼續用。
+# 有 Go + 原始碼時每次都跑 `go build`（增量快取，沒改就很快；
+# 原始碼比 binary 新、或版本不符時自動重組）。沒 Go 時只用
+# 架構相符的 prebuilt，並檢查版本；不符會明說，不默默跑舊版。
 set -u
 cd "$(dirname "$0")" || exit 1
 chmod +x ./start.sh ./install.sh 2>/dev/null || true
@@ -10,7 +14,6 @@ echo "  🐱 HerdingCats 貓咪團隊"
 echo "  正在準備你的 AI Bot 團隊，請稍等一下…"
 echo ""
 
-# 架構偵測（prebuilt binary 檔名用）
 case "$(uname -m)" in
   x86_64|amd64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -22,24 +25,48 @@ case "$(uname -s)" in
 esac
 PREBUILT="./herdingcats-$OS-$ARCH"
 
-pause_close() {
-  # 從檔案總管雙擊開啟時，視窗不要直接消失
-  if [ -t 0 ]; then printf "  按 Enter 關閉…"; read -r _ || true; fi
+# 原始碼宣告的版本（types.go 是唯一真相；沒有原始碼時退回 release-version）
+EXPECTED=""
+if [ -f internal/core/types.go ]; then
+  EXPECTED=$(sed -n 's/.*const Version = "\([^"]*\)".*/\1/p' internal/core/types.go | head -n 1)
+fi
+if [ -z "$EXPECTED" ] && [ -f .github/release-version ]; then
+  EXPECTED=$(sed 's/^v//' .github/release-version | head -n 1)
+fi
+
+# binary_version <path> -> "0.9.0 linux/amd64"（跑不起來或格式不符印空）
+binary_version() {
+  [ -x "$1" ] || return 0
+  "$1" version 2>/dev/null | sed -n 's/^herdingcats \([^ ]*\) (\([^)]*\),.*/\1 \2/p'
+}
+# version_ok <path>：版本與 OS/架構都相符才算可用
+version_ok() {
+  bv=$(binary_version "$1")
+  [ -n "$bv" ] || return 1
+  [ "${bv##* }" = "$OS/$ARCH" ] || return 1
+  [ -z "$EXPECTED" ] || [ "${bv%% *}" = "$EXPECTED" ]
+}
+source_newer() { # $1=binary；原始碼（.go / go.mod / 內嵌 templates）比它新？
+  [ -f "$1" ] || return 0
+  [ -n "$(find cmd internal templates go.mod -newer "$1" -print 2>/dev/null | head -n 1)" ]
 }
 
-if [ -x ./herdingcats ]; then
-  exec ./herdingcats open "$@"
-fi
-if [ -f "$PREBUILT" ]; then
-  cp "$PREBUILT" ./herdingcats && chmod +x ./herdingcats
-  exec ./herdingcats open "$@"
-fi
+pause_close() {
+  if [ -t 0 ]; then printf "  按 Enter 關閉…"; read -r _ || true; fi
+}
+run() { exec ./herdingcats open "$@"; }
 
 build_and_run() {
-  echo "  正在組裝 HerdingCats（只需要做一次）…"
-  if CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ./herdingcats ./cmd/herdingcats; then
+  echo "  正在組裝 HerdingCats（原始碼有更新或第一次才會久一點）…"
+  if CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ./herdingcats.new ./cmd/herdingcats \
+     && mv -f ./herdingcats.new ./herdingcats && chmod +x ./herdingcats; then
     echo "  組裝完成！正在開啟瀏覽器介面…"
-    exec ./herdingcats open "$@"
+    run "$@"
+  fi
+  rm -f ./herdingcats.new
+  if [ -x ./herdingcats ]; then
+    echo "  ⚠️ 組裝失敗，先用現有版本開啟（可能不是最新版）。請把上面訊息截圖給提供這個資料夾的同事看。"
+    run "$@"
   fi
   echo "  組裝失敗了。請確認這是完整的 HerdingCats 資料夾（裡面要有 cmd 資料夾），"
   echo "  或把上面訊息截圖給提供這個資料夾的同事看。"
@@ -47,11 +74,27 @@ build_and_run() {
   exit 1
 }
 
-if command -v go >/dev/null 2>&1; then
+# 1) 有原始碼 + Go：增量 build 保證跑的是這份原始碼的版本
+if [ -d cmd/herdingcats ] && command -v go >/dev/null 2>&1; then
   build_and_run "$@"
 fi
 
-# 缺 Go：偵測套件管理員，先說明、問過你，才安裝（絕不默默 sudo）
+# 2) 沒 Go（或沒原始碼）：現有 binary 版本+架構相符、且原始碼沒更新，才直接開
+if [ -x ./herdingcats ] && version_ok ./herdingcats && ! source_newer ./herdingcats; then
+  run "$@"
+fi
+# 3) 架構相符的 prebuilt（版本也要相符；不符就不用，免得跑到舊版還不知道）
+if [ -f "$PREBUILT" ] && version_ok "$PREBUILT" && ! source_newer "$PREBUILT"; then
+  cp "$PREBUILT" ./herdingcats && chmod +x ./herdingcats
+  run "$@"
+fi
+if [ -x ./herdingcats ]; then
+  echo "  ⚠️ 現有程式版本（$(binary_version ./herdingcats)）和原始碼（$EXPECTED $OS/$ARCH）不符或原始碼較新，"
+  echo "     而這台電腦沒有 Go 可以重組。先用現有版本開啟，更新請看下面說明。"
+  run "$@"
+fi
+
+# 4) 缺 Go：偵測套件管理員，先說明、問過你，才安裝（絕不默默 sudo）
 PKG=""; PKG_CMD=""
 if command -v apt-get >/dev/null 2>&1; then
   PKG="apt-get"; PKG_CMD="sudo apt-get update && sudo apt-get install -y golang-go"
@@ -84,7 +127,7 @@ if [ -n "$PKG" ]; then
   esac
 fi
 echo "  1. 安裝 Go（免費）：https://go.dev/dl/ （選 $OS-$ARCH 版）"
-echo "  2. 或請同事直接給你組裝好的 herdingcats（$OS-$ARCH），放在這個資料夾裡"
+echo "  2. 或請同事直接給你組裝好的 herdingcats-$OS-$ARCH（版本 $EXPECTED），放在這個資料夾裡"
 echo "  3. 好了之後，再雙擊 HerdingCats.desktop 或執行 sh start.sh 就好"
 pause_close
 exit 1

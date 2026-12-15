@@ -106,8 +106,11 @@ type stuckThresholds struct {
 // patienceThresholds: 快速提醒 / 一般 / 耐心. Env overrides (seconds) exist
 // for tests and smoke checks: HERDINGCATS_STUCK_IDLE / _TOOL / _TOTAL.
 func (a *app) patienceThresholds() stuckThresholds {
+	a.mu.Lock()
+	patience := a.store.State.Patience
+	a.mu.Unlock()
 	var th stuckThresholds
-	switch a.store.State.Patience {
+	switch patience {
 	case "fast":
 		th = stuckThresholds{20 * time.Second, 90 * time.Second, 8 * time.Minute}
 	case "patient":
@@ -366,10 +369,27 @@ func (a *app) launchJob(bot *Bot, t *Task, objective, groupID, label string, opt
 	if t.ProjectName != "" {
 		progress = "📁 在專案「" + t.ProjectName + "」工作 · " + progress
 	}
+	// LastProgress is state: set it under a.mu (emit also locks, but the
+	// bare write raced concurrent Save marshaling — -race confirmed).
+	a.mu.Lock()
 	job.LastProgress = progress
+	a.mu.Unlock()
 	a.emit(rt, JobEvent{Type: "status", Status: "running", Label: progress})
-	a.spawn(func() { a.runJob(rt, bot, t, opts) })
-	a.spawn(func() { a.watchJob(rt) })
+	if !a.spawn(func() { a.runJob(rt, bot, t, opts) }) {
+		// Shutting down: never leave a phantom "running" job or an
+		// unclosed done channel (watchJob/SSE would wait forever).
+		close(rt.done)
+		a.mu.Lock()
+		job.Status = "cancelled"
+		job.Error = "程式正在關閉，工作未開始"
+		job.LastProgress = "🛑 已取消（程式關閉中）"
+		job.FinishedAt = time.Now()
+		job.UpdatedAt = job.FinishedAt
+		a.store.Save()
+		a.mu.Unlock()
+		return job, fmt.Errorf("程式正在關閉，無法開始工作")
+	}
+	a.spawn(func() { a.watchJob(rt) }) // watchdog is optional; done closes via runJob
 	return job, nil
 }
 
@@ -401,13 +421,13 @@ func (a *app) runJob(rt *jobRuntime, bot *Bot, t *Task, opts execOptions) {
 	if t.Result != "" && rt.job.PartialText == "" {
 		rt.job.PartialText = t.Result
 	}
-	status, errText := rt.job.Status, rt.job.Error
+	status, errText, lastProgress := rt.job.Status, rt.job.Error, rt.job.LastProgress
 	a.store.Save()
 	a.mu.Unlock()
 	if status == "error" {
 		a.emit(rt, JobEvent{Type: "error", Status: status, Text: errText, Label: "❌ 出錯了"})
 	} else {
-		a.emit(rt, JobEvent{Type: "done", Status: status, Label: rt.job.LastProgress})
+		a.emit(rt, JobEvent{Type: "done", Status: status, Label: lastProgress})
 	}
 }
 
@@ -437,7 +457,9 @@ func (a *app) watchJob(rt *jobRuntime) {
 func (a *app) checkStuck(rt *jobRuntime, th stuckThresholds) {
 	now := rt.now()
 	rt.mu.Lock()
+	a.mu.Lock() // job fields are state; lock order rt.mu -> a.mu (as emit)
 	if rt.job.Status != "running" {
+		a.mu.Unlock()
 		rt.mu.Unlock()
 		return
 	}
@@ -461,12 +483,14 @@ func (a *app) checkStuck(rt *jobRuntime, th stuckThresholds) {
 		label = fmt.Sprintf("🤔 Bot 已經 %s 沒有消息了，可能卡住了。要輕推一下、換 Bot 接手，還是繼續等？", roundDur(idleFor))
 	}
 	if level == "" {
+		a.mu.Unlock()
 		rt.mu.Unlock()
 		return
 	}
 	rt.notified[level] = true
 	rt.job.StuckLevel = level
 	jobID, taskID, botID := rt.job.ID, rt.job.TaskID, rt.job.BotID
+	a.mu.Unlock()
 	rt.mu.Unlock()
 	a.emit(rt, JobEvent{Type: "notice", Level: level, Label: label, Status: "stuck"})
 	a.mu.Lock()
@@ -489,18 +513,25 @@ func roundDur(d time.Duration) string {
 func (a *app) jobAction(jobID, action, botID, text string) (*Job, error) {
 	a.mu.Lock()
 	job := a.findJob(jobID)
+	var snap *Job
+	if job != nil {
+		snap = deepCopy(job) // read fields from snapshot, not live state
+	}
 	a.mu.Unlock()
 	if job == nil {
 		return nil, fmt.Errorf("找不到這個工作")
 	}
+	job = snap
 	rt := a.jobRT(job.ID)
 	switch action {
 	case "wait":
 		if rt != nil {
 			rt.mu.Lock()
+			a.mu.Lock()
 			rt.notified = map[string]bool{} // re-notice after another quiet period
 			rt.lastEventAt = rt.now()
 			rt.job.StuckLevel = ""
+			a.mu.Unlock()
 			rt.mu.Unlock()
 			a.emit(rt, JobEvent{Type: "status", Label: "👌 好，繼續等。Bot 有消息會馬上顯示。"})
 		}
@@ -757,7 +788,7 @@ func (a *app) jobView(j *Job) map[string]any {
 		"partial_text": j.PartialText, "last_progress": j.LastProgress,
 		"stuck_level": j.StuckLevel, "parent_job_id": j.ParentJobID,
 		"model": j.Model, "project_id": j.ProjectID, "project_name": j.ProjectName, "error": j.Error, "mentions": j.Mentions,
-		"next_seq": j.NextSeq, "events": j.Events,
+		"next_seq": j.NextSeq, "events": append([]JobEvent{}, j.Events...),
 		"started_at": j.StartedAt, "updated_at": j.UpdatedAt, "finished_at": j.FinishedAt,
 		"elapsed_seconds": int(time.Since(j.StartedAt).Seconds()),
 	}
@@ -866,7 +897,10 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 			return
 		}
 		if len(parts) == 2 && parts[1] == "events" && r.Method == "GET" {
-			ws.jobEvents(w, r, job)
+			a.mu.Lock()
+			snap := deepCopy(job)
+			a.mu.Unlock()
+			ws.jobEvents(w, r, snap)
 			return
 		}
 		if len(parts) == 2 && parts[1] == "action" && r.Method == "POST" {
@@ -944,10 +978,12 @@ func (ws *webServer) jobEvents(w http.ResponseWriter, r *http.Request, job *Job)
 	}
 	replay, ch, unsub := rt.subscribe(after)
 	defer unsub()
+	lastSent := after
 	for _, ev := range replay {
 		if !send(ev) {
 			return
 		}
+		lastSent = ev.Seq
 		if ev.Type == "done" || ev.Type == "error" {
 			return
 		}
@@ -968,14 +1004,16 @@ func (ws *webServer) jobEvents(w http.ResponseWriter, r *http.Request, job *Job)
 			if !send(ev) {
 				return
 			}
+			lastSent = ev.Seq
 			if ev.Type == "done" || ev.Type == "error" {
 				return
 			}
 		case <-ticker.C:
-			rt.mu.Lock()
-			seq := rt.job.NextSeq
-			rt.mu.Unlock()
-			if !send(JobEvent{Seq: seq, JobID: job.ID, Type: "heartbeat", At: time.Now()}) {
+			// Heartbeat carries the last seq actually sent on this
+			// stream, not rt.job.NextSeq: the latter can be ahead of
+			// events still queued in ch, which made the following
+			// real event look like a duplicate seq to clients.
+			if !send(JobEvent{Seq: lastSent, JobID: job.ID, Type: "heartbeat", At: time.Now()}) {
 				return
 			}
 		}

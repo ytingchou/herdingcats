@@ -30,7 +30,7 @@ for line in sys.stdin:
                   "serverInfo": {"name": "fake-mcp", "version": "1.0"}}
     elif method == "tools/list":
         result = {"tools": [
-            {"name": "echo_text", "description": "echo back", "inputSchema": {"type": "object"}},
+            {"name": "echo_text", "description": "echo back", "inputSchema": {"type": "object"}, "annotations": {"readOnlyHint": True}},
             {"name": "delete_file", "description": "delete a file", "inputSchema": {"type": "object"}},
             {"name": "get_delete_status", "description": "read status", "inputSchema": {"type": "object"}},
         ]}
@@ -77,11 +77,13 @@ func TestMCPStdioListAndCall(t *testing.T) {
 	for _, tl := range tools {
 		byName[tl.Name] = tl
 	}
+	// echo_text is safe only via readOnlyHint; a destructive token
+	// anywhere (get_delete_status) requires approval.
 	if byName["echo_text"].Destructive || !byName["delete_file"].Destructive ||
-		byName["get_delete_status"].Destructive {
+		!byName["get_delete_status"].Destructive {
 		t.Fatalf("destructive heuristic wrong: %+v", byName)
 	}
-	res, err := a.mcpCallTool(ctx, nil, "fake", "echo_text", map[string]any{"msg": "hi"}, "")
+	res, err := a.mcpCallTool(ctx, nil, true, "fake", "echo_text", map[string]any{"msg": "hi"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +115,7 @@ func TestMCPApprovalGateAndAllowlist(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Destructive tool + supervised bot -> needs approval, not executed.
-	res, err := a.mcpCallTool(ctx, bot, "fake", "delete_file", map[string]any{"msg": "x"}, "")
+	res, err := a.mcpCallTool(ctx, bot, false, "fake", "delete_file", map[string]any{"msg": "x"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +123,7 @@ func TestMCPApprovalGateAndAllowlist(t *testing.T) {
 		t.Fatalf("want needs_approval, got %+v", res)
 	}
 	// Retry without approval still blocked; same open inbox item reused.
-	res2, _ := a.mcpCallTool(ctx, bot, "fake", "delete_file", nil, "")
+	res2, _ := a.mcpCallTool(ctx, bot, false, "fake", "delete_file", map[string]any{"msg": "x"}, "")
 	if res2.InboxID != res.InboxID {
 		t.Fatalf("approval item not deduped: %s vs %s", res2.InboxID, res.InboxID)
 	}
@@ -132,12 +134,12 @@ func TestMCPApprovalGateAndAllowlist(t *testing.T) {
 		}
 	}
 	a.store.Save()
-	res3, err := a.mcpCallTool(ctx, bot, "fake", "delete_file", nil, res.InboxID)
+	res3, err := a.mcpCallTool(ctx, bot, false, "fake", "delete_file", map[string]any{"msg": "x"}, res.InboxID)
 	if err != nil || !res3.OK {
 		t.Fatalf("approved call failed: %+v %v", res3, err)
 	}
 	// Read-ish tool needs no approval.
-	res4, err := a.mcpCallTool(ctx, bot, "fake", "echo_text", nil, "")
+	res4, err := a.mcpCallTool(ctx, bot, false, "fake", "echo_text", nil, "")
 	if err != nil || !res4.OK {
 		t.Fatalf("echo call failed: %+v %v", res4, err)
 	}
@@ -149,7 +151,7 @@ func TestMCPApprovalGateAndAllowlist(t *testing.T) {
 	if len(tools) != 1 || tools[0].Name != "echo_text" {
 		t.Fatalf("allowlist pool = %+v", tools)
 	}
-	if _, err := a.mcpCallTool(ctx, bot, "fake", "delete_file", nil, res.InboxID); err == nil {
+	if _, err := a.mcpCallTool(ctx, bot, false, "fake", "delete_file", nil, res.InboxID); err == nil {
 		t.Fatal("allowlist-blocked call should error")
 	}
 	// Autonomous trust skips approval.
@@ -157,7 +159,7 @@ func TestMCPApprovalGateAndAllowlist(t *testing.T) {
 	rec := a.trustRecord(bot.ID)
 	rec.Level = "autonomous"
 	a.store.Save()
-	res5, err := a.mcpCallTool(ctx, bot, "fake", "delete_file", nil, "")
+	res5, err := a.mcpCallTool(ctx, bot, false, "fake", "delete_file", nil, "")
 	if err != nil || !res5.OK {
 		t.Fatalf("autonomous call failed: %+v %v", res5, err)
 	}
@@ -239,11 +241,11 @@ func TestMCPHTTPStreamableAndSSE(t *testing.T) {
 	if len(errs) != 0 || len(tools) != 2 {
 		t.Fatalf("pool tools=%+v errs=%v", tools, errs)
 	}
-	res, err := a.mcpCallTool(ctx, nil, "remote", "search_docs", nil, "")
+	res, err := a.mcpCallTool(ctx, nil, true, "remote", "search_docs", nil, "")
 	if err != nil || res.Text != "http ok" {
 		t.Fatalf("http call: %+v %v", res, err)
 	}
-	res, err = a.mcpCallTool(ctx, nil, "legacy", "list_things", nil, "")
+	res, err = a.mcpCallTool(ctx, nil, true, "legacy", "list_things", nil, "")
 	if err != nil || res.Text != "sse ok" {
 		t.Fatalf("sse call: %+v %v", res, err)
 	}
@@ -310,6 +312,10 @@ func TestMCPWebAPI(t *testing.T) {
 		t.Fatalf("POST mcp test: %d %s", rec.Code, rec.Body)
 	}
 	rec = webReq(h, "POST", "/api/mcp/call", `{"server":"fake","tool":"echo_text","args":{"msg":"web"}}`, "test-token")
+	if rec.Code != 400 {
+		t.Fatalf("omitted bot must not mean human: %d %s", rec.Code, rec.Body)
+	}
+	rec = webReq(h, "POST", "/api/mcp/call", `{"server":"fake","tool":"echo_text","human":true,"args":{"msg":"web"}}`, "test-token")
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "msg=web") {
 		t.Fatalf("POST mcp call: %d %s", rec.Code, rec.Body)
 	}

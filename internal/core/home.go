@@ -60,25 +60,38 @@ type HomeBot struct {
 }
 
 type HomeData struct {
-	NeedsYou       []HomeCard     `json:"needs_you"` // 🔔 需要你決定
-	Running        []HomeCard     `json:"running"`   // ▶️ 進行中
-	Waiting        []HomeCard     `json:"waiting"`   // ⏳ 等待中
-	Planned        []HomeCard     `json:"planned"`   // 🗓️ 已規劃
-	Counts         map[string]int `json:"counts"`
-	Suggestions    []HomeCard     `json:"suggestions"` // 🌅 今日建議 (also in needs-you? no: separate)
-	RecentDone     []HomeCard     `json:"recent_done"`
-	Bots           []HomeBot      `json:"bots"`
-	Meeting        []string       `json:"meeting,omitempty"` // bot ids at the meeting table (active meeting, else team run)
-	MeetingGoal    string         `json:"meeting_goal,omitempty"`
-	MeetingID      string         `json:"meeting_id,omitempty"` // autonomous meeting id, when one is live
-	MeetingSpeaker string         `json:"meeting_speaker,omitempty"`
-	MeetingSpeech  string         `json:"meeting_speech,omitempty"` // latest speech snippet for the office bubble
-	MeetingPhase   string         `json:"meeting_phase,omitempty"`
-	DeskOrder      []string       `json:"desk_order,omitempty"` // office seat order (bot ids)
-	Project        string         `json:"project,omitempty"`
-	ProjectID      string         `json:"project_id,omitempty"`
-	Health         map[string]any `json:"health"`
-	GeneratedAt    time.Time      `json:"generated_at"`
+	NeedsYou       []HomeCard      `json:"needs_you"`           // 🔔 需要你決定
+	Running        []HomeCard      `json:"running"`             // ▶️ 進行中
+	Waiting        []HomeCard      `json:"waiting"`             // ⏳ 等待中
+	Planned        []HomeCard      `json:"planned"`             // 🗓️ 已規劃
+	Counts         map[string]int  `json:"counts"`              // true totals, even when a zone is capped
+	Truncated      map[string]bool `json:"truncated,omitempty"` // zone -> cards capped at homeCardCap
+	Suggestions    []HomeCard      `json:"suggestions"`         // 🌅 今日建議 (also in needs-you? no: separate)
+	RecentDone     []HomeCard      `json:"recent_done"`
+	Bots           []HomeBot       `json:"bots"`
+	Meeting        []string        `json:"meeting,omitempty"` // bot ids at the meeting table (active meeting, else team run)
+	MeetingGoal    string          `json:"meeting_goal,omitempty"`
+	MeetingID      string          `json:"meeting_id,omitempty"` // autonomous meeting id, when one is live
+	MeetingSpeaker string          `json:"meeting_speaker,omitempty"`
+	MeetingSpeech  string          `json:"meeting_speech,omitempty"` // latest speech snippet for the office bubble
+	MeetingPhase   string          `json:"meeting_phase,omitempty"`
+	DeskOrder      []string        `json:"desk_order,omitempty"` // office seat order (bot ids)
+	Project        string          `json:"project,omitempty"`
+	ProjectID      string          `json:"project_id,omitempty"`
+	Health         map[string]any  `json:"health"`
+	GeneratedAt    time.Time       `json:"generated_at"`
+}
+
+// homeCardCap bounds each home zone in the 5s poll payload. Counts keep
+// the true totals and Truncated flags capped zones, so the UI badge
+// stays honest while a runaway queue can't bloat every poll.
+const homeCardCap = 50
+
+func capCards(cards []HomeCard) []HomeCard {
+	if len(cards) > homeCardCap {
+		return cards[:homeCardCap]
+	}
+	return cards
 }
 
 func nextRunZh(t time.Time, enabled bool) string {
@@ -282,7 +295,17 @@ func (a *app) buildHome() *HomeData {
 	}
 
 	// Bot roster strip + office card data.
-	h.DeskOrder = deskOrderOrEmpty(a.store.State.DeskOrder)
+	// Office desks: only known Bots, deduped, never more desks than
+	// Bots — a stale/corrupt desk_order can't spawn ghost desks.
+	// (Visual overflow with many real Bots is a web_ui layout concern.)
+	h.DeskOrder = []string{}
+	seenDesk := map[string]bool{}
+	for _, id := range a.store.State.DeskOrder {
+		if botByID[id] != nil && !seenDesk[id] && len(h.DeskOrder) < len(bots) {
+			seenDesk[id] = true
+			h.DeskOrder = append(h.DeskOrder, id)
+		}
+	}
 	needsCardByBot := map[string]HomeCard{}
 	for _, c := range h.NeedsYou {
 		if c.BotID != "" {
@@ -373,6 +396,17 @@ func (a *app) buildHome() *HomeData {
 			}
 		}
 	}
+	if len(h.Meeting) > 0 {
+		seen := map[string]bool{}
+		meeting := h.Meeting[:0]
+		for _, id := range h.Meeting {
+			if botByID[id] != nil && !seen[id] {
+				seen[id] = true
+				meeting = append(meeting, id)
+			}
+		}
+		h.Meeting = meeting
+	}
 	if p := a.currentProject(); p != nil {
 		h.Project, h.ProjectID = p.Name, p.ID
 	}
@@ -382,10 +416,14 @@ func (a *app) buildHome() *HomeData {
 			failed++
 		}
 	}
-	demo := !(PiCapability().Installed && a.aiConfigured())
+	// Shared TTL capability cache (same probe as /api/health, at most
+	// one per TTL process-wide; stale-while-revalidate so buildHome
+	// under a.mu never execs pi/herdr). See perf_web.go.
+	caps := sharedCapabilities()
+	demo := !(caps.pi && a.aiConfigured())
 	h.Health = map[string]any{
 		"ok": len(h.NeedsYou) == 0 && failed == 0, "failed": failed,
-		"pi": PiCapability().Installed, "herdr": HerdrCapability().Installed,
+		"pi": caps.pi, "herdr": caps.herdr,
 		"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(), "demo": demo,
 		"bots":   len(bots),
 		"banner": homeBanner(demo, a.aiSource(), len(h.NeedsYou)),
@@ -395,6 +433,22 @@ func (a *app) buildHome() *HomeData {
 		"waiting": len(h.Waiting), "planned": len(h.Planned),
 		"suggestions": len(sugg), "recent_done": len(h.RecentDone), "bots": len(bots),
 	}
+	h.Truncated = map[string]bool{}
+	for zone, cards := range map[string][]HomeCard{
+		"needs_you": h.NeedsYou, "running": h.Running,
+		"waiting": h.Waiting, "planned": h.Planned,
+	} {
+		if len(cards) > homeCardCap {
+			h.Truncated[zone] = true
+		}
+	}
+	if len(h.Truncated) == 0 {
+		h.Truncated = nil
+	}
+	h.NeedsYou = capCards(h.NeedsYou)
+	h.Running = capCards(h.Running)
+	h.Waiting = capCards(h.Waiting)
+	h.Planned = capCards(h.Planned)
 	// nil slices -> empty arrays in JSON
 	if h.NeedsYou == nil {
 		h.NeedsYou = []HomeCard{}
@@ -499,7 +553,26 @@ func (ws *webServer) homeAPI(w http.ResponseWriter, r *http.Request, path string
 		a.mu.Lock()
 		h := a.buildHome()
 		a.mu.Unlock()
-		writeJSON(w, 200, h)
+		// Conditional poll: hash a copy without volatile fields so an
+		// unchanged home answers 304 instead of the full payload.
+		hashCopy := *h
+		hashCopy.GeneratedAt = time.Time{}
+		zeroElapsed := func(cards []HomeCard) []HomeCard {
+			if cards == nil {
+				return nil
+			}
+			out := make([]HomeCard, len(cards))
+			copy(out, cards)
+			for i := range out {
+				out[i].ElapsedSec = 0
+			}
+			return out
+		}
+		hashCopy.NeedsYou = zeroElapsed(h.NeedsYou)
+		hashCopy.Running = zeroElapsed(h.Running)
+		hashCopy.Waiting = zeroElapsed(h.Waiting)
+		hashCopy.Planned = zeroElapsed(h.Planned)
+		writeJSONETag(w, r, h, &hashCopy)
 	case rest == "action" && r.Method == "POST":
 		// Inline card actions that don't already have an endpoint:
 		// task cancel / retry. Inbox, candidate, suggestion and job
@@ -570,9 +643,13 @@ func (ws *webServer) homeAPI(w http.ResponseWriter, r *http.Request, path string
 // ---------- CLI: home / status four zones ----------
 
 func (a *app) printHomeZones(h *HomeData) {
-	zone := func(title, empty string, cards []HomeCard) {
+	zone := func(title, empty string, cards []HomeCard, total int) {
 		a.printf("")
-		a.printf("%s（%d）", title, len(cards))
+		if total > len(cards) {
+			a.printf("%s（%d，顯示前 %d）", title, total, len(cards))
+		} else {
+			a.printf("%s（%d）", title, len(cards))
+		}
 		if len(cards) == 0 {
 			a.printf("  %s", empty)
 			return
@@ -600,15 +677,15 @@ func (a *app) printHomeZones(h *HomeData) {
 	if h.Project != "" {
 		a.printf("📁 目前專案：%s", h.Project)
 	}
-	zone("🔔 需要你決定", "✅ 沒有需要你決定的事，安心。", h.NeedsYou)
-	zone("▶️ 進行中", "目前沒有 Bot 在忙。派工：herdingcats ask \"你想做的事\"", h.Running)
-	zone("⏳ 等待中", "沒有排隊或卡住的任務。", h.Waiting)
-	zone("🗓️ 已規劃", "還沒有排程/巡邏/觸發器。建立 Bot 時可以一起規劃（預設停用）。", h.Planned)
+	zone("🔔 需要你決定", "✅ 沒有需要你決定的事，安心。", h.NeedsYou, h.Counts["needs_you"])
+	zone("▶️ 進行中", "目前沒有 Bot 在忙。派工：herdingcats ask \"你想做的事\"", h.Running, h.Counts["running"])
+	zone("⏳ 等待中", "沒有排隊或卡住的任務。", h.Waiting, h.Counts["waiting"])
+	zone("🗓️ 已規劃", "還沒有排程/巡邏/觸發器。建立 Bot 時可以一起規劃（預設停用）。", h.Planned, h.Counts["planned"])
 	if len(h.Suggestions) > 0 {
-		zone("🌅 今日建議", "", h.Suggestions)
+		zone("🌅 今日建議", "", h.Suggestions, len(h.Suggestions))
 	}
 	if len(h.RecentDone) > 0 {
-		zone("✅ 最近完成", "", h.RecentDone)
+		zone("✅ 最近完成", "", h.RecentDone, len(h.RecentDone))
 	}
 	a.printf("")
 	var roster []string

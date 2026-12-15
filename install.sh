@@ -22,6 +22,15 @@ case "$(uname -s)" in
   *) OS=linux ;;
 esac
 PREBUILT="./herdingcats-$OS-$ARCH"
+# 原始碼宣告的版本（types.go 是唯一真相）
+EXPECTED=""
+if [ -f internal/core/types.go ]; then
+  EXPECTED=$(sed -n 's/.*const Version = "\([^"]*\)".*/\1/p' internal/core/types.go | head -n 1)
+fi
+binary_version() {
+  [ -x "$1" ] || return 0
+  "$1" version 2>/dev/null | sed -n 's/^herdingcats \([^ ]*\) (\([^)]*\),.*/\1 \2/p'
+}
 
 install_go() {
   # 偵測套件管理員，先說明、問過你，才安裝（絕不默默 sudo）
@@ -52,13 +61,22 @@ install_go() {
   eval "$PKG_CMD"
 }
 
-if ! command -v go >/dev/null 2>&1 && [ ! -f "$PREBUILT" ]; then
+if ! command -v go >/dev/null 2>&1 && { [ ! -f "$PREBUILT" ] || [ -d cmd/herdingcats ]; }; then
   install_go || true
 fi
-if command -v go >/dev/null 2>&1; then
+if [ -d cmd/herdingcats ] && command -v go >/dev/null 2>&1; then
+  # 有原始碼就從原始碼組裝（增量快取），保證裝的是這份原始碼的版本，
+  # 不會裝到舊 binary。先組到暫存檔，成功才換掉舊的。
   echo "正在組裝 HerdingCats…"
-  CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$DEST/herdingcats" ./cmd/herdingcats
+  CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$DEST/herdingcats.new" ./cmd/herdingcats
+  mv -f "$DEST/herdingcats.new" "$DEST/herdingcats"
 elif [ -f "$PREBUILT" ]; then
+  # 只用架構相符的 prebuilt（檔名含 $OS-$ARCH）；版本不符先警告。
+  chmod +x "$PREBUILT" 2>/dev/null || true
+  BV=$(binary_version "$PREBUILT")
+  if [ -n "$EXPECTED" ] && [ "${BV%% *}" != "$EXPECTED" ]; then
+    echo "⚠️ prebuilt 版本（${BV:-未知}）和原始碼（$EXPECTED $OS/$ARCH）不符；沒有 Go 可重組，先照裝，建議請同事給新版或安裝 Go 後重跑。"
+  fi
   cp "$PREBUILT" "$DEST/herdingcats"
 else
   echo "還沒安裝 Go，所以現在裝不起來，沒關係："
@@ -68,7 +86,7 @@ else
   exit 1
 fi
 chmod +x "$DEST/herdingcats"
-echo "✅ 安裝完成：$DEST/herdingcats"
+echo "✅ 安裝完成：$DEST/herdingcats（$(binary_version "$DEST/herdingcats")）"
 case ":$PATH:" in *":$DEST:"*) ;; *) echo "（想在終端機打 herdingcats 的話，把 $DEST 加進 PATH；不用終端機的話不用管）";; esac
 
 # 桌面捷徑（Linux .desktop，雙擊就開瀏覽器介面）

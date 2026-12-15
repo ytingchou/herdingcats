@@ -74,15 +74,21 @@ const TOOLS: Record<string, { description: string; run: (p: any) => Promise<stri
     run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", String(p.to), `[artifact] ${String(p.path)}`]),
   },
   mcp_list: {
-    description: "List MCP tools available to a Bot (shared pool, per-Bot allowlist applied). Params: {bot}",
-    run: (p) => runHerdingCats(["mcp", "tools", ...(p.bot ? ["--bot", String(p.bot)] : [])]),
+    description: "List MCP tools available to a Bot (shared pool, per-Bot allowlist applied). Params: {bot} — bot is REQUIRED; omitting it is never treated as a human caller.",
+    run: (p) => {
+      if (!p.bot) throw new Error("mcp_list requires {bot}: the calling Bot identity is mandatory");
+      return runHerdingCats(["mcp", "tools", "--bot", String(p.bot)]);
+    },
   },
   mcp_call: {
-    description: "Call an MCP tool. Params: {bot,server,tool,args?,approved_id?}. Destructive-looking tools need human approval unless the Bot is autonomous: on needs_approval, ask the user to approve in the needs-you inbox, then retry with approved_id.",
-    run: (p) => runHerdingCats(["mcp", "call", String(p.server), String(p.tool),
-      ...(p.bot ? ["--bot", String(p.bot)] : []),
-      "--args-json", JSON.stringify(p.args ?? {}),
-      ...(p.approved_id ? ["--approved", String(p.approved_id)] : [])]),
+    description: "Call an MCP tool. Params: {bot,server,tool,args?,approved_id?} — bot is REQUIRED; omitting it is never treated as a human caller. Destructive/unknown tools need human approval unless the Bot is autonomous: on needs_approval, ask the user to approve in the needs-you inbox, then retry with the SAME args and approved_id (approval is args-bound, single-use, expiring).",
+    run: (p) => {
+      if (!p.bot) throw new Error("mcp_call requires {bot}: the calling Bot identity is mandatory");
+      return runHerdingCats(["mcp", "call", String(p.server), String(p.tool),
+        "--bot", String(p.bot),
+        "--args-json", JSON.stringify(p.args ?? {}),
+        ...(p.approved_id ? ["--approved", String(p.approved_id)] : [])]);
+    },
   },
   read_artifact: {
     description: "List recent messages/artifacts. (message log is the artifact index.)",

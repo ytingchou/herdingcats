@@ -10,7 +10,6 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -504,29 +503,53 @@ func (a *app) cmdShare(args []string) error {
 	if len(pos) > 0 {
 		dest = pos[0]
 	}
-	// collect pack files: bots/, groups/, preset.txt, manifest
+	// Sanitized allowlist pipeline: every Bot/group is rendered through
+	// the share sanitizer into a staging tree; raw folders (memory,
+	// credentials, scripts, state) are never copied.
+	staging, err := os.MkdirTemp("", "herdingcats-share-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(staging)
 	type packFile struct{ rel, src string }
 	var files []packFile
-	for _, sub := range []string{"bots", "groups"} {
-		root := filepath.Join(a.store.Home, sub)
-		_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-			if err != nil || info.IsDir() {
-				return nil
+	var allRedactions []Redaction
+	bots, _ := LoadBots(a.store.Home)
+	for _, b := range bots {
+		dir := filepath.Join(staging, "bots", b.ID)
+		reds, err := a.writeSanitizedBotDir(b.ID, dir)
+		if err != nil {
+			return err
+		}
+		allRedactions = append(allRedactions, reds...)
+		for _, name := range botAllowlistFiles {
+			src := filepath.Join(dir, name)
+			if _, err := os.Stat(src); err == nil {
+				files = append(files, packFile{"bots/" + b.ID + "/" + name, src})
 			}
-			if isSecretFile(info.Name()) {
-				return nil // never share credential-looking files
-			}
-			rel, _ := filepath.Rel(a.store.Home, path)
-			files = append(files, packFile{filepath.ToSlash(rel), path})
-			return nil
-		})
+		}
 	}
-	if _, err := os.Stat(filepath.Join(a.store.Home, "preset.txt")); err == nil {
-		files = append(files, packFile{"preset.txt", filepath.Join(a.store.Home, "preset.txt")})
+	groups, _ := LoadGroups(a.store.Home)
+	for _, g := range groups {
+		reds, err := a.writeSanitizedGroupFile(g.ID, staging)
+		if err != nil {
+			return err
+		}
+		allRedactions = append(allRedactions, reds...)
+		files = append(files, packFile{"groups/" + g.ID + ".yaml",
+			filepath.Join(staging, "groups", g.ID+".yaml")})
 	}
+	if data, err := os.ReadFile(filepath.Join(a.store.Home, "preset.txt")); err == nil {
+		clean := a.shareSanitizer().clean("preset", string(data))
+		src := filepath.Join(staging, "preset.txt")
+		if err := os.WriteFile(src, []byte(clean), 0o600); err == nil {
+			files = append(files, packFile{"preset.txt", src})
+		}
+	}
+	printRedactions(a, allRedactions)
 	manifest, _ := json.MarshalIndent(map[string]any{
 		"name": "herdingcats-team-pack", "version": Version, "files": len(files),
-		"note": "Bots/groups/presets only. No credentials, no memory, no task history.",
+		"note": "Sanitized allowlist only (bot.yaml/SOUL/AGENTS/examples + groups). No credentials, no memory, no task history.",
 	}, "", "  ")
 	readme := "# HerdingCats team pack\n\nColleague: install HerdingCats, then run ONE command:\n\n" +
 		"    herdingcats import-pack <this-pack>\n    herdingcats\n\n" +
@@ -557,17 +580,20 @@ func (a *app) cmdShare(args []string) error {
 			if err != nil {
 				continue
 			}
-			target := filepath.Join(dest, filepath.FromSlash(pf.rel))
-			os.MkdirAll(filepath.Dir(target), 0o755)
-			os.WriteFile(target, data, 0o644)
+			target, cerr := containedJoin(dest, filepath.FromSlash(pf.rel))
+			if cerr != nil {
+				return cerr
+			}
+			os.MkdirAll(filepath.Dir(target), 0o700)
+			os.WriteFile(target, data, 0o600)
 		}
-		os.MkdirAll(dest, 0o755)
-		os.WriteFile(filepath.Join(dest, "manifest.json"), manifest, 0o644)
-		os.WriteFile(filepath.Join(dest, "README.md"), []byte(readme), 0o644)
+		os.MkdirAll(dest, 0o700)
+		os.WriteFile(filepath.Join(dest, "manifest.json"), manifest, 0o600)
+		os.WriteFile(filepath.Join(dest, "README.md"), []byte(readme), 0o600)
 	}
 	a.store.Audit("share", dest)
-	a.printf("📦 %s", pick(fmt.Sprintf("團隊包已匯出：%s（%d 個檔案，不含憑證／記憶／任務歷史）", dest, len(files)),
-		fmt.Sprintf("Team pack exported: %s (%d files, no credentials/memory/history)", dest, len(files))))
+	a.printf("📦 %s", pick(fmt.Sprintf("團隊包已匯出：%s（%d 個檔案，sanitized allowlist，不含憑證／記憶／任務歷史）", dest, len(files)),
+		fmt.Sprintf("Team pack exported: %s (%d files, sanitized allowlist, no credentials/memory/history)", dest, len(files))))
 	a.printf("%s", pick("同事只要跑一句：", "Colleagues run one command:"))
 	a.printf("    herdingcats import-pack %s", dest)
 	return nil
@@ -582,11 +608,30 @@ func (a *app) cmdImportPack(args []string) error {
 	imported, skipped := 0, 0
 	handle := func(rel string, data []byte) {
 		rel = filepath.ToSlash(rel)
-		if isSecretFile(filepath.Base(rel)) {
-			skipped++
-			return
+		// Strict allowlist: bots/<valid-id>/<definition file>,
+		// groups/<valid-id>.yaml, preset.txt. Memory/credentials/
+		// scripts/state in a pack are skipped, never imported.
+		parts := strings.Split(rel, "/")
+		allowed := false
+		switch {
+		case rel == "preset.txt":
+			allowed = true
+		case len(parts) == 3 && parts[0] == "bots" && ValidID(parts[1]):
+			for _, name := range botAllowlistFiles {
+				if parts[2] == name {
+					allowed = true
+				}
+			}
+		case len(parts) == 2 && parts[0] == "groups" &&
+			strings.HasSuffix(parts[1], ".yaml") &&
+			ValidID(strings.TrimSuffix(parts[1], ".yaml")):
+			allowed = true
+			if _, err := ParseGroupYAML(data); err != nil {
+				skipped++
+				return
+			}
 		}
-		if !(strings.HasPrefix(rel, "bots/") || strings.HasPrefix(rel, "groups/") || rel == "preset.txt") {
+		if !allowed || isSecretFile(filepath.Base(rel)) {
 			skipped++
 			return
 		}
@@ -599,13 +644,17 @@ func (a *app) cmdImportPack(args []string) error {
 				return
 			}
 		}
-		target := filepath.Join(a.store.Home, filepath.FromSlash(rel))
+		target, cerr := containedJoin(a.store.Home, filepath.FromSlash(rel))
+		if cerr != nil {
+			skipped++
+			return
+		}
 		if _, err := os.Stat(target); err == nil && rel != "preset.txt" {
 			skipped++ // preserve local customization
 			return
 		}
-		os.MkdirAll(filepath.Dir(target), 0o755)
-		if os.WriteFile(target, data, 0o644) == nil {
+		os.MkdirAll(filepath.Dir(target), 0o700)
+		if os.WriteFile(target, data, 0o600) == nil {
 			imported++
 		}
 	}
@@ -616,12 +665,15 @@ func (a *app) cmdImportPack(args []string) error {
 			return fmt.Errorf("cannot open pack %q: %w — check the path your colleague sent", src, err)
 		}
 		defer r.Close()
+		if len(r.File) > maxZipFiles {
+			return fmt.Errorf("zip 檔案太多（上限 %d）", maxZipFiles)
+		}
+		remaining := int64(maxZipTotalBytes)
 		for _, f := range r.File {
 			if f.FileInfo().IsDir() {
 				continue
 			}
-			// zip-slip guard
-			if strings.Contains(f.Name, "..") {
+			if f.Mode()&os.ModeSymlink != 0 || strings.Contains(f.Name, "..") {
 				skipped++
 				continue
 			}
@@ -629,8 +681,11 @@ func (a *app) cmdImportPack(args []string) error {
 			if err != nil {
 				continue
 			}
-			data, _ := io.ReadAll(io.LimitReader(rc, 4<<20))
+			data, rerr := readZipEntryLimited(rc, &remaining)
 			rc.Close()
+			if rerr != nil {
+				return rerr
+			}
 			handle(f.Name, data)
 		}
 	} else {
@@ -639,7 +694,11 @@ func (a *app) cmdImportPack(args []string) error {
 			return fmt.Errorf("pack %q not found — check the path your colleague sent", src)
 		}
 		filepath.Walk(src, func(path string, fi os.FileInfo, err error) error {
-			if err != nil || fi.IsDir() {
+			if err != nil || fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+				return nil
+			}
+			if fi.Size() > maxZipFileBytes {
+				skipped++
 				return nil
 			}
 			rel, _ := filepath.Rel(src, path)

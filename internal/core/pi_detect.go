@@ -291,15 +291,23 @@ func isAllDigits(s string) bool {
 var piListModelsTimeout = 10 * time.Second
 
 // detectExistingPi: file detection + `pi --list-models` (cached in state;
-// refresh forces a re-run). Safe outputs only.
+// refresh forces a re-run). Safe outputs only. Lock split: cache read/
+// write take a.mu briefly; the subprocess (up to piListModelsTimeout)
+// runs unlocked so it never blocks web requests or job goroutines.
+// Callers must not hold a.mu across the call if they want that benefit
+// (web setup/welcome pre-detect before locking).
 func (a *app) detectExistingPi(refresh bool) *PiDetection {
 	d := detectPiFiles()
 	if !d.Installed {
 		return d
 	}
-	if !refresh && a.store.State.PiDetection != nil &&
-		len(a.store.State.PiDetection.Models) > 0 {
-		cached := a.store.State.PiDetection
+	a.mu.Lock()
+	var cached *PiDetection
+	if a.store.State.PiDetection != nil {
+		cached = deepCopy(a.store.State.PiDetection)
+	}
+	a.mu.Unlock()
+	if !refresh && cached != nil && len(cached.Models) > 0 {
 		// Refresh cheap file facts, reuse cached model list.
 		d.Models = mergePiModels(cached.Models, d.Models)
 		d.ParsePartial = cached.ParsePartial
@@ -330,8 +338,10 @@ func (a *app) detectExistingPi(refresh bool) *PiDetection {
 	// Cache credential-free snapshot.
 	cache := *d
 	cache.FromCache = false
+	a.mu.Lock()
 	a.store.State.PiDetection = &cache
 	_ = a.store.Save()
+	a.mu.Unlock()
 	return d
 }
 

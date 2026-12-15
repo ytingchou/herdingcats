@@ -5,7 +5,8 @@ package core
 // code, and import with preview -> create-new or update-existing.
 //
 // Sanitization is structural first (only known definition fields are
-// exported; memory/tasks/trust/schedules/usage/credentials never leave)
+// exported; memory/tasks/trust/schedules/usage/credentials never leave,
+// with no opt-in: memory is never in a share/export pack)
 // and then a secret scanner runs over every exported string. Every
 // redaction is reported before export; the user confirms after seeing it.
 // Import re-scans, verifies the checksum, previews a diff, backs up
@@ -420,6 +421,10 @@ func (a *app) shareSanitizer() *sanitizer {
 	return newSanitizer(exact)
 }
 
+// permKeyRe: permission keys are emitted as YAML keys, so they must be
+// plain identifiers — anything else is dropped, never quoted-through.
+var permKeyRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_-]{0,63}$`)
+
 var validThinking = map[string]bool{
 	"off": true, "minimal": true, "low": true, "medium": true,
 	"high": true, "xhigh": true, "max": true,
@@ -525,7 +530,7 @@ func (a *app) buildSharePackOpts(botIDs []string, groupID, author string, includ
 		}
 		perms := map[string]string{}
 		for k, v := range b.Permissions {
-			if credKeyRe.MatchString(k) {
+			if credKeyRe.MatchString(k) || !permKeyRe.MatchString(k) {
 				s.add(b.ID, "未匯出欄位", "permissions."+k, 1)
 				continue
 			}
@@ -534,13 +539,11 @@ func (a *app) buildSharePackOpts(botIDs []string, groupID, author string, includ
 		if len(perms) == 0 {
 			perms = nil
 		}
-		var sharedMemory []string
+		// Memory NEVER leaves in a share/export pack (audit H2): the
+		// includeMemory flag is accepted for compatibility and ignored.
+		_ = includeMemory
 		if mems := readBotMemories(b); len(mems) > 0 {
-			if includeMemory {
-				sharedMemory = s.cleanSlice(b.ID+".memory", mems)
-			} else {
-				s.add(b.ID, "未匯出記憶", "Bot 記憶預設不分享（要分享請勾選包含記憶）", len(mems))
-			}
+			s.add(b.ID, "未匯出記憶", "Bot 記憶一律不分享", len(mems))
 		}
 		var sharedEvals []SharedEvalCase
 		for _, c := range a.evalCasesFor(b.ID) {
@@ -554,15 +557,15 @@ func (a *app) buildSharePackOpts(botIDs []string, groupID, author string, includ
 		}
 		var lastEval *SharedEvalSummary
 		if lr := a.lastEvalRun(b.ID); lr != nil {
-			lastEval = &SharedEvalSummary{Mode: lr.Mode, Passed: lr.Passed, Failed: lr.Failed,
-				Manual: lr.Manual, Regression: lr.Regression, At: lr.StartedAt.Format(time.RFC3339)}
+			lastEval = &SharedEvalSummary{Mode: s.clean(b.ID+".eval", lr.Mode), Passed: lr.Passed, Failed: lr.Failed,
+				Manual: lr.Manual, Regression: s.cleanSlice(b.ID+".eval", lr.Regression), At: lr.StartedAt.Format(time.RFC3339)}
 		}
 		bots = append(bots, SharedBot{
 			Evals: sharedEvals, LastEval: lastEval,
-			Memory: sharedMemory,
-			ID:     b.ID, Name: s.clean(b.ID+".name", b.Name),
-			Version: b.Version, Description: s.clean(b.ID+".description", b.Description),
-			Role: s.clean(b.ID+".role", b.Role), Emoji: b.Emoji, Color: b.Color, Tone: b.Tone, Tags: s.cleanSlice(b.ID+".tags", b.Tags),
+			ID: b.ID, Name: s.clean(b.ID+".name", b.Name),
+			Version: s.clean(b.ID+".version", b.Version), Description: s.clean(b.ID+".description", b.Description),
+			Role: s.clean(b.ID+".role", b.Role), Emoji: s.clean(b.ID+".emoji", b.Emoji),
+			Color: sanitizeCSSColor(b.Color, ""), Tone: s.clean(b.ID+".tone", b.Tone), Tags: s.cleanSlice(b.ID+".tags", b.Tags),
 			Model:              SharedModel{Provider: provider, Model: model, Models: models, Thinking: thinking},
 			Skills:             s.cleanSlice(b.ID+".skills", b.Skills),
 			Capabilities:       s.cleanSlice(b.ID+".capabilities", b.Capabilities),
@@ -581,14 +584,23 @@ func (a *app) buildSharePackOpts(botIDs []string, groupID, author string, includ
 		if sk == nil {
 			return nil, nil, fmt.Errorf("找不到技能 %s", sid)
 		}
+		inputs := make([]SkillInput, 0, len(sk.Inputs))
+		for _, in := range sk.Inputs {
+			inputs = append(inputs, SkillInput{
+				Name:     s.clean("skill."+sk.ID+".input", in.Name),
+				Label:    s.clean("skill."+sk.ID+".input", in.Label),
+				Default:  s.clean("skill."+sk.ID+".input", in.Default),
+				Required: in.Required,
+			})
+		}
 		sharedSkills = append(sharedSkills, SharedSkill{
 			ID: sk.ID, Name: s.clean("skill."+sk.ID+".name", sk.Name),
 			WhenToUse: s.clean("skill."+sk.ID+".when", sk.WhenToUse),
 			Steps:     s.clean("skill."+sk.ID+".steps", sk.Steps),
-			Inputs:    sk.Inputs, Verification: s.clean("skill."+sk.ID+".verification", sk.Verification),
+			Inputs:    inputs, Verification: s.clean("skill."+sk.ID+".verification", sk.Verification),
 			OutputFormat: s.clean("skill."+sk.ID+".output", sk.OutputFormat),
 			Pitfalls:     s.cleanSlice("skill."+sk.ID+".pitfalls", sk.Pitfalls),
-			BotIDs: sk.BotIDs,
+			BotIDs:       sk.BotIDs,
 		})
 	}
 	kind := "bot"
@@ -843,7 +855,22 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 		b.PromptSoul = s.clean(b.ID+".prompt_soul", b.PromptSoul)
 		b.PromptAgents = s.clean(b.ID+".prompt_agents", b.PromptAgents)
 		b.Examples = s.clean(b.ID+".examples", b.Examples)
-		b.Memory = s.cleanSlice(b.ID+".memory", b.Memory)
+		if len(b.Memory) > 0 {
+			s.add(b.ID, "未匯入記憶", "分享包內的記憶一律不匯入", len(b.Memory))
+			b.Memory = nil
+		}
+		b.Version = s.clean(b.ID+".version", b.Version)
+		b.Emoji = s.clean(b.ID+".emoji", b.Emoji)
+		b.Tone = s.clean(b.ID+".tone", b.Tone)
+		if b.Color != "" && !validCSSColor(b.Color) {
+			s.add(b.ID, "未匯入欄位", "color 不是合法色碼，已移除", 1)
+			b.Color = ""
+		}
+		for _, m := range b.GroupMemberships {
+			if !ValidID(m) {
+				return nil, nil, fmt.Errorf("Bot %s 的群組 id %q 不合法", b.ID, m)
+			}
+		}
 		b.Model.Provider = cleanModelName(s, b.ID+".model", b.Model.Provider)
 		b.Model.Model = cleanModelName(s, b.ID+".model", b.Model.Model)
 		for j, m := range b.Model.Models {
@@ -853,7 +880,7 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 			b.Model.Thinking = "medium"
 		}
 		for k, v := range b.Permissions {
-			if credKeyRe.MatchString(k) {
+			if credKeyRe.MatchString(k) || !permKeyRe.MatchString(k) {
 				delete(b.Permissions, k)
 				s.add(b.ID, "未匯入欄位", "permissions."+k, 1)
 				continue
@@ -877,8 +904,27 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 			}
 		}
 	}
+	for i := range pack.Bots {
+		if le := pack.Bots[i].LastEval; le != nil {
+			le.Mode = s.clean(pack.Bots[i].ID+".eval", le.Mode)
+			le.Regression = s.cleanSlice(pack.Bots[i].ID+".eval", le.Regression)
+		}
+	}
 	for i := range pack.Skills {
 		sk := &pack.Skills[i]
+		if !ValidID(sk.ID) {
+			return nil, nil, fmt.Errorf("技能 id %q 不合法", sk.ID)
+		}
+		for j := range sk.Inputs {
+			sk.Inputs[j].Name = s.clean("skill."+sk.ID+".input", sk.Inputs[j].Name)
+			sk.Inputs[j].Label = s.clean("skill."+sk.ID+".input", sk.Inputs[j].Label)
+			sk.Inputs[j].Default = s.clean("skill."+sk.ID+".input", sk.Inputs[j].Default)
+		}
+		for _, id := range sk.BotIDs {
+			if !ValidID(id) {
+				return nil, nil, fmt.Errorf("技能 %s 的 Bot id %q 不合法", sk.ID, id)
+			}
+		}
 		sk.Name = s.clean("skill."+sk.ID+".name", sk.Name)
 		sk.WhenToUse = s.clean("skill."+sk.ID+".when", sk.WhenToUse)
 		sk.Steps = s.clean("skill."+sk.ID+".steps", sk.Steps)
@@ -889,6 +935,14 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 	if pack.Group != nil {
 		if !ValidID(pack.Group.ID) || len(pack.Group.Members) == 0 {
 			return nil, nil, fmt.Errorf("群組定義不合法")
+		}
+		for _, m := range pack.Group.Members {
+			if !ValidID(m) {
+				return nil, nil, fmt.Errorf("群組成員 id %q 不合法", m)
+			}
+		}
+		if pack.Group.Coordinator != "" && !ValidID(pack.Group.Coordinator) {
+			return nil, nil, fmt.Errorf("群組 coordinator id %q 不合法", pack.Group.Coordinator)
 		}
 		pack.Group.Name = s.clean("group.name", pack.Group.Name)
 		pack.Group.Description = s.clean("group.description", pack.Group.Description)
@@ -1055,9 +1109,34 @@ func uniqueID(base string, exists func(string) bool) string {
 	}
 }
 
+// yamlQuote emits a YAML double-quoted scalar with every control
+// character escaped, so imported strings can never break out of their
+// scalar and inject new YAML structure.
 func yamlQuote(s string) string {
-	r := strings.NewReplacer("\\", "\\\\", "\"", "\\\"", "\n", "\\n", "\t", "\\t", "\r", "\\r")
-	return "\"" + r.Replace(s) + "\""
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			b.WriteString("\\\"")
+		case '\\':
+			b.WriteString("\\\\")
+		case '\n':
+			b.WriteString("\\n")
+		case '\r':
+			b.WriteString("\\r")
+		case '\t':
+			b.WriteString("\\t")
+		default:
+			if r < 0x20 || r == 0x7f {
+				b.WriteString(fmt.Sprintf("\\u%04x", r))
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
 }
 
 // emitYAMLValue is a tiny emitter for preserving unknown local fields.
@@ -1071,6 +1150,9 @@ func emitYAMLValue(sb *strings.Builder, indent int, v any) {
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
+			if !permKeyRe.MatchString(k) {
+				continue // unsafe YAML key: drop rather than inject
+			}
 			switch t[k].(type) {
 			case map[string]any, []any:
 				sb.WriteString(pad + k + ":\n")
@@ -1118,8 +1200,16 @@ func yamlScalar(v any) string {
 // top-level fields are preserved under their original keys, and extra
 // local files in the directory are left untouched.
 func writeSharedBot(dir string, sb SharedBot, targetID string, preserveRaw map[string]any) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+	if !ValidID(targetID) {
+		return fmt.Errorf("Bot id %q 不合法", targetID)
+	}
+	if sb.Color != "" && !validCSSColor(sb.Color) {
+		return fmt.Errorf("Bot %s 的 color 不是合法色碼", targetID)
+	}
+	for k := range sb.Permissions {
+		if !permKeyRe.MatchString(k) || credKeyRe.MatchString(k) {
+			return fmt.Errorf("Bot %s 的 permission key %q 不合法", targetID, k)
+		}
 	}
 	model := "inherit"
 	if len(sb.Model.Models) > 0 {
@@ -1132,7 +1222,7 @@ func writeSharedBot(dir string, sb SharedBot, targetID string, preserveRaw map[s
 	}
 	var y strings.Builder
 	y.WriteString("apiVersion: herdingcats/v1\nkind: Bot\n\nmetadata:\n")
-	y.WriteString("  id: " + targetID + "\n")
+	y.WriteString("  id: " + yamlQuote(targetID) + "\n")
 	y.WriteString("  name: " + yamlQuote(sb.Name) + "\n")
 	if sb.Version != "" {
 		y.WriteString("  version: " + yamlQuote(sb.Version) + "\n")
@@ -1155,7 +1245,11 @@ func writeSharedBot(dir string, sb SharedBot, targetID string, preserveRaw map[s
 	}
 	y.WriteString("\nspec:\n  role: " + yamlQuote(firstNonEmpty(sb.Role, "custom")) + "\n")
 	y.WriteString("  runtime:\n    type: pi\n    model: " + yamlQuote(model) + "\n")
-	y.WriteString("    thinking: " + firstNonEmpty(sb.Model.Thinking, "medium") + "\n")
+	thinking := sb.Model.Thinking
+	if !validThinking[thinking] {
+		thinking = "medium"
+	}
+	y.WriteString("    thinking: " + yamlQuote(thinking) + "\n")
 	y.WriteString("  instructions:\n    soul: SOUL.md\n    rules: AGENTS.md\n")
 	y.WriteString("  skills:\n")
 	skills := sb.Skills
@@ -1204,7 +1298,7 @@ func writeSharedBot(dir string, sb SharedBot, targetID string, preserveRaw map[s
 		known := map[string]bool{"apiVersion": true, "kind": true, "metadata": true, "spec": true}
 		var extra []string
 		for k := range preserveRaw {
-			if !known[k] {
+			if !known[k] && permKeyRe.MatchString(k) {
 				extra = append(extra, k)
 			}
 		}
@@ -1214,27 +1308,33 @@ func writeSharedBot(dir string, sb SharedBot, targetID string, preserveRaw map[s
 			emitYAMLValue(&y, 2, preserveRaw[k])
 		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "bot.yaml"), []byte(y.String()), 0o644); err != nil {
+	// Validate BEFORE writing anything (credential rejection included):
+	// a bad pack must not leave half-written definition files behind.
+	if _, err := ParseBotYAML([]byte(y.String()), dir); err != nil {
+		return fmt.Errorf("匯入的 Bot 定義驗證失敗：%w", err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "SOUL.md"), []byte(sb.PromptSoul), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "bot.yaml"), []byte(y.String()), 0o600); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(sb.PromptAgents), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "SOUL.md"), []byte(sb.PromptSoul), 0o600); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(sb.PromptAgents), 0o600); err != nil {
 		return err
 	}
 	if sb.Examples != "" {
-		_ = os.WriteFile(filepath.Join(dir, "examples.md"), []byte(sb.Examples), 0o644)
-	}
-	// Validate what we just wrote (credential rejection included).
-	data, _ := os.ReadFile(filepath.Join(dir, "bot.yaml"))
-	if _, err := ParseBotYAML(data, dir); err != nil {
-		return fmt.Errorf("匯入的 Bot 定義驗證失敗：%w", err)
+		_ = os.WriteFile(filepath.Join(dir, "examples.md"), []byte(sb.Examples), 0o600)
 	}
 	return nil
 }
 
 func writeSharedGroup(home string, sg *SharedGroup, targetID string, memberMap map[string]string) error {
+	if !ValidID(targetID) {
+		return fmt.Errorf("群組 id %q 不合法", targetID)
+	}
 	members := make([]string, 0, len(sg.Members))
 	for _, m := range sg.Members {
 		if mapped, ok := memberMap[m]; ok {
@@ -1252,18 +1352,33 @@ func writeSharedGroup(home string, sg *SharedGroup, targetID string, memberMap m
 	}
 	var y strings.Builder
 	y.WriteString("apiVersion: herdingcats/v1\nkind: BotGroup\n\nmetadata:\n")
-	y.WriteString("  id: " + targetID + "\n  name: " + yamlQuote(sg.Name) + "\n")
-	y.WriteString("  description: " + yamlQuote(sg.Description) + "\n\nspec:\n")
-	y.WriteString("  coordinator: " + coord + "\n  members:\n")
 	for _, m := range members {
-		y.WriteString("    - " + m + "\n")
+		if !ValidID(m) {
+			return fmt.Errorf("群組成員 id %q 不合法", m)
+		}
+	}
+	if coord != "" && !ValidID(coord) {
+		return fmt.Errorf("群組 coordinator id %q 不合法", coord)
+	}
+	y.WriteString("  id: " + yamlQuote(targetID) + "\n  name: " + yamlQuote(sg.Name) + "\n")
+	y.WriteString("  description: " + yamlQuote(sg.Description) + "\n\nspec:\n")
+	y.WriteString("  coordinator: " + yamlQuote(coord) + "\n  members:\n")
+	for _, m := range members {
+		y.WriteString("    - " + yamlQuote(m) + "\n")
 	}
 	y.WriteString(fmt.Sprintf("  collaboration:\n    maxConcurrentWorkers: %d\n    maxDelegationDepth: %d\n    maxTaskRetries: %d\n",
 		maxInt(sg.MaxConcurrentWorkers, 4), maxInt(sg.MaxDelegationDepth, 3), maxInt(sg.MaxTaskRetries, 2)))
 	if _, err := ParseGroupYAML([]byte(y.String())); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(home, "groups", targetID+".yaml"), []byte(y.String()), 0o644)
+	dest, err := containedJoin(home, "groups", targetID+".yaml")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(dest, []byte(y.String()), 0o600)
 }
 
 func maxInt(v, def int) int {
@@ -1273,29 +1388,46 @@ func maxInt(v, def int) int {
 	return v
 }
 
+var backupNameRe = regexp.MustCompile(`^\d{8}-\d{6}\.\d{3}$`)
+
 func (a *app) backupBotDir(botID, srcDir string) (string, error) {
+	if !ValidID(botID) {
+		return "", fmt.Errorf("Bot id %q 不合法", botID)
+	}
 	ts := time.Now().Format("20060102-150405.000")
-	dest := filepath.Join(a.store.Home, "backups", "bots", botID, ts)
+	dest, err := containedJoin(a.store.Home, "backups", "bots", botID, ts)
+	if err != nil {
+		return "", err
+	}
 	if err := CopyDir(srcDir, dest); err != nil {
 		return "", err
 	}
 	meta, _ := json.Marshal(map[string]string{"bot_id": botID, "backed_up_at": time.Now().Format(time.RFC3339)})
-	_ = os.WriteFile(filepath.Join(dest, ".backup-meta.json"), meta, 0o644)
+	_ = os.WriteFile(filepath.Join(dest, ".backup-meta.json"), meta, 0o600)
 	return dest, nil
 }
 
 func (a *app) backupGroupFile(groupID string) (string, error) {
-	src := filepath.Join(a.store.Home, "groups", groupID+".yaml")
+	if !ValidID(groupID) {
+		return "", fmt.Errorf("群組 id %q 不合法", groupID)
+	}
+	src, err := containedJoin(a.store.Home, "groups", groupID+".yaml")
+	if err != nil {
+		return "", err
+	}
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return "", err
 	}
 	ts := time.Now().Format("20060102-150405.000")
-	dest := filepath.Join(a.store.Home, "backups", "groups", groupID, ts+".yaml")
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+	dest, err := containedJoin(a.store.Home, "backups", "groups", groupID, ts+".yaml")
+	if err != nil {
 		return "", err
 	}
-	return dest, os.WriteFile(dest, data, 0o644)
+	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+		return "", err
+	}
+	return dest, os.WriteFile(dest, data, 0o600)
 }
 
 // capTrustAfterImport: imported/updated Bots never run above supervised.
@@ -1347,13 +1479,7 @@ func (a *app) applyImport(pack *BotSharePack, mode string) (*importResult, error
 		// Memory, schedules, patrols in state are untouched; no schedules
 		// are created for imported Bots. Trust is capped at supervised.
 		a.capTrustAfterImport(memberMap[sb.ID])
-		if len(sb.Memory) > 0 {
-			if nb, err := FindBot(a.store.Home, memberMap[sb.ID]); err == nil {
-				for _, fact := range sb.Memory {
-					addBotMemory(nb, fact) // sanitized on import; dedupe/supersede
-				}
-			}
-		}
+		// Memory in a pack is never applied (audit H2).
 		// Eval cases travel with the Bot; last-result summary is recorded
 		// as an imported baseline (labeled, never as local proof).
 		targetBotID := memberMap[sb.ID]
@@ -1428,14 +1554,22 @@ func (a *app) applyImport(pack *BotSharePack, mode string) (*importResult, error
 }
 
 func (a *app) restoreBotBackup(botID string) (string, error) {
-	root := filepath.Join(a.store.Home, "backups", "bots", botID)
+	if !ValidID(botID) {
+		return "", fmt.Errorf("Bot id %q 不合法", botID)
+	}
+	root, err := containedJoin(a.store.Home, "backups", "bots", botID)
+	if err != nil {
+		return "", err
+	}
 	entries, err := os.ReadDir(root)
 	if err != nil || len(entries) == 0 {
 		return "", fmt.Errorf("Bot %s 沒有備份可以還原", botID)
 	}
 	var dirs []string
 	for _, e := range entries {
-		if e.IsDir() {
+		// Only timestamp-named real directories; symlinks and stray
+		// entries are never restore sources.
+		if e.IsDir() && e.Type()&os.ModeSymlink == 0 && backupNameRe.MatchString(e.Name()) {
 			dirs = append(dirs, e.Name())
 		}
 	}
@@ -1443,8 +1577,14 @@ func (a *app) restoreBotBackup(botID string) (string, error) {
 		return "", fmt.Errorf("Bot %s 沒有備份可以還原", botID)
 	}
 	sort.Strings(dirs)
-	latest := filepath.Join(root, dirs[len(dirs)-1])
-	dst := filepath.Join(a.store.Home, "bots", botID)
+	latest, err := containedJoin(root, dirs[len(dirs)-1])
+	if err != nil {
+		return "", err
+	}
+	dst, err := containedJoin(a.store.Home, "bots", botID)
+	if err != nil {
+		return "", err
+	}
 	// Back up current state first so rollback itself is reversible.
 	if _, err := os.Stat(dst); err == nil {
 		if _, err := a.backupBotDir(botID, dst); err != nil {
@@ -1465,14 +1605,22 @@ func (a *app) restoreBotBackup(botID string) (string, error) {
 }
 
 func (a *app) restoreGroupBackup(groupID string) (string, error) {
-	root := filepath.Join(a.store.Home, "backups", "groups", groupID)
+	if !ValidID(groupID) {
+		return "", fmt.Errorf("群組 id %q 不合法", groupID)
+	}
+	root, err := containedJoin(a.store.Home, "backups", "groups", groupID)
+	if err != nil {
+		return "", err
+	}
 	entries, err := os.ReadDir(root)
 	if err != nil || len(entries) == 0 {
 		return "", fmt.Errorf("群組 %s 沒有備份可以還原", groupID)
 	}
 	var files []string
 	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".yaml") {
+		if e.Type()&os.ModeSymlink == 0 &&
+			backupNameRe.MatchString(strings.TrimSuffix(e.Name(), ".yaml")) &&
+			strings.HasSuffix(e.Name(), ".yaml") {
 			files = append(files, e.Name())
 		}
 	}
@@ -1485,11 +1633,22 @@ func (a *app) restoreGroupBackup(groupID string) (string, error) {
 		// no current file to back up; continue
 		_ = err
 	}
-	data, err := os.ReadFile(filepath.Join(root, latest))
+	srcPath, err := containedJoin(root, latest)
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(a.store.Home, "groups", groupID+".yaml"), data, 0o644); err != nil {
+	data, err := os.ReadFile(srcPath)
+	if err != nil {
+		return "", err
+	}
+	if _, err := ParseGroupYAML(data); err != nil {
+		return "", fmt.Errorf("備份群組定義驗證失敗，已拒絕還原：%w", err)
+	}
+	dest, err := containedJoin(a.store.Home, "groups", groupID+".yaml")
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(dest, data, 0o600); err != nil {
 		return "", err
 	}
 	a.store.Audit("group.restore-backup", groupID+" from "+latest)
@@ -1623,4 +1782,38 @@ func (a *app) cmdBotImportShare(arg string, flags map[string]string) error {
 		a.printf("👉 使用這個 Bot：herdingcats chat %s \"你好，介紹一下你自己\"", res.FirstBotID)
 	}
 	return nil
+}
+
+// writeSanitizedBotDir renders one Bot through the share sanitizer
+// (allowlist fields only, secrets redacted, no memory) into destDir as
+// bot.yaml/SOUL.md/AGENTS.md/examples.md. Every export path (bot
+// export, team pack, clone-from-share) goes through here so no export
+// can bypass sanitization by copying the raw Bot folder.
+func (a *app) writeSanitizedBotDir(botID, destDir string) ([]Redaction, error) {
+	pack, redactions, err := a.buildSharePack([]string{botID}, "", "")
+	if err != nil {
+		return nil, err
+	}
+	if len(pack.Bots) != 1 {
+		return nil, fmt.Errorf("找不到 Bot %s", botID)
+	}
+	if err := writeSharedBot(destDir, pack.Bots[0], pack.Bots[0].ID, nil); err != nil {
+		return nil, err
+	}
+	return redactions, nil
+}
+
+// writeSanitizedGroupFile renders one group through the sanitizer.
+func (a *app) writeSanitizedGroupFile(groupID, home string) ([]Redaction, error) {
+	pack, redactions, err := a.buildSharePack(nil, groupID, "")
+	if err != nil {
+		return nil, err
+	}
+	if pack.Group == nil {
+		return nil, fmt.Errorf("找不到群組 %s", groupID)
+	}
+	if err := writeSharedGroup(home, pack.Group, pack.Group.ID, nil); err != nil {
+		return nil, err
+	}
+	return redactions, nil
 }

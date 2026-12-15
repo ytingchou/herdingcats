@@ -34,13 +34,13 @@ func botMemoryPath(bot *Bot) string { return filepath.Join(bot.Dir, "MEMORY.md")
 
 // ensureBotMemory creates MEMORY.md + memory/ if missing (idempotent).
 func ensureBotMemory(bot *Bot) error {
-	if err := os.MkdirAll(filepath.Join(bot.Dir, "memory"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(bot.Dir, "memory"), 0o700); err != nil {
 		return err
 	}
 	p := botMemoryPath(bot)
 	if _, err := os.Stat(p); os.IsNotExist(err) {
 		head := fmt.Sprintf("# %s — MEMORY\n\n<!-- 一行一件事。Bot 會在工作前讀相關的記憶；你可以直接編輯這個檔案。 -->\n\n", bot.Name)
-		return os.WriteFile(p, []byte(head), 0o644)
+		return os.WriteFile(p, []byte(head), 0o600)
 	}
 	return nil
 }
@@ -70,8 +70,8 @@ func snapshotMemory(bot *Bot) {
 	if err != nil {
 		return
 	}
-	os.MkdirAll(filepath.Join(bot.Dir, "memory"), 0o755)
-	os.WriteFile(filepath.Join(bot.Dir, "memory", ".undo-MEMORY.md"), data, 0o644)
+	os.MkdirAll(filepath.Join(bot.Dir, "memory"), 0o700)
+	os.WriteFile(filepath.Join(bot.Dir, "memory", ".undo-MEMORY.md"), data, 0o600)
 }
 
 func writeBotMemories(bot *Bot, facts []string) error {
@@ -84,7 +84,7 @@ func writeBotMemories(bot *Bot, facts []string) error {
 	for _, f := range facts {
 		fmt.Fprintf(&b, "- %s\n", strings.ReplaceAll(strings.TrimSpace(f), "\n", " "))
 	}
-	return os.WriteFile(botMemoryPath(bot), []byte(b.String()), 0o644)
+	return os.WriteFile(botMemoryPath(bot), []byte(b.String()), 0o600)
 }
 
 func normalizeFact(s string) string {
@@ -164,10 +164,10 @@ func undoBotMemory(bot *Bot) error {
 		return fmt.Errorf("沒有可還原的記憶變更")
 	}
 	cur, _ := os.ReadFile(botMemoryPath(bot))
-	if err := os.WriteFile(botMemoryPath(bot), prev, 0o644); err != nil {
+	if err := os.WriteFile(botMemoryPath(bot), prev, 0o600); err != nil {
 		return err
 	}
-	return os.WriteFile(undoPath, cur, 0o644)
+	return os.WriteFile(undoPath, cur, 0o600)
 }
 
 func readSoul(bot *Bot) string {
@@ -179,7 +179,7 @@ func writeSoul(bot *Bot, soul string) error {
 	if strings.TrimSpace(soul) == "" {
 		return fmt.Errorf("SOUL 不能是空的（第一段是這個 Bot 的職責）")
 	}
-	return os.WriteFile(filepath.Join(bot.Dir, "SOUL.md"), []byte(soul), 0o644)
+	return os.WriteFile(filepath.Join(bot.Dir, "SOUL.md"), []byte(soul), 0o600)
 }
 
 // memoryContext builds the prompt injection: relevant facts only,
@@ -374,18 +374,20 @@ func (a *app) pendingCandidates(botID string) []*MemoryCandidate {
 }
 
 func (a *app) decideCandidate(id, action, editedFact string) (*MemoryCandidate, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	for _, c := range a.store.State.MemoryCandidates {
 		if c.ID != id {
 			continue
 		}
 		if c.Status != "pending" {
-			return c, fmt.Errorf("這條候選記憶已經處理過了（%s）", c.Status)
+			return deepCopy(c), fmt.Errorf("這條候選記憶已經處理過了（%s）", c.Status)
 		}
 		switch action {
 		case "approve":
 			bot, err := FindBot(a.store.Home, c.BotID)
 			if err != nil {
-				return c, err
+				return deepCopy(c), err
 			}
 			fact := c.Fact
 			if strings.TrimSpace(editedFact) != "" {
@@ -394,7 +396,7 @@ func (a *app) decideCandidate(id, action, editedFact string) (*MemoryCandidate, 
 			}
 			sup, err := addBotMemory(bot, fact)
 			if err != nil {
-				return c, err
+				return deepCopy(c), err
 			}
 			if sup != "" {
 				c.Supersedes = sup
@@ -403,10 +405,10 @@ func (a *app) decideCandidate(id, action, editedFact string) (*MemoryCandidate, 
 		case "reject":
 			c.Status = "rejected"
 		default:
-			return c, fmt.Errorf("action 必須是 approve 或 reject")
+			return deepCopy(c), fmt.Errorf("action 必須是 approve 或 reject")
 		}
 		a.store.Save()
-		return c, nil
+		return deepCopy(c), nil
 	}
 	return nil, fmt.Errorf("找不到候選記憶 %s", id)
 }
@@ -424,14 +426,27 @@ func (a *app) suggestionPriority(kind string, base int) int {
 
 // lookAround scans local state + bound projects (git read-only) + Jira
 // (read-only, only if configured). It writes ONLY suggestion cards.
+// Locking: snapshot inputs under a.mu, scan (git/Jira subprocesses and
+// network) WITHOUT a.mu, then merge results under a.mu. Previously the
+// whole scan ran under a.mu in the trigger loop/briefing refresh and
+// froze every web request behind git/Jira latency. Callers must not
+// hold a.mu. Returns live suggestion pointers (CLI prints them; the
+// web briefing handler uses openSuggestions copies instead).
 func (a *app) lookAround(now time.Time) []*Suggestion {
+	a.mu.Lock()
+	snapProjects := deepCopy(a.store.State.Projects)
+	snapTasks := deepCopy(a.store.State.Tasks)
+	snapInbox := deepCopy(a.store.State.Inbox)
+	snapTriggers := deepCopy(a.store.State.Triggers)
+	prefs := deepCopy(a.store.State.SuggestionPrefs)
+	a.mu.Unlock()
 	var found []*Suggestion
 	add := func(s *Suggestion) {
-		s.Priority = a.suggestionPriority(s.Kind, s.Priority)
+		s.Priority = s.Priority - prefs[s.Kind]*10
 		found = append(found, s)
 	}
 	// Bound projects: stale branches, long-dirty worktrees.
-	for _, p := range a.store.State.Projects {
+	for _, p := range snapProjects {
 		if !p.Git {
 			continue
 		}
@@ -485,7 +500,7 @@ func (a *app) lookAround(now time.Time) []*Suggestion {
 	}
 	// Failed tasks (recent) + flaky hint (same objective failed and completed).
 	byObjective := map[string]map[string]int{}
-	for _, t := range a.store.State.Tasks {
+	for _, t := range snapTasks {
 		if byObjective[t.Objective] == nil {
 			byObjective[t.Objective] = map[string]int{}
 		}
@@ -527,7 +542,7 @@ func (a *app) lookAround(now time.Time) []*Suggestion {
 	// Inbox backlog.
 	open := 0
 	var oldestOpen time.Time
-	for _, it := range a.store.State.Inbox {
+	for _, it := range snapInbox {
 		if it.Status == "open" {
 			open++
 			if oldestOpen.IsZero() || it.CreatedAt.Before(oldestOpen) {
@@ -546,7 +561,7 @@ func (a *app) lookAround(now time.Time) []*Suggestion {
 		})
 	}
 	// Failing triggers.
-	for _, tr := range a.store.State.Triggers {
+	for _, tr := range snapTriggers {
 		if tr.Enabled && tr.LastError != "" {
 			add(&Suggestion{
 				Key: "trigger-failing:" + tr.ID, Kind: "trigger-failing",
@@ -573,6 +588,8 @@ func (a *app) lookAround(now time.Time) []*Suggestion {
 			}
 		}
 	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	// Merge with existing: dedupe by Key, respect dismissed/snoozed/done.
 	existing := map[string]*Suggestion{}
 	for _, s := range a.store.State.Suggestions {
@@ -660,6 +677,8 @@ func (a *app) findSuggestion(id string) *Suggestion {
 // decideSuggestion: dismiss (learns), snooze, or approve (creates task).
 // Approve runs the task synchronously when run=true (CLI); web uses async job.
 func (a *app) decideSuggestion(id, action string) (*Suggestion, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	s := a.findSuggestion(id)
 	if s == nil {
 		return nil, fmt.Errorf("找不到建議 %s", id)
@@ -678,15 +697,17 @@ func (a *app) decideSuggestion(id, action string) (*Suggestion, error) {
 		// caller executes; here just mark done after task creation elsewhere
 		s.Status = "done"
 	default:
-		return s, fmt.Errorf("action 必須是 approve、dismiss 或 snooze")
+		return deepCopy(s), fmt.Errorf("action 必須是 approve、dismiss 或 snooze")
 	}
 	s.UpdatedAt = time.Now()
 	a.store.Save()
-	return s, nil
+	return deepCopy(s), nil
 }
 
 // lookDue reports whether scheduled look-around should run now.
 func (a *app) lookDue(now time.Time) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	g := a.growthSettings()
 	var interval time.Duration
 	switch g.LookFrequency {
@@ -746,7 +767,13 @@ func draftSkillFromTask(bot *Bot, t *Task) *LearnedSkill {
 }
 
 // saveSkill persists (create or update with version history) + SKILL.md file.
+// Locks a.mu itself (reentrant): callers include web handlers holding
+// a.mu, CLI, share import, and tests — previously unlocked callers raced
+// async job goroutines mutating state (TestSkillMiningWebAPI -race).
+// Returns a snapshot, not the live state pointer.
 func (a *app) saveSkill(sk *LearnedSkill) (*LearnedSkill, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	sk.Name = strings.TrimSpace(sk.Name)
 	if sk.Name == "" || strings.TrimSpace(sk.Steps) == "" {
 		return nil, fmt.Errorf("技能需要名稱和步驟")
@@ -798,8 +825,8 @@ func (a *app) saveSkill(sk *LearnedSkill) (*LearnedSkill, error) {
 	}
 	sk.UpdatedAt = now
 	dir := skillDir(a.store.Home, sk.ID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return sk, err
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return deepCopy(sk), err
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 技能：%s\n\n## 什麼時候用\n%s\n\n## 步驟\n%s\n", sk.Name, sk.WhenToUse, sk.Steps)
@@ -828,11 +855,13 @@ func (a *app) saveSkill(sk *LearnedSkill) (*LearnedSkill, error) {
 			fmt.Fprintf(&b, "- {{%s}} %s\n", in.Name, in.Label)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(b.String()), 0o644); err != nil {
-		return sk, err
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(b.String()), 0o600); err != nil {
+		return deepCopy(sk), err
 	}
-	a.store.Save()
-	return sk, nil
+	if err := a.store.Save(); err != nil {
+		return deepCopy(sk), err
+	}
+	return deepCopy(sk), nil
 }
 
 // matchSkills suggests skills relevant to a free-text ask.
@@ -911,14 +940,20 @@ func (a *app) runSkill(sk *LearnedSkill, botID string, inputs map[string]string,
 	t, runErr := a.executeTaskOpts(bot, prompt, nil, "", execOptions{
 		forceDemo: forceDemo, source: "skill", useCurrentProject: true,
 	})
-	sk.Runs++
-	sk.LastUsedAt = time.Now()
-	if runErr == nil && t != nil && t.Status == "Completed" {
-		sk.Success++
-	} else {
-		sk.Failure++
+	a.mu.Lock()
+	live := a.findSkill(sk.ID) // sk may be a snapshot; stats belong on live state
+	if live == nil {
+		live = sk
 	}
-	sk.UpdatedAt = time.Now()
+	live.Runs++
+	live.LastUsedAt = time.Now()
+	if runErr == nil && t != nil && t.Status == "Completed" {
+		live.Success++
+	} else {
+		live.Failure++
+	}
+	live.UpdatedAt = time.Now()
 	a.store.Save()
+	a.mu.Unlock()
 	return t, runErr
 }

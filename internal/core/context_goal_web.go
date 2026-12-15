@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path string) {
@@ -34,9 +35,21 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 			g.TimeLimitMin = body.TimeLimitMin
 			g.StartedAt = g.CreatedAt // renewed below in runGoal if zero-ish; keep simple
 		}
+		goalSnap := deepCopy(g)
 		a.mu.Unlock()
-		a.spawn(func() { _ = a.runGoal(g, false) })
-		writeJSON(w, 200, map[string]any{"ok": true, "goal": g, "message": "🎯 目標開始執行，只在需要你決定時才會找你"})
+		if !a.spawn(func() { _ = a.runGoal(g, false) }) {
+			a.mu.Lock()
+			if g.Status == "running" || g.Status == "draft" {
+				g.Status = "paused"
+				g.Note = "程式正在關閉，目標未開始；重新開啟後可續跑"
+				g.UpdatedAt = time.Now()
+				a.store.Save()
+			}
+			a.mu.Unlock()
+			writeJSON(w, 503, map[string]any{"error": "程式正在關閉，目標未開始"})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "goal": goalSnap, "message": "🎯 目標開始執行，只在需要你決定時才會找你"})
 		return
 	}
 
@@ -113,7 +126,7 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 		if goals == nil {
 			goals = []*Goal{}
 		}
-		writeJSON(w, 200, goals)
+		writeJSON(w, 200, deepCopy(goals))
 	case path == "goals" && r.Method == "POST":
 		var body struct {
 			Outcome      string `json:"outcome"`
@@ -137,7 +150,7 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 		}
 		g := a.createGoal(body.Outcome, body.Bot, body.Group, body.Project,
 			body.BudgetTokens, body.TimeLimitMin, body.Criteria, body.EvidenceCmd)
-		writeJSON(w, 200, map[string]any{"ok": true, "goal": g,
+		writeJSON(w, 200, map[string]any{"ok": true, "goal": deepCopy(g),
 			"message": "🎯 目標草稿好了，確認驗收條件後按開始"})
 	case len(parts) == 2 && parts[0] == "goals" && r.Method == "GET":
 		g := a.findGoal(parts[1])
@@ -145,7 +158,7 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 			writeJSON(w, 404, map[string]any{"error": "找不到這個目標"})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"goal": g, "report": goalReport(g)})
+		writeJSON(w, 200, map[string]any{"goal": deepCopy(g), "report": goalReport(g)})
 	case len(parts) == 3 && parts[0] == "goals" && r.Method == "POST":
 		g := a.findGoal(parts[1])
 		if g == nil {
@@ -190,7 +203,7 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 			return
 		}
 		a.store.Save()
-		writeJSON(w, 200, map[string]any{"ok": true, "goal": g, "report": goalReport(g)})
+		writeJSON(w, 200, map[string]any{"ok": true, "goal": deepCopy(g), "report": goalReport(g)})
 	case len(parts) == 4 && parts[0] == "goals" && parts[2] == "confirm" && r.Method == "POST":
 		g := a.findGoal(parts[1])
 		if g == nil {
@@ -224,7 +237,7 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 		}
 		g.Report = goalReport(g)
 		a.store.Save()
-		writeJSON(w, 200, map[string]any{"ok": true, "goal": g, "report": g.Report})
+		writeJSON(w, 200, map[string]any{"ok": true, "goal": deepCopy(g), "report": g.Report})
 	default:
 		writeJSON(w, 404, map[string]any{"error": "未知路徑"})
 	}

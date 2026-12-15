@@ -6,9 +6,9 @@ package core
 
 import (
 	"encoding/json"
-	"strconv"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -38,9 +38,7 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 		ws.briefingMu.Unlock()
 		if stale {
 			started := a.spawn(func() {
-				a.mu.Lock()
-				a.lookAround(time.Now())
-				a.mu.Unlock()
+				a.lookAround(time.Now()) // scans unlocked, merges under a.mu
 				ws.briefingMu.Lock()
 				ws.briefingAt = time.Now()
 				ws.briefingRun = false
@@ -81,7 +79,7 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 			writeJSON(w, 400, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"ok": true, "candidate": c})
+		writeJSON(w, 200, map[string]any{"ok": true, "candidate": deepCopy(c)})
 	case len(parts) == 4 && parts[0] == "growth" && parts[1] == "suggestions" && r.Method == "POST":
 		// dismiss | snooze (approve goes through growthExecAPI)
 		s, err := a.decideSuggestion(parts[2], parts[3])
@@ -89,7 +87,7 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 			writeJSON(w, 400, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"ok": true, "suggestion": s})
+		writeJSON(w, 200, map[string]any{"ok": true, "suggestion": deepCopy(s)})
 	case path == "growth/feedback" && r.Method == "POST":
 		var body struct {
 			Bot        string `json:"bot"`
@@ -129,7 +127,7 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 			g.QuietStart, g.QuietEnd, g.QuietSet = *body.QuietStart, *body.QuietEnd, true
 		}
 		a.store.Save()
-		writeJSON(w, 200, map[string]any{"ok": true, "settings": g})
+		writeJSON(w, 200, map[string]any{"ok": true, "settings": deepCopy(g)})
 	case len(parts) >= 3 && parts[0] == "bots" && parts[2] == "growth":
 		ws.botGrowthAPI(w, r, parts)
 	case path == "skills" && r.Method == "GET":
@@ -140,9 +138,9 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 				skills = append(skills, sk)
 			}
 		}
-		writeJSON(w, 200, skills)
+		writeJSON(w, 200, deepCopy(skills))
 	case path == "skills/match" && r.Method == "GET":
-		writeJSON(w, 200, a.matchSkills(r.URL.Query().Get("text")))
+		writeJSON(w, 200, deepCopy(a.matchSkills(r.URL.Query().Get("text"))))
 	case path == "skills/teach" && r.Method == "POST":
 		var body struct {
 			TaskID string `json:"task_id"`
@@ -186,7 +184,7 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 		writeJSON(w, 200, map[string]any{"ok": true})
 	case path == "skills/capture/status" && r.Method == "GET":
 		c := a.activeCapture(r.URL.Query().Get("bot"))
-		writeJSON(w, 200, map[string]any{"active": c != nil, "capture": c})
+		writeJSON(w, 200, map[string]any{"active": c != nil, "capture": deepCopy(c)})
 	case path == "skills/capture/start" && r.Method == "POST":
 		var body struct {
 			Bot   string `json:"bot"`
@@ -198,7 +196,7 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 			return
 		}
 		c := a.startCapture(body.Bot, body.Label)
-		writeJSON(w, 200, map[string]any{"ok": true, "capture": c,
+		writeJSON(w, 200, map[string]any{"ok": true, "capture": deepCopy(c),
 			"message": "🔴 錄製中：自然地跟 Bot 做完這件事，糾正也會被記成陷阱。完成後按停止。"})
 	case path == "skills/capture/stop" && r.Method == "POST":
 		var body struct {
@@ -207,11 +205,11 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 		decodeBody(r, &body)
 		c, draft, err := a.stopCapture(body.Bot)
 		if err != nil {
-			writeJSON(w, 400, map[string]any{"error": err.Error(), "capture": c})
+			writeJSON(w, 400, map[string]any{"error": err.Error(), "capture": deepCopy(c)})
 			return
 		}
 		similar, score, diff := a.similarSkill(draft)
-		writeJSON(w, 200, map[string]any{"ok": true, "capture": c, "draft": draft,
+		writeJSON(w, 200, map[string]any{"ok": true, "capture": deepCopy(c), "draft": draft,
 			"similar": similar, "similar_score": score, "diff": diff})
 	case path == "skills/merge" && r.Method == "POST":
 		var body struct {
@@ -459,6 +457,10 @@ func (ws *webServer) growthExecAPI(w http.ResponseWriter, r *http.Request, path 
 		decodeBody(r, &body)
 		a.mu.Lock()
 		sk := a.findSkill(parts[1])
+		var skSnap *LearnedSkill
+		if sk != nil {
+			skSnap = deepCopy(sk)
+		}
 		a.mu.Unlock()
 		if sk == nil {
 			writeJSON(w, 404, map[string]any{"error": "找不到這個技能"})
@@ -466,7 +468,12 @@ func (ws *webServer) growthExecAPI(w http.ResponseWriter, r *http.Request, path 
 		}
 		// Async: return immediately, skill runs in background; result
 		// lands in tasks/home. Never block the request on a Pi run.
-		a.spawn(func() { _, _ = a.runSkill(sk, body.Bot, body.Inputs, false) })
+		// Stats are recorded on the live skill inside runSkill via ID
+		// lookup under a.mu; the snapshot carries the prompt fields.
+		if !a.spawn(func() { _, _ = a.runSkill(skSnap, body.Bot, body.Inputs, false) }) {
+			writeJSON(w, 503, map[string]any{"error": "程式正在關閉，技能未開始執行"})
+			return
+		}
 		writeJSON(w, 202, map[string]any{"ok": true, "accepted": true,
 			"message": "🎓 技能執行中，完成後在首頁/任務看結果"})
 		return

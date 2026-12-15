@@ -5,12 +5,14 @@ package core
 // loop, @mention handoff, needs-you inbox, agent race.
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,9 +20,28 @@ import (
 
 // ---------- Git helpers ----------
 
+// gitTimeout bounds every git subprocess: a hung git (network FS,
+// credential prompt, huge repo) must not freeze trigger polling, the
+// briefing look-around, or a web request forever.
+func gitTimeout() time.Duration {
+	if v := os.Getenv("HERDINGCATS_GIT_TIMEOUT_SEC"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return time.Duration(n) * time.Second
+		}
+	}
+	return 30 * time.Second
+}
+
 func gitRun(dir string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout())
+	defer cancel()
 	full := append([]string{"-C", dir}, args...)
-	out, err := exec.Command("git", full...).CombinedOutput()
+	cmd := exec.CommandContext(ctx, "git", full...)
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		return strings.TrimSpace(string(out)), fmt.Errorf("git %s: 逾時（%s），已中止", strings.Join(args, " "), gitTimeout())
+	}
 	if err != nil {
 		return strings.TrimSpace(string(out)), fmt.Errorf("git %s: %s", strings.Join(args, " "), strings.TrimSpace(string(out)))
 	}

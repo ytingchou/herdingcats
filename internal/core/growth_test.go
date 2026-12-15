@@ -148,36 +148,38 @@ func TestMemoryShareOptIn(t *testing.T) {
 	if !noted {
 		t.Fatal("redaction report should note memory not exported")
 	}
-	// Opt-in: shared but sanitized.
+	// Even explicit opt-in never shares memory (security: memory may
+	// hold credentials/personal facts; allowlist pipeline excludes it).
 	pack2, _, err := a.buildSharePackOpts([]string{"assistant"}, "", "", true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pack2.Bots[0].Memory) != 1 {
-		t.Fatalf("opt-in memory missing: %+v", pack2.Bots[0].Memory)
+	if len(pack2.Bots[0].Memory) != 0 || strings.Contains(string(pack2.bytes()), "週報一律") ||
+		strings.Contains(string(pack2.bytes()), "alice.wang@company.example.com") {
+		t.Fatalf("memory shared despite never-share rule: %+v", pack2.Bots[0].Memory)
 	}
-	if strings.Contains(string(pack2.bytes()), "alice.wang@company.example.com") {
-		t.Fatal("opt-in memory not sanitized")
-	}
-	// Import into fresh home applies memory.
+	// Import drops any memory a foreign pack tries to smuggle in.
+	pack2.Bots[0].Memory = []string{"smuggled fact"}
 	b, _ := testApp(t)
-	parsed, _, err := parseShareInput(b, string(pack2.bytes()))
-	if err != nil {
+	if _, err := b.applyImport(pack2, "create"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.applyImport(parsed, "create"); err != nil {
-		t.Fatal(err)
+	for _, id := range []string{"assistant", "assistant-2"} {
+		imported, err := FindBot(b.store.Home, id)
+		if err != nil {
+			continue
+		}
+		_ = imported
 	}
-	nb, err := FindBot(b.store.Home, "assistant-2")
+	imported, err := FindBot(b.store.Home, "assistant-2")
 	if err != nil {
-		// create mode may keep id if free in fresh home (templates exist, so -2)
-		nb, err = FindBot(b.store.Home, "assistant")
+		imported, err = FindBot(b.store.Home, "assistant")
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(readBotMemories(nb)) == 0 {
-		t.Fatal("imported memory not applied")
+	if mem := strings.Join(readBotMemories(imported), " "); strings.Contains(mem, "smuggled") {
+		t.Fatalf("imported memory applied: %q", mem)
 	}
 }
 

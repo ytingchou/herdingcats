@@ -27,7 +27,7 @@ func (a *app) cmdDoctor(args []string) error {
 		"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
 		"key_set": liteKeySet, "key_masked": maskKey(liteKey)}
 	if doctorFlags["online"] == "true" && cfg.Configured() {
-		if models, err := fetchLiteLLMModels(cfg.BaseURL, a.resolveSetupKey(""), cfg.InsecureSkipVerify); err != nil {
+		if models, err := fetchLiteLLMModels(cfg.BaseURL, a.resolveSetupKey("", cfg.BaseURL), cfg.InsecureSkipVerify); err != nil {
 			liteReport["online"] = false
 			liteReport["online_error"] = redactExact(err.Error(), liteKey)
 		} else {
@@ -280,6 +280,40 @@ func (a *app) cmdHost(args []string) error {
 
 // --- Git-native registry ---
 
+// validateGitSource rejects git transport tricks: ext::/fd:: run local
+// commands, leading-dash sources parse as options (--upload-pack=…).
+// Only plain URLs, scp-like SSH, and local paths are accepted.
+func validateGitSource(source string) error {
+	src := strings.TrimSpace(source)
+	if src == "" || src != source {
+		return fmt.Errorf("registry 來源不合法")
+	}
+	if strings.HasPrefix(src, "-") {
+		return fmt.Errorf("registry 來源不能以 - 開頭（會被 git 當成選項）")
+	}
+	lower := strings.ToLower(src)
+	if strings.Contains(lower, "::") {
+		return fmt.Errorf("registry 來源含 :: 傳輸語法（ext::/fd:: 可執行本機指令），已拒絕")
+	}
+	for _, bad := range []string{"--upload-pack", "--receive-pack", "--config", "--exec", "-c "} {
+		if strings.Contains(lower, bad) {
+			return fmt.Errorf("registry 來源含危險 git 選項 %s，已拒絕", bad)
+		}
+	}
+	if strings.ContainsAny(src, " \t\r\n") {
+		return fmt.Errorf("registry 來源不能含空白")
+	}
+	if strings.Contains(src, "://") {
+		scheme := lower[:strings.Index(lower, "://")]
+		switch scheme {
+		case "https", "http", "ssh", "git":
+		default:
+			return fmt.Errorf("registry 來源 scheme %q 不支援（只接受 https/http/ssh/git、git@host:path 或本機路徑）", scheme)
+		}
+	}
+	return nil
+}
+
 func (a *app) cmdRegistry(args []string) error {
 	if len(args) == 0 {
 		return usageErr("registry add|list|search|sync")
@@ -291,6 +325,12 @@ func (a *app) cmdRegistry(args []string) error {
 			return usageErr("registry add <name> <local-path-or-git-url>")
 		}
 		name, source := pos[0], pos[1]
+		if !ValidID(name) {
+			return fmt.Errorf("registry 名稱 %q 不合法：小寫英數開頭，含 - _，最長 41 字", name)
+		}
+		if err := validateGitSource(source); err != nil {
+			return err
+		}
 		for _, r := range a.store.State.Registries {
 			if r.Name == name {
 				return fmt.Errorf("registry %q already exists", name)
@@ -302,16 +342,21 @@ func (a *app) cmdRegistry(args []string) error {
 			reg.Type, reg.Path = "local", abs
 		} else {
 			reg.Type = "git"
-			reg.Path = filepath.Join(a.store.Home, "registries", name)
-			a.printf("cloning %s -> %s (system git; your SSH/HTTPS credentials are reused, none stored)", source, reg.Path)
-			cmd := exec.Command("git", "clone", "--depth", "1", source, reg.Path)
+			regPath, cerr := containedJoin(a.store.Home, "registries", name)
+			if cerr != nil {
+				return cerr
+			}
+			reg.Path = regPath
+			a.printf("cloning %s -> %s (system git; your SSH/HTTPS credentials are reused, none stored)", redactURLForDisplay(source), reg.Path)
+			cmd := exec.Command("git", "-c", "protocol.ext.allow=never", "-c", "protocol.fd.allow=never",
+				"clone", "--depth", "1", "--", source, reg.Path)
 			cmd.Stdout, cmd.Stderr = a.out, a.errw
 			if err := cmd.Run(); err != nil {
 				return fmt.Errorf("git clone failed: %w", err)
 			}
 		}
 		a.store.State.Registries = append(a.store.State.Registries, reg)
-		a.store.Audit("registry.add", name+" "+source)
+		a.store.Audit("registry.add", name+" "+redactURLForDisplay(source))
 		a.store.Save()
 		bots := scanRegistryBots(reg.Path)
 		a.printf("added registry %s (%s) with %d bots; no scripts were executed", name, reg.Type, len(bots))
@@ -359,7 +404,15 @@ func (a *app) cmdRegistry(args []string) error {
 				continue
 			}
 			if r.Type == "git" {
-				cmd := exec.Command("git", "-C", r.Path, "pull", "--ff-only")
+				if !ValidID(r.Name) {
+					return fmt.Errorf("registry 名稱 %q 不合法，拒絕 sync", r.Name)
+				}
+				want, cerr := containedJoin(a.store.Home, "registries", r.Name)
+				if cerr != nil || filepath.Clean(r.Path) != want {
+					return fmt.Errorf("registry %s 路徑不在 registries 目錄內，拒絕 sync", r.Name)
+				}
+				cmd := exec.Command("git", "-c", "protocol.ext.allow=never", "-c", "protocol.fd.allow=never",
+					"-C", r.Path, "pull", "--ff-only")
 				out, err := cmd.CombinedOutput()
 				a.printf("%s: %s", r.Name, strings.TrimSpace(string(out)))
 				if err != nil {
@@ -406,8 +459,8 @@ func scanRegistryBots(root string) []*Bot {
 
 func (a *app) botInstall(spec string) error {
 	parts := strings.SplitN(spec, "/", 2)
-	if len(parts) != 2 {
-		return usageErr("bot install <registry>/<bot-id>")
+	if len(parts) != 2 || !ValidID(parts[0]) || !ValidID(parts[1]) {
+		return usageErr("bot install <registry>/<bot-id>（名稱需為合法 id）")
 	}
 	for _, r := range a.store.State.Registries {
 		if r.Name != parts[0] {
@@ -419,18 +472,24 @@ func (a *app) botInstall(spec string) error {
 				a.printf("  skills: %s", strings.Join(b.Skills, ", "))
 				a.printf("  required capabilities: %s", strings.Join(b.Capabilities, ", "))
 				a.printf("  permissions: %v", b.Permissions)
-				dst := filepath.Join(a.store.Home, "bots", b.ID)
+				if !ValidID(b.ID) {
+					return fmt.Errorf("registry 裡的 bot id %q 不合法", b.ID)
+				}
+				dst, cerr := containedJoin(a.store.Home, "bots", b.ID)
+				if cerr != nil {
+					return cerr
+				}
 				if _, err := os.Stat(dst); err == nil {
 					return fmt.Errorf("bot %q already installed; remove it first or clone under a new id", b.ID)
 				}
-				if err := CopyDir(b.Dir, dst); err != nil {
+				if err := copyBotDirAllowlist(b.Dir, dst); err != nil {
 					return err
 				}
 				// lock file entry
 				lock := filepath.Join(a.store.Home, "herdingcats.lock")
-				f, _ := os.OpenFile(lock, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+				f, _ := os.OpenFile(lock, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 				if f != nil {
-					fmt.Fprintf(f, "%s %s %s %s\n", b.ID, b.Version, r.Name, r.Source)
+					fmt.Fprintf(f, "%s %s %s %s\n", b.ID, b.Version, r.Name, redactURLForDisplay(r.Source))
 					f.Close()
 				}
 				a.store.Audit("bot.install", spec)
@@ -557,28 +616,43 @@ func (a *app) cmdSchedule(args []string) error {
 
 // runSchedule executes a schedule once, preventing duplicate (schedule, slot).
 func (a *app) runSchedule(s *Schedule, slot string) error {
+	a.mu.Lock()
 	execRec := &Execution{ID: a.store.NextID("exec"), ScheduleID: s.ID, ScheduledFor: slot, Status: "running", CreatedAt: time.Now()}
 	if !a.store.TryRecordExecution(execRec) {
+		a.mu.Unlock()
 		a.printf("duplicate execution prevented for schedule %s slot %s", s.ID, slot)
 		return nil
 	}
-	bot, err := FindBot(a.store.Home, s.BotID)
+	botID, prompt := s.BotID, s.Prompt
+	a.store.Save()
+	a.mu.Unlock()
+	bot, err := FindBot(a.store.Home, botID)
 	if err != nil {
+		a.mu.Lock()
 		execRec.Status = "failed"
 		a.store.Save()
+		a.mu.Unlock()
 		return err
 	}
-	t, err := a.executeTaskOpts(bot, s.Prompt, nil, "", execOptions{source: "schedule"})
-	execRec.TaskID = t.ID
+	t, err := a.executeTaskOpts(bot, prompt, nil, "", execOptions{source: "schedule"})
+	a.mu.Lock()
+	if t != nil {
+		execRec.TaskID = t.ID
+	}
 	if err != nil {
 		execRec.Status = "failed"
 	} else {
 		execRec.Status = "completed"
 	}
 	s.LastRun = time.Now()
-	a.store.Audit("schedule.run", s.ID+" slot="+slot+" task="+t.ID)
+	taskID, taskStatus := "", ""
+	if t != nil {
+		taskID, taskStatus = t.ID, t.Status
+	}
+	a.store.Audit("schedule.run", s.ID+" slot="+slot+" task="+taskID)
 	a.store.Save()
-	a.printf("schedule %s ran: task %s [%s]", s.ID, t.ID, t.Status)
+	a.mu.Unlock()
+	a.printf("schedule %s ran: task %s [%s]", s.ID, taskID, taskStatus)
 	return err
 }
 
@@ -591,10 +665,21 @@ func (a *app) cmdDaemon(args []string) error {
 			interval = time.Duration(n) * time.Second
 		}
 	}
+	defer a.shutdownBackground()
+	sig, stopSig := interruptChan()
+	defer stopSig()
 	a.printf("HerdingCats daemon ticking every %s (Ctrl+C to stop). Schedules are deterministic; no LLM runs while waiting.", interval)
 	for {
+		a.refreshExternal() // pick up CLI pause/create without dropping in-memory work
 		now := time.Now()
 		ran := 0
+		type dueSchedule struct {
+			s    *Schedule
+			slot string
+		}
+		var due []dueSchedule
+		var duePatrols []*Patrol
+		a.mu.Lock()
 		for _, s := range a.store.State.Schedules {
 			if !s.Enabled || s.NextRun.IsZero() || s.NextRun.After(now) {
 				continue
@@ -607,16 +692,24 @@ func (a *app) cmdDaemon(args []string) error {
 			}
 			loc, _ := LoadTZ(s.Timezone)
 			s.NextRun = c.Next(now, loc)
+			due = append(due, dueSchedule{s, slot})
+		}
+		if len(due) > 0 {
 			a.store.Save()
-			if err := a.runSchedule(s, slot); err != nil {
+		}
+		for _, p := range a.store.State.Patrols {
+			if p.Enabled && !p.NextRun.IsZero() && !p.NextRun.After(now) {
+				duePatrols = append(duePatrols, p)
+			}
+		}
+		a.mu.Unlock()
+		for _, d := range due {
+			if err := a.runSchedule(d.s, d.slot); err != nil {
 				fmt.Fprintln(a.errw, "schedule error:", err)
 			}
 			ran++
 		}
-		for _, p := range a.store.State.Patrols {
-			if !p.Enabled || p.NextRun.IsZero() || p.NextRun.After(now) {
-				continue
-			}
+		for _, p := range duePatrols {
 			run := a.runPatrol(p, false)
 			if run.Result != "ok" {
 				a.printf("patrol %s: %s — %s", p.Name, run.Result, run.Detail)
@@ -631,10 +724,11 @@ func (a *app) cmdDaemon(args []string) error {
 			a.printf("daemon --once: ran %d due schedule(s)/patrol(s)/trigger(s)", ran)
 			return nil
 		}
-		time.Sleep(interval)
-		// reload state so CLI changes (pause/create) are picked up
-		if fresh, err := OpenStore(); err == nil {
-			a.store.State = fresh.State
+		select {
+		case <-sig:
+			a.printf("收到停止訊號，等待進行中的工作結束…")
+			return nil
+		case <-time.After(interval):
 		}
 	}
 }

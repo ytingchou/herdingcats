@@ -20,6 +20,7 @@ package core
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -466,16 +467,38 @@ type packFile struct {
 }
 
 func (a *app) exportPack(kind, name string) (packFile, error) {
+	// Name becomes a filesystem path (mod/layout) or lookup key: it must
+	// be a plain identifier, never a traversal payload. Theme names are
+	// display names, so they only need to be non-empty/plain text.
+	switch kind {
+	case "mod", "layout":
+		if !layoutNameRe.MatchString(name) {
+			return packFile{}, fmt.Errorf("名稱 %q 不合法：只能小寫英數開頭，含 - _，最長 41 字", name)
+		}
+	case "theme":
+		if strings.TrimSpace(name) == "" || plainTextProblem("name", name) != "" ||
+			strings.ContainsAny(name, "/\\") {
+			return packFile{}, fmt.Errorf("主題名稱 %q 不合法", name)
+		}
+	}
 	switch kind {
 	case "mod":
-		m, js, problems, _ := checkMod(filepath.Join(modsDir(a.store.Home), name))
+		modDir, cerr := containedJoin(modsDir(a.store.Home), name)
+		if cerr != nil {
+			return packFile{}, cerr
+		}
+		m, js, problems, _ := checkMod(modDir)
 		if len(problems) > 0 {
 			return packFile{}, fmt.Errorf("mod %s 有問題，修好再匯出：%s", name, strings.Join(problems, "；"))
 		}
 		return packFile{Format: "herdingcats-pack", Kind: "mod", Name: name,
 			Manifest: &m, Files: map[string]string{"main.js": js}}, nil
 	case "layout":
-		raw, err := os.ReadFile(filepath.Join(layoutsDir(a.store.Home), name+".json"))
+		layoutPath, cerr := containedJoin(layoutsDir(a.store.Home), name+".json")
+		if cerr != nil {
+			return packFile{}, cerr
+		}
+		raw, err := os.ReadFile(layoutPath)
 		if err != nil {
 			return packFile{}, fmt.Errorf("找不到版面 %s", name)
 		}
@@ -517,11 +540,7 @@ func auditPack(p packFile) ([]string, []string) {
 			problems = append(problems, "mod pack 缺少 files[\"main.js\"]")
 		}
 		warnings = append(warnings, auditModJS(js)...)
-		for _, perm := range p.Manifest.Permissions {
-			if strings.HasPrefix(perm, "action:") {
-				warnings = append(warnings, "要求動作權限 "+perm+"（"+modPermissions[perm]+"）")
-			}
-		}
+		warnings = append(warnings, modPermissionWarnings(p.Manifest.Permissions)...)
 	case "layout":
 		if p.Layout == nil {
 			problems = append(problems, "layout pack 缺少 layout")
@@ -586,10 +605,19 @@ func (a *app) installPack(p packFile, source string) (string, []string) {
 
 // fetchPackSource resolves a user-supplied source to pack bytes. Sources:
 // local folder (mod dir / pack dir), local .zip, local .json pack, or an
-// http(s) URL (private GitLab/Azure raw file or zip). External internet is
-// never required; the URL is whatever the user points at inside the
-// company network. Cloud metadata endpoints are refused.
+// http(s) URL (private GitLab/Azure raw file or zip).
+//
+// SSRF policy: public URLs fetch directly. Private/loopback/link-local/
+// metadata addresses are refused unless the user BOTH explicitly
+// confirmed this import AND allowlisted the exact host (per-call
+// allowPrivateHosts, or HERDINGCATS_ALLOW_PRIVATE_HOSTS). Metadata
+// endpoints are always refused. Every redirect target is re-validated
+// and the dialer pins validated IPs (no DNS-rebinding window).
 func fetchPackSource(source string) (packFile, string, error) {
+	return fetchPackSourceOpts(source, nil, false)
+}
+
+func fetchPackSourceOpts(source string, allowPrivateHosts []string, confirmed bool) (packFile, string, error) {
 	source = strings.TrimSpace(source)
 	if source == "" {
 		return packFile{}, "", fmt.Errorf("請給來源：本機資料夾、.zip、pack .json，或私有 GitLab/Azure 網址")
@@ -597,24 +625,35 @@ func fetchPackSource(source string) (packFile, string, error) {
 	if strings.HasPrefix(source, "http://") || strings.HasPrefix(source, "https://") {
 		u, err := url.Parse(source)
 		if err != nil || u.Host == "" {
-			return packFile{}, "", fmt.Errorf("網址不合法：%s", source)
+			return packFile{}, "", fmt.Errorf("網址不合法：%s", redactURLForDisplay(source))
 		}
-		host := strings.ToLower(u.Hostname())
-		if host == "169.254.169.254" || host == "metadata.google.internal" || host == "100.100.100.200" {
-			return packFile{}, "", fmt.Errorf("拒絕雲端 metadata 網址")
+		policy := &ssrfPolicy{
+			allowPrivate: privateHostAllowlist(allowPrivateHosts),
+			confirmed:    confirmed,
 		}
-		client := &http.Client{Timeout: 20 * time.Second}
-		resp, err := client.Get(source)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := policy.checkURL(ctx, source); err != nil {
+			return packFile{}, "", err
+		}
+		req, err := http.NewRequestWithContext(ctx, "GET", source, nil)
 		if err != nil {
-			return packFile{}, "", fmt.Errorf("抓不到 %s：%v（公司 VM 只能連私有 GitLab/Azure，請確認網址在公司網路內）", source, err)
+			return packFile{}, "", err
+		}
+		resp, err := policy.httpClient(20 * time.Second).Do(req)
+		if err != nil {
+			return packFile{}, "", fmt.Errorf("抓不到 %s：%v（公司 VM 只能連私有 GitLab/Azure，請確認網址在公司網路內；私有主機需明確確認並加入 allowlist）", redactURLForDisplay(source), err)
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != 200 {
-			return packFile{}, "", fmt.Errorf("抓 %s 回傳 HTTP %d", source, resp.StatusCode)
+			return packFile{}, "", fmt.Errorf("抓 %s 回傳 HTTP %d", redactURLForDisplay(source), resp.StatusCode)
 		}
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, (4<<20)+1))
 		if err != nil {
 			return packFile{}, "", err
+		}
+		if len(raw) > 4<<20 {
+			return packFile{}, "", fmt.Errorf("pack 超過 4MB 上限")
 		}
 		p, err := parsePackBytes(raw, source)
 		return p, "private-url", err
@@ -640,6 +679,9 @@ func fetchPackSource(source string) (packFile, string, error) {
 		}
 		p, err := parsePackBytes(raw, source)
 		return p, "local", err
+	}
+	if info.Size() > 4<<20 {
+		return packFile{}, "", fmt.Errorf("pack 超過 4MB 上限")
 	}
 	raw, err := os.ReadFile(source)
 	if err != nil {
@@ -678,9 +720,10 @@ func parsePackZip(raw []byte) (packFile, error) {
 	if err != nil {
 		return packFile{}, fmt.Errorf("zip 解析失敗：%v", err)
 	}
-	if len(zr.File) > 50 {
-		return packFile{}, fmt.Errorf("zip 檔案太多（最多 50 個）")
+	if len(zr.File) > maxZipFiles {
+		return packFile{}, fmt.Errorf("zip 檔案太多（最多 %d 個）", maxZipFiles)
 	}
+	remaining := int64(maxZipTotalBytes)
 	files := map[string][]byte{}
 	for _, f := range zr.File {
 		name := filepath.ToSlash(f.Name)
@@ -691,14 +734,14 @@ func parsePackZip(raw []byte) (packFile, error) {
 		if f.FileInfo().IsDir() {
 			continue
 		}
-		if f.UncompressedSize64 > 2<<20 {
-			return packFile{}, fmt.Errorf("zip 內 %s 超過 2MB", f.Name)
+		if f.Mode()&os.ModeSymlink != 0 {
+			return packFile{}, fmt.Errorf("zip 含 symlink：%s", f.Name)
 		}
 		rc, err := f.Open()
 		if err != nil {
 			return packFile{}, err
 		}
-		data, err := io.ReadAll(io.LimitReader(rc, 2<<20))
+		data, err := readZipEntryLimited(rc, &remaining)
 		rc.Close()
 		if err != nil {
 			return packFile{}, err
@@ -725,7 +768,13 @@ func parsePackZip(raw []byte) (packFile, error) {
 
 // importPack is the CLI path: audit first, confirm when risky.
 func (a *app) importPack(source string, yes bool, wantKind string) error {
-	p, srcKind, err := fetchPackSource(source)
+	return a.importPackOpts(source, yes, wantKind, nil)
+}
+
+func (a *app) importPackOpts(source string, yes bool, wantKind string, allowPrivateHosts []string) error {
+	// Private-host fetching needs explicit confirmation (--yes) plus an
+	// allowlisted host; yes doubles as that confirmation.
+	p, srcKind, err := fetchPackSourceOpts(source, allowPrivateHosts, yes)
 	if err != nil {
 		return err
 	}
@@ -811,16 +860,28 @@ func (ws *webServer) galleryAPI(w http.ResponseWriter, r *http.Request, path str
 			"theme": a.currentTheme(), "layout": a.layoutPayload()})
 	case path == "gallery/import" && r.Method == "POST":
 		var body struct {
-			Source  string `json:"source"`
-			Confirm bool   `json:"confirm"`
+			Source           string `json:"source"`
+			Confirm          bool   `json:"confirm"`
+			AllowPrivateHost string `json:"allow_private_host"`
 		}
 		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 			writeJSON(w, 400, map[string]any{"error": "請求格式錯誤"})
 			return
 		}
 		// Fetch outside the lock (private GitLab/Azure may be slow).
-		p, srcKind, err := fetchPackSource(body.Source)
+		var allowHosts []string
+		if body.AllowPrivateHost != "" {
+			allowHosts = []string{body.AllowPrivateHost}
+		}
+		p, srcKind, err := fetchPackSourceOpts(body.Source, allowHosts, body.Confirm)
 		if err != nil {
+			if blocked, ok := err.(*ssrfBlockedError); ok && blocked.Private {
+				writeJSON(w, 200, map[string]any{
+					"needs_private_confirm": true, "host": blocked.Host,
+					"message": "⚠️ " + err.Error(),
+				})
+				return
+			}
 			writeJSON(w, 400, map[string]any{"error": err.Error()})
 			return
 		}
@@ -935,7 +996,7 @@ func (a *app) cmdGallery(args []string) error {
 		if len(pos) < 2 {
 			return usageErr("gallery import <資料夾|.zip|.json|私有GitLab/Azure網址> [--yes]")
 		}
-		return a.importPack(pos[1], flags["yes"] == "true", "")
+		return a.importPackOpts(pos[1], flags["yes"] == "true", "", splitCSVFlag(flags["allow-private-host"]))
 	case "export":
 		if len(pos) < 3 {
 			return usageErr("gallery export <mod|layout|theme> <name>")
