@@ -119,6 +119,7 @@ delegate work to another Bot without you copy-pasting between terminals.
   models, extensions, and skills are inherited; HerdingCats never asks
   you to duplicate credentials, and Bot definitions containing credential
   literals are rejected
+- **Project binding + triggers** — bind a folder, Bots work there (worktree default); file/Jira/git/schedule/webhook auto-dispatch with cooldown/caps/dry-run
 - **Streaming replies + stuck detection** — web chat streams word by
   word (SSE) with plain-language tool progress, elapsed timer, stop
   button, and reload reattach; a quiet Bot triggers a stuck banner with
@@ -399,3 +400,4 @@ added, all rights are reserved by default.
 🐱 *HerdingCats — because your Bots were never going to herd themselves.*
 
 </div>
+

@@ -623,8 +623,12 @@ func (a *app) cmdDaemon(args []string) error {
 			}
 			ran++
 		}
+		for _, r := range a.pollTriggers(now) {
+			a.printf("trigger [%s] %s — %s", r.Status, r.Reason, r.Detail)
+			ran++
+		}
 		if once {
-			a.printf("daemon --once: ran %d due schedule(s)/patrol(s)", ran)
+			a.printf("daemon --once: ran %d due schedule(s)/patrol(s)/trigger(s)", ran)
 			return nil
 		}
 		time.Sleep(interval)

@@ -71,7 +71,11 @@ type Task struct {
 	Error           string         `json:"error,omitempty"`
 	Artifacts       []string       `json:"artifacts,omitempty"`
 	Usage           *Usage         `json:"usage,omitempty"`
-	Source          string         `json:"source,omitempty"` // run|delegate|mention|review|inbox|race|schedule|group
+	Source          string         `json:"source,omitempty"` // run|delegate|mention|review|inbox|race|schedule|group|trigger|web|ask
+	ProjectID       string         `json:"project_id,omitempty"`
+	ProjectName     string         `json:"project_name,omitempty"`
+	ProjectContext  string         `json:"project_context,omitempty"` // truncated conventions injected at runtime
+	WorkDir         string         `json:"work_dir,omitempty"`        // cwd for runtime (worktree or project path)
 	Repo            string         `json:"repo,omitempty"`
 	BaseCommit      string         `json:"base_commit,omitempty"`
 	Branch          string         `json:"branch,omitempty"`
@@ -199,28 +203,32 @@ type Registry struct {
 }
 
 type State struct {
-	Seq         int                  `json:"seq"`
-	Tasks       []*Task              `json:"tasks"`
-	Messages    []*Message           `json:"messages"`
-	Workers     []*Worker            `json:"workers"`
-	Hosts       []*Host              `json:"hosts"`
-	Schedules   []*Schedule          `json:"schedules"`
-	Executions  []*Execution         `json:"executions"`
-	Memories    []*Memory            `json:"memories"`
-	Registries  []*Registry          `json:"registries"`
-	Inbox       []*InboxItem         `json:"inbox,omitempty"`
-	Races       []*Race              `json:"races,omitempty"`
-	Checkpoints []*Checkpoint        `json:"checkpoints,omitempty"`
-	Trust       []*TrustRecord       `json:"trust,omitempty"`
-	Budgets     []*Budget            `json:"budgets,omitempty"`
-	Patrols     []*Patrol            `json:"patrols,omitempty"`
-	PatrolRuns  []*PatrolRun         `json:"patrol_runs,omitempty"`
-	LiteLLM     *LiteLLMConfig       `json:"litellm,omitempty"`      // no key: key lives only in Pi models.json
-	AISource    string               `json:"ai_source,omitempty"`    // existing-pi|litellm
-	ExistingPi  *ExistingPiSelection `json:"existing_pi,omitempty"`  // selection only, no credentials
-	PiDetection *PiDetection         `json:"pi_detection,omitempty"` // credential-free cache
-	Jobs        []*Job               `json:"jobs,omitempty"`         // async streaming jobs (web/CLI)
-	Patience    string               `json:"patience,omitempty"`     // fast|normal|patient (stuck notices)
+	Seq              int                  `json:"seq"`
+	Tasks            []*Task              `json:"tasks"`
+	Messages         []*Message           `json:"messages"`
+	Workers          []*Worker            `json:"workers"`
+	Hosts            []*Host              `json:"hosts"`
+	Schedules        []*Schedule          `json:"schedules"`
+	Executions       []*Execution         `json:"executions"`
+	Memories         []*Memory            `json:"memories"`
+	Registries       []*Registry          `json:"registries"`
+	Inbox            []*InboxItem         `json:"inbox,omitempty"`
+	Races            []*Race              `json:"races,omitempty"`
+	Checkpoints      []*Checkpoint        `json:"checkpoints,omitempty"`
+	Trust            []*TrustRecord       `json:"trust,omitempty"`
+	Budgets          []*Budget            `json:"budgets,omitempty"`
+	Patrols          []*Patrol            `json:"patrols,omitempty"`
+	PatrolRuns       []*PatrolRun         `json:"patrol_runs,omitempty"`
+	LiteLLM          *LiteLLMConfig       `json:"litellm,omitempty"`      // no key: key lives only in Pi models.json
+	AISource         string               `json:"ai_source,omitempty"`    // existing-pi|litellm
+	ExistingPi       *ExistingPiSelection `json:"existing_pi,omitempty"`  // selection only, no credentials
+	PiDetection      *PiDetection         `json:"pi_detection,omitempty"` // credential-free cache
+	Jobs             []*Job               `json:"jobs,omitempty"`         // async streaming jobs (web/CLI)
+	Patience         string               `json:"patience,omitempty"`     // fast|normal|patient (stuck notices)
+	Projects         []*Project           `json:"projects,omitempty"`
+	CurrentProjectID string               `json:"current_project_id,omitempty"`
+	Triggers         []*Trigger           `json:"triggers,omitempty"`
+	TriggerRuns      []*TriggerRun        `json:"trigger_runs,omitempty"`
 }
 
 // Job is one async streaming execution (web chat/ask/group, switch-bot,
@@ -238,6 +246,8 @@ type Job struct {
 	LastProgress string     `json:"last_progress,omitempty"`
 	StuckLevel   string     `json:"stuck_level,omitempty"` // idle|long-tool|long-total
 	ParentJobID  string     `json:"parent_job_id,omitempty"`
+	ProjectID    string     `json:"project_id,omitempty"`
+	ProjectName  string     `json:"project_name,omitempty"`
 	Model        string     `json:"model,omitempty"`
 	Error        string     `json:"error,omitempty"`
 	Mentions     int        `json:"mentions,omitempty"`
@@ -360,4 +370,69 @@ func CanTransition(from, to string) bool {
 		}
 	}
 	return false
+}
+
+// Project is a bound local folder: Bots run with cwd=Path (or an isolated
+// worktree for code-changing tasks in git projects), conventions from
+// AGENTS.md/README are injected truncated, per-project defaults apply.
+type Project struct {
+	ID           string    `json:"id"`
+	Name         string    `json:"name"`
+	Path         string    `json:"path"`
+	Git          bool      `json:"git"`
+	Branch       string    `json:"branch,omitempty"`
+	Dirty        bool      `json:"dirty,omitempty"`
+	Stack        []string  `json:"stack,omitempty"`
+	HasReadme    bool      `json:"has_readme,omitempty"`
+	HasAgents    bool      `json:"has_agents,omitempty"`
+	Pinned       bool      `json:"pinned,omitempty"`
+	DefaultBot   string    `json:"default_bot,omitempty"`
+	DefaultGroup string    `json:"default_group,omitempty"`
+	DefaultModel string    `json:"default_model,omitempty"`
+	Notes        []string  `json:"notes,omitempty"`
+	LastUsedAt   time.Time `json:"last_used_at,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// Trigger fires a Bot/Group task when a condition happens. Default disabled
+// on create/import; budget + trust gates still apply at execution.
+type Trigger struct {
+	ID               string            `json:"id"`
+	Name             string            `json:"name"`
+	Type             string            `json:"type"` // file|schedule|jira|git|webhook
+	ProjectID        string            `json:"project_id,omitempty"`
+	Condition        string            `json:"condition,omitempty"` // glob | JQL | branch | cron summary
+	Include          []string          `json:"include,omitempty"`
+	Exclude          []string          `json:"exclude,omitempty"`
+	Cron             string            `json:"cron,omitempty"`
+	Timezone         string            `json:"timezone,omitempty"`
+	BotID            string            `json:"bot_id,omitempty"`
+	GroupID          string            `json:"group_id,omitempty"`
+	Prompt           string            `json:"prompt"` // template: {{file}} {{ticket}} {{branch}} {{commit}} {{project}} {{event}}
+	Enabled          bool              `json:"enabled"`
+	CooldownSec      int               `json:"cooldown_sec,omitempty"`
+	DebounceSec      int               `json:"debounce_sec,omitempty"`
+	MaxRunsPerDay    int               `json:"max_runs_per_day,omitempty"`
+	NextRun          time.Time         `json:"next_run,omitempty"`
+	LastRunAt        time.Time         `json:"last_run_at,omitempty"`
+	LastResult       string            `json:"last_result,omitempty"`
+	LastError        string            `json:"last_error,omitempty"`
+	Seen             []string          `json:"seen,omitempty"` // jira key+updated / git refs dedupe baseline
+	PendingSince     time.Time         `json:"pending_since,omitempty"`
+	PendingFiles     []string          `json:"pending_files,omitempty"`
+	FileSnapshot     map[string]string `json:"file_snapshot,omitempty"` // persisted file baseline (restart-safe)
+	Baselined        bool              `json:"baselined,omitempty"`
+	WebhookTokenHash string            `json:"webhook_token_hash,omitempty"` // sha256 only; plaintext shown once
+	CreatedAt        time.Time         `json:"created_at"`
+}
+
+type TriggerRun struct {
+	ID        string            `json:"id"`
+	TriggerID string            `json:"trigger_id"`
+	Status    string            `json:"status"` // dry-run|completed|failed|skipped
+	Reason    string            `json:"reason,omitempty"`
+	TaskID    string            `json:"task_id,omitempty"`
+	Detail    string            `json:"detail,omitempty"`
+	Vars      map[string]string `json:"vars,omitempty"`
+	CreatedAt time.Time         `json:"created_at"`
 }

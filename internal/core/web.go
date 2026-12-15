@@ -105,6 +105,7 @@ func (a *app) cmdOpen(args []string) error {
 	}
 	url := fmt.Sprintf("http://%s:%d/?token=%s", displayHost, actualPort, token)
 	a.markInterruptedJobs()
+	a.startTriggerLoop() // triggers run while web UI is open
 	ws := &webServer{app: a, token: token}
 	srv := &http.Server{Handler: ws.handler(), ReadHeaderTimeout: 10 * time.Second}
 	a.printf("🐱 HerdingCats 網頁介面已準備好：")
@@ -170,6 +171,12 @@ type askRequest struct {
 }
 
 func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
+	// Projects/triggers manage their own auth (webhook uses its own token).
+	if pth := strings.TrimPrefix(r.URL.Path, "/api/"); pth == "projects" || strings.HasPrefix(pth, "projects/") ||
+		pth == "triggers" || strings.HasPrefix(pth, "triggers/") || strings.HasPrefix(pth, "webhook/") {
+		ws.projectsTriggersAPI(w, r, pth)
+		return
+	}
 	if !ws.authorized(r) {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 token，請用完整連結開啟"})
 		return
@@ -212,7 +219,22 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			"existing_pi_configured": detectPiFiles().Configured,
 			"demo":                   !(PiCapability().Installed && a.aiConfigured()),
 			"litellm":                func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }(),
-			"patience":               firstNonEmpty(a.store.State.Patience, "normal")})
+			"patience":               firstNonEmpty(a.store.State.Patience, "normal"),
+			"project": func() string {
+				if p := a.currentProject(); p != nil {
+					return p.Name
+				}
+				return ""
+			}(),
+			"triggers_enabled": func() int {
+				n := 0
+				for _, t := range a.store.State.Triggers {
+					if t.Enabled {
+						n++
+					}
+				}
+				return n
+			}()})
 	case path == "bots" && r.Method == "GET":
 		bots, _ := LoadBots(a.store.Home)
 		type row struct {
@@ -310,10 +332,12 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
 			return
 		}
-		opts := execOptions{source: "web", route: "cheap-first"}
-		if cwd, cerr := os.Getwd(); cerr == nil && looksCodeChanging(req.Text) {
-			if top, _, verr := ValidateRepo(cwd); verr == nil {
-				opts.worktree, opts.repo = true, top
+		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true}
+		if a.currentProject() == nil {
+			if cwd, cerr := os.Getwd(); cerr == nil && looksCodeChanging(req.Text) {
+				if top, _, verr := ValidateRepo(cwd); verr == nil {
+					opts.worktree, opts.repo = true, top
+				}
 			}
 		}
 		t, runErr := a.executeTaskOpts(bot, text, nil, groupID, opts)

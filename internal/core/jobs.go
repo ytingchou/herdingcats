@@ -301,6 +301,7 @@ func (a *app) startJob(bot *Bot, objective, groupID, label string, opts execOpti
 		ID: a.store.NextID("job"), TaskID: t.ID, BotID: bot.ID, GroupID: groupID,
 		Label: label, Objective: objective, Status: "running",
 		ParentJobID: parentJobID, Model: opts.modelOverride,
+		ProjectID: t.ProjectID, ProjectName: t.ProjectName,
 		StartedAt: now, UpdatedAt: now, LastProgress: "🤔 思考中…",
 	}
 	a.store.State.Jobs = append(a.store.State.Jobs, job)
@@ -327,7 +328,12 @@ func (a *app) startJob(bot *Bot, objective, groupID, label string, opts execOpti
 	opts.sink = func(se StreamEvent) {
 		a.emit(rt, JobEvent{Type: se.Type, Text: se.Text, Label: se.Label, Tool: se.Tool, Phase: se.Phase})
 	}
-	a.emit(rt, JobEvent{Type: "status", Status: "running", Label: "🤔 " + bot.Name + " 思考中…"})
+	progress := "🤔 " + bot.Name + " 思考中…"
+	if t.ProjectName != "" {
+		progress = "📁 在專案「" + t.ProjectName + "」工作 · " + progress
+	}
+	job.LastProgress = progress
+	a.emit(rt, JobEvent{Type: "status", Status: "running", Label: progress})
 	go a.runJob(rt, bot, t, opts)
 	go a.watchJob(rt)
 	return job, nil
@@ -496,7 +502,7 @@ func (a *app) jobAction(jobID, action, botID, text string) (*Job, error) {
 		if err != nil {
 			return nil, err
 		}
-		opts := execOptions{source: "web", route: "cheap-first"}
+		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true}
 		if action == "cheap" {
 			cheap := a.cheapModelRef()
 			if cheap == "" {
@@ -684,6 +690,21 @@ func (a *app) resolveAskTarget(path string, req askRequest) (bot *Bot, groupID, 
 		}
 		return bot, "", label, err
 	}
+	if proj := a.currentProject(); proj != nil {
+		if proj.DefaultGroup != "" {
+			if g, gerr := FindGroup(a.store.Home, proj.DefaultGroup); gerr == nil {
+				bot, err = FindBot(a.store.Home, g.Coordinator)
+				return bot, g.ID, g.Name + "（專案預設）", err
+			}
+		}
+		if proj.DefaultBot != "" {
+			bot, err = FindBot(a.store.Home, proj.DefaultBot)
+			if bot != nil {
+				return bot, "", bot.Name + "（專案預設）", err
+			}
+			return bot, "", "", err
+		}
+	}
 	rule := routeAsk(req.Text)
 	bot, err = FindBot(a.store.Home, rule.bot)
 	return bot, rule.group, pick(rule.labelZh, rule.labelEn), err
@@ -695,7 +716,7 @@ func jobView(j *Job) map[string]any {
 		"label": j.Label, "objective": j.Objective, "status": j.Status,
 		"partial_text": j.PartialText, "last_progress": j.LastProgress,
 		"stuck_level": j.StuckLevel, "parent_job_id": j.ParentJobID,
-		"model": j.Model, "error": j.Error, "mentions": j.Mentions,
+		"model": j.Model, "project_id": j.ProjectID, "project_name": j.ProjectName, "error": j.Error, "mentions": j.Mentions,
 		"next_seq": j.NextSeq, "events": j.Events,
 		"started_at": j.StartedAt, "updated_at": j.UpdatedAt, "finished_at": j.FinishedAt,
 		"elapsed_seconds": int(time.Since(j.StartedAt).Seconds()),
@@ -728,10 +749,12 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
 			return
 		}
-		opts := execOptions{source: "web", route: "cheap-first"}
-		if cwd, cerr := os.Getwd(); cerr == nil && looksCodeChanging(req.Text) {
-			if top, _, verr := ValidateRepo(cwd); verr == nil {
-				opts.worktree, opts.repo = true, top
+		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true}
+		if a.currentProject() == nil {
+			if cwd, cerr := os.Getwd(); cerr == nil && looksCodeChanging(req.Text) {
+				if top, _, verr := ValidateRepo(cwd); verr == nil {
+					opts.worktree, opts.repo = true, top
+				}
 			}
 		}
 		job, err := a.startJob(bot, text, groupID, label, opts, "")

@@ -33,6 +33,10 @@ herdingcats ask "Jira 有哪些逾期工單？"
 herdingcats ask "產生週報"
 ```
 
+## 📁 專案與 ⚡ 觸發器
+
+綁定專案資料夾後不用每次交代路徑；觸發器讓 Bot 在檔案變更、Jira 新票、Git 新 commit 或排程時間自動做事。詳見 [projects-triggers.zh-TW.md](projects-triggers.zh-TW.md)。
+
 ## 好用的小事
 
 - `herdingcats health` — 一切正常嗎？有沒有需要我處理的？

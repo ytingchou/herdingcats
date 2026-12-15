@@ -63,6 +63,9 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <header>
 <h1>🐱 HerdingCats 貓咪團隊</h1>
 <div id="health">載入中…</div>
+<div id="projectBar" style="margin:10px 0;font-size:19px">📁 目前專案：
+<select id="projectSelect" onchange="useProject(this.value)" style="font-size:19px;padding:8px;border-radius:10px;max-width:60%"></select>
+<button class="secondary" onclick="show('projects')" style="padding:8px 14px;min-height:44px">綁定專案</button></div>
 <div id="welcome" style="display:none">
 <h2>👋 歡迎來到貓咪團隊！先連上公司 AI</h2>
 <div id="setupLead"><b>第一步：連上 AI</b>
@@ -85,6 +88,8 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button id="tab-chat" onclick="show('chat')">💬 對話</button>
 <button id="tab-inbox" onclick="show('inbox')">🔔 需要你</button>
 <button id="tab-tasks" onclick="show('tasks')">📋 任務</button>
+<button id="tab-projects" onclick="show('projects')">📁 專案</button>
+<button id="tab-triggers" onclick="show('triggers')">⚡ 觸發器</button>
 <button id="tab-settings" onclick="show('settings')">⚙️ 設定</button>
 </div>
 </header>
@@ -138,6 +143,37 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <section id="view-inbox" style="display:none"><h2>🔔 需要你決定的事</h2><div id="inboxList"></div></section>
 <section id="view-tasks" style="display:none"><h2>📋 任務</h2><div id="taskList"></div><div id="taskDetail"></div></section>
 
+<section id="view-projects" style="display:none"><h2>📁 專案</h2>
+<div class="hint">綁定專案資料夾後，Bot 自動知道在哪工作、會讀專案規範（AGENTS.md / README），改程式時開隔離 worktree 不碰你的工作目錄。</div>
+<div class="item"><label>專案資料夾路徑</label>
+<input type="text" id="projectPath" placeholder="貼上資料夾路徑，例如 C:\\work\\my-app 或 /home/you/my-app">
+<input type="text" id="projectName" placeholder="專案名稱（選填）">
+<div class="dropzone" id="projectDrop">把資料夾拖到這裡，或把路徑貼到上面（瀏覽器拿不到完整路徑時，請在檔案總管複製路徑再貼上）</div>
+<button class="green" onclick="addProject()">📁 綁定並設為目前專案</button>
+<div id="projectResult"></div></div>
+<div class="cards" id="projectList"></div></section>
+<section id="view-triggers" style="display:none"><h2>⚡ 觸發器</h2>
+<div class="hint">不用開口，事情發生就自動派工。觸發器在<b>網頁介面開著</b>（或 herdingcats watch 執行中）時運作，關閉就停止，不會偷偷常駐。建立後預設停用，先試跑再啟用。</div>
+<div class="chips">
+<button class="chip" onclick="triggerExample('file')">📄 檔案改了就跑測試並回報</button>
+<button class="chip" onclick="triggerExample('jira')">🎫 每天早上整理 Jira</button>
+<button class="chip" onclick="triggerExample('git')">🌿 main 有新 commit 就 review</button></div>
+<div class="item"><label>名稱</label><input type="text" id="trigName" placeholder="例如：改了就跑測試">
+<label>什麼時候觸發</label><select id="trigType" style="font-size:20px;padding:10px;border-radius:12px;width:100%">
+<option value="file">📄 檔案變更</option><option value="schedule">⏰ 排程（cron）</option>
+<option value="jira">🎫 Jira 新票/更新</option><option value="git">🌿 Git 新 commit/分支</option>
+<option value="webhook">🔗 Webhook 通知</option></select>
+<label>條件（檔案：*.go；Jira：JQL；Git：分支名；排程填下面 cron）</label>
+<input type="text" id="trigCondition" placeholder="*.go">
+<label>cron（排程用，例如每天早上 9 點：0 9 * * *）</label>
+<input type="text" id="trigCron" placeholder="0 9 * * 1-5">
+<label>交給哪位 Bot</label><select id="trigBot" style="font-size:20px;padding:10px;border-radius:12px;width:100%"></select>
+<label>任務內容（可用 {{file}} {{ticket}} {{branch}} 變數）</label>
+<textarea id="trigPrompt" placeholder="{{file}} 改了，跑測試並回報結果"></textarea>
+<button class="green" onclick="createTrigger()">⚡ 建立觸發器（預設停用）</button>
+<div id="trigResult"></div></div>
+<div id="triggerList"></div>
+<h3>最近觸發紀錄</h3><div id="triggerHistory"></div></section>
 <section id="view-settings" style="display:none">
 <h2>⚙️ AI 連線設定</h2>
 <div id="setupSummary" class="item">載入中…</div>
@@ -212,10 +248,10 @@ var currentBot='',currentGroup='',attachments=[],botsCache=[];
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':token,'Content-Type':'application/json'},opts.headers||{});
  return fetch('/api/'+path,opts).then(function(r){return r.json()})}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function show(v){['home','chat','inbox','tasks','settings'].forEach(function(x){
+function show(v){['home','chat','inbox','tasks','projects','triggers','settings'].forEach(function(x){
  document.getElementById('view-'+x).style.display=(x===v?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
- if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
+ if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 function loadHealth(){api('health').then(function(h){var el=document.getElementById('health');
  if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
@@ -625,7 +661,71 @@ importDrop.addEventListener('drop',function(e){e.preventDefault();importDrop.sty
 document.getElementById('shareModal').addEventListener('click',function(e){
  if(e.target===this)closeModal()});
 
-loadHealth();loadBots();loadWelcome();reattachJobs();
+function loadProjects(){api('projects').then(function(r){
+ var sel=document.getElementById('projectSelect');
+ sel.innerHTML='<option value="">（未綁定）</option>'+r.projects.map(function(p){
+  return '<option value="'+p.id+'"'+(p.current?' selected':'')+'>'+esc(p.name)+(p.pinned?' 📌':'')+'</option>'}).join('');
+ document.getElementById('projectList').innerHTML=r.projects.length?r.projects.map(function(p){
+  var meta=(p.git?'🌿 Git '+esc(p.branch||'')+(p.dirty?'（有未提交變更）':''):'📁 一般資料夾')+
+   ((p.stack&&p.stack.length)?' · '+esc(p.stack.join('、')):'')+(p.has_agents?' · 有 AGENTS.md':'')+(p.has_readme?' · 有 README':'');
+  return '<div class="card"><div class="name">'+(p.current?'👉 ':'')+esc(p.name)+(p.pinned?' 📌':'')+'</div>'+
+  '<div class="job">'+esc(p.path)+'<br>'+meta+'</div><div class="row">'+
+  '<button onclick="useProject(\''+p.id+'\')">設為目前專案</button>'+
+  '<button class="secondary" onclick="projectAct(\''+p.id+'\',\'pin\')">'+(p.pinned?'取消釘選':'📌 釘選')+'</button>'+
+  '<button class="secondary" onclick="projectNote(\''+p.id+'\')">📝 加筆記</button>'+
+  '<button class="secondary" onclick="projectAct(\''+p.id+'\',\'remove\')">解除綁定</button></div></div>'}).join('')
+ :'<div class="hint">還沒有綁定專案。把專案資料夾路徑貼到上面，按綁定就好。</div>'})}
+function addProject(){var path=document.getElementById('projectPath').value.trim();
+ if(!path){toast('請先貼上專案資料夾路徑');return}
+ api('projects',{method:'POST',body:JSON.stringify({path:path,name:document.getElementById('projectName').value.trim()})})
+ .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}
+  document.getElementById('projectResult').textContent=r.message;loadProjects();toast('✅ '+esc(r.message))})}
+function useProject(id){if(!id)return;api('projects/'+id+'/use',{method:'POST',body:'{}'}).then(function(){loadProjects();loadHealth()})}
+function projectAct(id,act){api('projects/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(){loadProjects()})}
+function projectNote(id){var t=prompt('專案筆記（Bot 之後會看到）：');if(!t)return;
+ api('projects/'+id+'/note',{method:'POST',body:JSON.stringify({note:t})}).then(function(){toast('📝 已記下');loadProjects()})}
+var pd=document.getElementById('projectDrop');
+pd.addEventListener('dragover',function(e){e.preventDefault()});
+pd.addEventListener('drop',function(e){e.preventDefault();
+ var txt=e.dataTransfer.getData('text');
+ if(txt){document.getElementById('projectPath').value=txt.trim();addProject()}
+ else toast('瀏覽器拿不到資料夾完整路徑，請在檔案總管複製路徑後貼到上面欄位')});
+function triggerExample(kind){
+ if(kind==='file'){setTrig('改了就跑測試','file','*.go','','{{file}} 改了，跑測試並回報結果')}
+ if(kind==='jira'){setTrig('早上整理 Jira','schedule','','0 9 * * 1-5','整理我的 Jira 待辦，列出今天最重要的三件')}
+ if(kind==='git'){setTrig('main 新 commit 就 review','git','main','','main 有新 commit {{commit}}，review 這次變更並回報風險')}}
+function setTrig(name,type,cond,cron,prompt){
+ document.getElementById('trigName').value=name;document.getElementById('trigType').value=type;
+ document.getElementById('trigCondition').value=cond;document.getElementById('trigCron').value=cron;
+ document.getElementById('trigPrompt').value=prompt}
+function loadTriggers(){api('triggers').then(function(r){
+ var botSel=document.getElementById('trigBot');
+ if(botsCache.length)botSel.innerHTML=botsCache.map(function(b){
+  return '<option value="'+b.ID+'">'+esc(b.Name)+'（'+b.ID+'）</option>'}).join('');
+ document.getElementById('triggerList').innerHTML=r.triggers.length?r.triggers.map(function(t){
+  return '<div class="item"><b>'+(t.enabled?'▶️':'⏸️')+' '+esc(t.name)+'</b> ['+esc(t.type)+'] → '+esc(t.bot_id||t.group_id)+
+  '<div class="hint">條件：'+esc(t.condition||'（預設）')+' · 冷卻 '+t.cooldown_sec+' 秒 · 每日上限 '+t.max_runs_per_day+' 次'+
+  (t.last_result?' · 上次：'+esc(t.last_result):'')+(t.last_error?' · '+esc(t.last_error):'')+'</div>'+
+  '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+
+  '<button onclick="triggerAct(\''+t.id+'\',\''+(t.enabled?'disable':'enable')+'\')">'+(t.enabled?'⏸️ 停用':'▶️ 啟用')+'</button>'+
+  '<button class="secondary" onclick="triggerAct(\''+t.id+'\',\'test\')">🧪 試跑</button>'+
+  '<button class="secondary" onclick="triggerAct(\''+t.id+'\',\'remove\')">刪除</button></div></div>'}).join('')
+ :'<div class="hint">還沒有觸發器。點上面範例，改一改就能建立。</div>';
+ document.getElementById('triggerHistory').innerHTML=(r.runs||[]).slice().reverse().map(function(x){
+  return '<div class="item">['+esc(x.status)+'] '+esc(x.reason)+' '+esc(x.detail||'')+'</div>'}).join('')||'<div class="hint">還沒有紀錄</div>'})}
+function createTrigger(){var body={name:document.getElementById('trigName').value.trim(),
+ type:document.getElementById('trigType').value,condition:document.getElementById('trigCondition').value.trim(),
+ cron:document.getElementById('trigCron').value.trim(),bot_id:document.getElementById('trigBot').value,
+ prompt:document.getElementById('trigPrompt').value.trim(),enabled:false};
+ api('triggers',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  var msg=r.message;if(r.webhook_token_once)msg+=' Webhook token（只顯示一次）：'+r.webhook_token_once;
+  document.getElementById('trigResult').textContent=msg;loadTriggers();toast('✅ '+esc(r.message))})}
+function triggerAct(id,act){api('triggers/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
+ if(r.error){toast('❌ '+esc(r.error));return}
+ if(r.message)toast('✅ '+esc(r.message));loadTriggers()})}
+
+loadHealth();loadBots();loadWelcome();reattachJobs();loadProjects();
 setInterval(loadHealth,15000);
 </script>
 </body>

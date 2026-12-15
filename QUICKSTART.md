@@ -77,3 +77,5 @@ Everything else (patrols, budget guardrail, retries, memory) is automatic.
 - **Share with colleagues?** Give them the folder: Windows double-clicks `start.bat`, Linux double-clicks `HerdingCats.desktop`.
 
 More: [docs/for-colleagues.md](docs/for-colleagues.md) · [繁體中文](QUICKSTART.zh-TW.md)
+
+**Project binding + triggers**: bind a folder (`herdingcats project add <path>` or the web 📁 tab) and Bots work there automatically (worktree by default for code changes, conventions injected). Triggers (file/schedule/Jira/git/webhook) dispatch Bots automatically with cooldown, daily caps, dry-run and loop protection; they run while the web UI or `herdingcats watch` is open. See [docs/projects-triggers.zh-TW.md](docs/projects-triggers.zh-TW.md).

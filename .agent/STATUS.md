@@ -5,6 +5,14 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Project binding + triggers: project add/list/use/pin/note/default,
+  web header selector + projects tab, git/stack/README/AGENTS detection,
+  cwd + worktree-default + truncated/redacted conventions injection,
+  per-project defaults. Triggers file/schedule/jira/git/webhook with
+  template vars, disabled-by-default, dry-run, cooldown/debounce
+  (persisted baseline+pending, restart-safe), max/day, loop protection,
+  inbox failures; watch + web/daemon polling. Tested with temp git
+  repos, jira fixture, httptest webhook; live Jira/Windows tray unverified.
 - Streaming replies + stuck detection: async web jobs + SSE
   (replay/heartbeat/token), defensive Pi delta/tool parsing, DEMO
   word-by-word streaming, CLI --stream (tty default), watchdog

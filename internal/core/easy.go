@@ -231,6 +231,15 @@ func (a *app) cmdAsk(args []string) error {
 	a.ensureDefaults()
 	question := strings.Join(pos, " ")
 	rule := routeAsk(question)
+	if proj := a.currentProject(); proj != nil && flags["project"] == "" {
+		if proj.DefaultGroup != "" {
+			if g, gerr := FindGroup(a.store.Home, proj.DefaultGroup); gerr == nil {
+				rule = routeRule{bot: g.Coordinator, group: g.ID, labelZh: g.Name + "（專案預設）", labelEn: g.Name}
+			}
+		} else if proj.DefaultBot != "" {
+			rule = routeRule{bot: proj.DefaultBot, labelZh: proj.DefaultBot + "（專案預設）", labelEn: proj.DefaultBot}
+		}
+	}
 	bot, err := FindBot(a.store.Home, rule.bot)
 	if err != nil {
 		return err
@@ -239,16 +248,23 @@ func (a *app) cmdAsk(args []string) error {
 	a.printf("🐱 %s", pick(fmt.Sprintf("交給%s（%s），你不用管 Bot。", label, bot.ID),
 		fmt.Sprintf("Routing to %s (%s) — no Bot management needed.", label, bot.ID)))
 	opts := execOptions{forceDemo: flags["demo"] == "true", source: "ask",
+		projectID: flags["project"], useCurrentProject: flags["no-project"] != "true",
+		noWorktree:  flags["no-worktree"] == "true",
 		evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]),
 		route: firstNonEmpty(flags["route"], "cheap-first")}
 	// auto-worktree when inside a git repo and task looks code-changing
-	if cwd, err := os.Getwd(); err == nil && looksCodeChanging(question) && flags["no-worktree"] != "true" {
-		if top, _, verr := ValidateRepo(cwd); verr == nil {
-			opts.worktree = true
-			opts.repo = top
-			a.printf("🌿 %s", pick("偵測到你在 Git repo 裡，我開一個隔離 worktree 來做，不會碰你的工作目錄。",
-				"You're in a Git repo, so I'll work in an isolated worktree; your checkout stays untouched."))
+	if a.currentProject() == nil {
+		if cwd, err := os.Getwd(); err == nil && looksCodeChanging(question) && flags["no-worktree"] != "true" {
+			if top, _, verr := ValidateRepo(cwd); verr == nil {
+				opts.worktree = true
+				opts.repo = top
+				a.printf("🌿 %s", pick("偵測到你在 Git repo 裡，我開一個隔離 worktree 來做，不會碰你的工作目錄。",
+					"You're in a Git repo, so I'll work in an isolated worktree; your checkout stays untouched."))
+			}
 		}
+	} else if proj := a.currentProject(); proj != nil {
+		a.printf("📁 %s", pick(fmt.Sprintf("在專案「%s」工作（%s）", proj.Name, proj.Path),
+			fmt.Sprintf("Working in project %s (%s)", proj.Name, proj.Path)))
 	}
 	sink, stopStream := a.cliStream(flags)
 	opts.sink = sink

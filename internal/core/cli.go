@@ -26,6 +26,8 @@ type app struct {
 	mu     reentrantMutex
 	jobMu  sync.Mutex
 	jobRTs map[string]*jobRuntime
+	trigMu sync.Mutex
+	trig   *triggerEngine
 }
 
 var boolFlags = map[string]bool{
@@ -36,6 +38,7 @@ var boolFlags = map[string]bool{
 	"insecure": true, "online": true, "use-existing-pi": true,
 	"use-pi-default": true, "refresh": true,
 	"code": true, "all-custom": true, "create": true, "update": true, "stream": true, "no-stream": true,
+	"no-worktree": true, "no-project": true, "enable": true, "current": true, "pin": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -118,6 +121,12 @@ Easy mode (no Bot management needed):
   tour                                     2-minute guided tour (demo, no tokens)
   quickstart [--no-open]                   Colleague 3-step start (opens web UI)
   open [--no-browser] [--lan]              Local web UI (browser, zh-TW, loopback+token)
+  project add <path> [--name X]            綁定專案資料夾（Bot 自動在那工作）
+  project list|use <name>|remove <name>|pin <name>|note <name> "<筆記>"
+  project default [--bot X] [--group Y] [--model Z]   專案預設 Bot/Group/模型
+  trigger add --name X --type file|schedule|jira|git|webhook --bot Y --prompt "..."
+  trigger list|enable <id>|disable <id>|test <id>|history|remove <id>
+  watch [--once] [--interval 2]            跑觸發器監看（檔案/Jira/Git/排程）
 
 Hosts (SSH), registries (Git), schedules, memory:
   host add <name> <ssh-target>|list|doctor <name>|remove <name>
@@ -260,6 +269,12 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdPreset(args)
 	case "health":
 		return a.cmdHealth(args)
+	case "project":
+		return a.cmdProject(args)
+	case "trigger":
+		return a.cmdTrigger(args)
+	case "watch":
+		return a.cmdWatch(args)
 	case "patience":
 		return a.cmdPatience(args)
 	case "share":
@@ -359,17 +374,20 @@ func (a *app) cmdStatus() error {
 
 // execOptions controls one task execution (v0.2: worktree/source/race).
 type execOptions struct {
-	forceDemo     bool
-	worktree      bool
-	repo          string
-	source        string
-	raceID        string
-	evidenceCmd   string
-	waiveEvidence string
-	route         string
-	sink          func(StreamEvent)
-	control       *jobControl
-	modelOverride string
+	forceDemo         bool
+	worktree          bool
+	repo              string
+	source            string
+	raceID            string
+	evidenceCmd       string
+	waiveEvidence     string
+	route             string
+	sink              func(StreamEvent)
+	control           *jobControl
+	modelOverride     string
+	projectID         string // explicit project; empty = current when useCurrentProject
+	useCurrentProject bool
+	noWorktree        bool // opt out of project git worktree default
 }
 
 // runRuntime executes one Bot objective via Pi RPC (cwd = worktree when set)
@@ -409,6 +427,30 @@ func (a *app) runRuntimeStream(bot *Bot, objective, workDir string, forceDemo bo
 // prepareTask creates a Queued task (validating the repo first when a
 // worktree is requested, so an invalid repo fails before any task exists).
 func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID string, opts execOptions) (*Task, error) {
+	// Project binding: explicit project, else current project when the
+	// entry point opted in (ask/chat/web/trigger). Code-changing tasks in
+	// git projects get an isolated worktree by default (opt-out per task).
+	var proj *Project
+	if opts.projectID != "" {
+		proj = a.findProject(opts.projectID)
+		if proj == nil {
+			return nil, fmt.Errorf("找不到專案 %q（project list 看清單）", opts.projectID)
+		}
+	} else if opts.useCurrentProject {
+		proj = a.currentProject()
+	}
+	if proj != nil {
+		a.refreshProject(proj)
+		proj.LastUsedAt = time.Now()
+		if proj.Git && !opts.worktree && !opts.noWorktree && looksCodeChanging(objective) {
+			if _, _, verr := ValidateRepo(proj.Path); verr == nil {
+				opts.worktree, opts.repo = true, proj.Path
+			}
+		}
+		if opts.modelOverride == "" && proj.DefaultModel != "" {
+			opts.modelOverride = proj.DefaultModel
+		}
+	}
 	var repoAbs, base string
 	if opts.worktree {
 		if opts.repo == "" {
@@ -427,6 +469,17 @@ func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID stri
 		CreatedAt: now, UpdatedAt: now, Model: bot.Model,
 		Source: opts.source, RaceID: opts.raceID,
 		EvidenceCmd: opts.evidenceCmd, EvidenceWaiver: opts.waiveEvidence, Route: opts.route,
+	}
+	if proj != nil {
+		t.ProjectID, t.ProjectName = proj.ID, proj.Name
+		t.WorkDir = proj.Path
+		t.ProjectContext = a.projectContext(proj)
+		if proj.Git && t.Repo == "" {
+			t.Repo = proj.Path
+		}
+	}
+	if opts.modelOverride != "" {
+		t.Model = opts.modelOverride
 	}
 	a.applyTrustGate(bot, t, opts.worktree)
 	if parent != nil {
@@ -447,7 +500,9 @@ func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID stri
 	}
 	a.store.State.Tasks = append(a.store.State.Tasks, t)
 	if opts.worktree {
-		if err := a.createWorktree(t, repoAbs, base); err != nil {
+		if err := a.createWorktree(t, repoAbs, base); err == nil {
+			t.WorkDir = t.Worktree
+		} else {
 			t.Error = err.Error()
 			a.store.Transition(t, "Running")
 			a.store.Transition(t, "Failed")
@@ -568,6 +623,9 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 	}
 	started := time.Now()
 	objective := t.Objective
+	if t.ProjectContext != "" {
+		objective = t.ProjectContext + "\n\n## 任務\n\n" + objective
+	}
 	if a.trustLevel(bot.ID) == "propose-only" {
 		objective = "PROPOSE-ONLY (trust ladder): do not make irreversible changes; " +
 			"propose the change with evidence for human approval.\n\n" + objective
@@ -597,7 +655,10 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 			models = bot.Models
 		}
 	}
-	worktree := t.Worktree
+	worktree := t.WorkDir
+	if worktree == "" {
+		worktree = t.Worktree
+	}
 	a.mu.Unlock()
 	cancelled := func() bool { return opts.control != nil && opts.control.cancelled.Load() }
 	record := func(model string, runErr error) {
@@ -669,7 +730,7 @@ func (a *app) cmdRun(args []string) error {
 	}
 	sink, stopStream := a.cliStream(flags)
 	t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, flags["group"],
-		execOptions{forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true", repo: flags["repo"], source: "run", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink})
+		execOptions{forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true", repo: flags["repo"], source: "run", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink, projectID: flags["project"], useCurrentProject: flags["no-project"] != "true", noWorktree: flags["no-worktree"] == "true"})
 	stopStream()
 	if a.json {
 		a.printJSON(t)
@@ -706,7 +767,7 @@ func (a *app) cmdChat(args []string) error {
 	}
 	if len(pos) >= 2 {
 		sink, stopStream := a.cliStream(flags)
-		t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink})
+		t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink, projectID: flags["project"], useCurrentProject: flags["no-project"] != "true", noWorktree: flags["no-worktree"] == "true"})
 		stopStream()
 		if a.json {
 			a.printJSON(t)
@@ -746,7 +807,7 @@ func (a *app) cmdChat(args []string) error {
 		}
 		sink, stopStream := a.cliStream(flags)
 		fmt.Fprintf(a.out, "%s> ", bot.ID)
-		t, err := a.executeTaskOpts(bot, line, nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink})
+		t, err := a.executeTaskOpts(bot, line, nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink, projectID: flags["project"], useCurrentProject: flags["no-project"] != "true", noWorktree: flags["no-worktree"] == "true"})
 		stopStream()
 		if err != nil {
 			a.printf("error: %v", err)

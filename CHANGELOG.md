@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — project binding + triggers
+
+- Project binding: `project add|list|use|remove|pin|note|default` + web
+  header selector / 📁 專案 tab (paste path or drag-drop hint). Detects
+  git branch/dirty, stack hints, README/AGENTS.md; ask/chat/web jobs run
+  in the current project (cwd, progress label, task records project),
+  conventions injected truncated+redacted, per-project notes/default
+  Bot/Group/model, recent+pinned. Code-changing tasks in git projects
+  get an isolated worktree by default (`--no-worktree`/`--no-project`/
+  `--project` per task).
+- Triggers: file change (poll watcher, glob include/exclude, debounce,
+  ignores .git/node_modules/build outputs), schedule (cron), Jira
+  new/updated (poll + key+updated dedupe, baseline first), git new
+  commit/branch (poll + dedupe), localhost webhook (per-trigger token,
+  hash stored). Template vars {{file}} {{ticket}} {{branch}} {{commit}}
+  {{project}}. Safety: created disabled, dry-run test, cooldown,
+  max runs/day, max 2 concurrent, loop protection (post-run baseline
+  refresh), budget/trust gates apply, failures -> inbox. Web ⚡ 觸發器
+  tab with examples/toggles/history; CLI `trigger
+  add|list|enable|disable|test|history|remove`, `watch` foreground;
+  web server + daemon poll while open. Honest: no OS service/tray yet.
+
 ## Unreleased — streaming replies + stuck detection
 
 - Web chat/ask/group are async jobs: `POST /api/jobs` +

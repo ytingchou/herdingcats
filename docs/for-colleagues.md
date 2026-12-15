@@ -65,3 +65,5 @@ herdingcats ask "weekly report"
 
 Defaults are already on: patrol checks, budget guardrail, auto-retry,
 supervised trust. Nothing to configure unless you want to.
+
+**Project binding + triggers**: bind a folder (`herdingcats project add <path>` or the web 📁 tab) and Bots work there automatically (worktree by default for code changes, conventions injected). Triggers (file/schedule/Jira/git/webhook) dispatch Bots automatically with cooldown, daily caps, dry-run and loop protection; they run while the web UI or `herdingcats watch` is open. See [docs/projects-triggers.zh-TW.md](docs/projects-triggers.zh-TW.md).

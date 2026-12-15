@@ -66,6 +66,7 @@ type JiraIssue struct {
 	Summary  string `json:"summary"`
 	Status   string `json:"status"`
 	Assignee string `json:"assignee,omitempty"`
+	Updated  string `json:"updated,omitempty"`
 }
 
 // Search runs JQL with pagination (startAt/maxResults), read-only.
@@ -80,7 +81,7 @@ func (j *JiraClient) Search(jql string, maxResults int) ([]JiraIssue, int, error
 		q.Set("jql", jql)
 		q.Set("startAt", fmt.Sprint(startAt))
 		q.Set("maxResults", fmt.Sprint(maxResults))
-		q.Set("fields", "summary,status,assignee")
+		q.Set("fields", "summary,status,assignee,updated")
 		page, err := j.get("/rest/api/2/search?" + q.Encode())
 		if err != nil {
 			return issues, total, err
@@ -95,6 +96,9 @@ func (j *JiraClient) Search(jql string, maxResults int) ([]JiraIssue, int, error
 			issue := JiraIssue{Key: fmt.Sprint(m["key"]), Summary: fmt.Sprint(fields["summary"])}
 			if st, ok := fields["status"].(map[string]any); ok {
 				issue.Status = fmt.Sprint(st["name"])
+			}
+			if up, ok := fields["updated"].(string); ok {
+				issue.Updated = up
 			}
 			if as, ok := fields["assignee"].(map[string]any); ok {
 				issue.Assignee = fmt.Sprint(as["displayName"])
