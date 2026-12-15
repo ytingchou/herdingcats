@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.9.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.12.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -591,7 +591,7 @@ offline and in restricted corporate environments.
 | Context & Goal Mode （繁中） | [docs/context-goal.zh-TW.md](docs/context-goal.zh-TW.md) |
 | Artifacts / eval / cost （繁中） | [docs/artifacts-eval-cost.zh-TW.md](docs/artifacts-eval-cost.zh-TW.md) |
 | MCP tool pool （繁中） | [docs/mcp.zh-TW.md](docs/mcp.zh-TW.md) |
-| Layout files & customization （繁中） | [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md) · [docs/customization.zh-TW.md](docs/customization.zh-TW.md) · [docs/ui-redesign.zh-TW.md](docs/ui-redesign.zh-TW.md) |
+| Layout files & customization （繁中） | [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md) · [docs/customization.zh-TW.md](docs/customization.zh-TW.md) · [docs/ui-redesign.zh-TW.md](docs/ui-redesign.zh-TW.md) · [docs/convergence-review.zh-TW.md](docs/convergence-review.zh-TW.md) · [docs/spaces.zh-TW.md](docs/spaces.zh-TW.md) |
 | Mods & offline Gallery （繁中） | [docs/mods-gallery.zh-TW.md](docs/mods-gallery.zh-TW.md) |
 | Company LiteLLM setup （繁中） | [docs/litellm-setup.zh-TW.md](docs/litellm-setup.zh-TW.md) |
 | Agent skill for coding agents （繁中） | [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md) |
@@ -601,7 +601,7 @@ offline and in restricted corporate environments.
 
 ## Project status
 
-**v0.9.0.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
+**v0.12.0.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
 durable tasks/messages, delegation limits, scheduler, Git registry, SSH
 host management, memory, weekly report, Jira Data Center read-only
 client, Pi RPC + Herdr adapters (capability-checked, fake-fixture
@@ -611,7 +611,8 @@ evidence gate, budget guardrail, patrol Bots, company LiteLLM setup,
 Bot wizard + home, growth pack, project binding + triggers, streaming +
 stuck detection, team collaboration, context management + Goal Mode,
 artifacts/eval/cost center, skill mining, MCP tool pool, autonomous Bot
-meetings, office scene, agent-editable layout files, and sandboxed mods
+meetings, office scene, agent-editable layout files, and sandboxed mods, Bot Spaces, offline Gallery (46 entries),
+Christmas/K-pop themes, convergence, and the v0.12 design-system refactor
 with a built-in offline Gallery (see [CHANGELOG.md](CHANGELOG.md)).
 
 Honestly partial: full-screen TUI, remote worker lifecycle/reconnect,
@@ -652,7 +653,3 @@ added, all rights are reserved by default.
 </div>
 
 
-## Web UI
-
-Sidebar layout, Cmd/Ctrl+K command palette, Inspector panel,
-light/dark themes. Design notes: `docs/ui-redesign.zh-TW.md`.

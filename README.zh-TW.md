@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.9.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.12.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -540,7 +540,7 @@ go vet ./... && go test ./...
 | Context 與 Goal Mode | [docs/context-goal.zh-TW.md](docs/context-goal.zh-TW.md) |
 | 成果庫／評測／成本 | [docs/artifacts-eval-cost.zh-TW.md](docs/artifacts-eval-cost.zh-TW.md) |
 | MCP 工具池 | [docs/mcp.zh-TW.md](docs/mcp.zh-TW.md) |
-| 版面檔案與客製化 | [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md) · [docs/customization.zh-TW.md](docs/customization.zh-TW.md) · [docs/ui-redesign.zh-TW.md](docs/ui-redesign.zh-TW.md) |
+| 版面檔案與客製化 | [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md) · [docs/customization.zh-TW.md](docs/customization.zh-TW.md) · [docs/ui-redesign.zh-TW.md](docs/ui-redesign.zh-TW.md) · [docs/convergence-review.zh-TW.md](docs/convergence-review.zh-TW.md) · [docs/spaces.zh-TW.md](docs/spaces.zh-TW.md) |
 | Mod 與離線 Gallery | [docs/mods-gallery.zh-TW.md](docs/mods-gallery.zh-TW.md) |
 | 公司 LiteLLM 設定 | [docs/litellm-setup.zh-TW.md](docs/litellm-setup.zh-TW.md) |
 | 給 coding agent 的 Skill | [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md) |
@@ -593,7 +593,3 @@ log 與報表自動遮罩，SSH host key 驗證保留，子 Bot 不能超出原�
 
 </div>
 
-## Web UI
-
-Sidebar layout, Cmd/Ctrl+K command palette, Inspector panel,
-light/dark themes. Design notes: `docs/ui-redesign.zh-TW.md`.

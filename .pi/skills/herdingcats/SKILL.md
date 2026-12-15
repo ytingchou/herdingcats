@@ -401,3 +401,8 @@ Deprecated CLI (still work this version with warning + migration hint,
 hidden from help, removed next version — do not use in new scripts):
 tour, tui, daemon/start/stop, registry, host, jira, interrupt/stack,
 race, evidence, patience, usage, budget.
+
+
+## Design system v2 (v0.12)
+
+Web UI uses an Apple-grade design system: 8pt spacing, neutral color ramp, hairline borders, layered elevation, restrained accent. Gallery layouts/mods/themes/spaces share the same tokens; office scene palettes are desaturated with plank floors. Screenshots in README are regenerated from a consistent DEMO seed at 1440x900.

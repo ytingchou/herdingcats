@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.12.0 — design refactor
+
+- Design system v2, refined palettes/office/themes/mod-space CSS,
+  33 regenerated screenshots, README link audit zero broken.
+
 ## v0.11.0 — convergence — convergence (v0.11)
 
 - Nav simplified: first layer 首頁/對話/需要你/空間/Gallery, advanced
