@@ -73,6 +73,10 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 .optbtn.on{border-color:var(--accent);background:#fff1e2}
 .chip.onchip{border-color:var(--accent);background:#fff1e2;font-weight:700}
 .colorbtn{width:52px;height:52px;border-radius:50%;border:3px solid var(--line);padding:0;min-height:52px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:14px 0}
+.tcard{background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px}
+.tcard .st{font-weight:700}.tcard select{font-size:17px;padding:8px;border-radius:10px;max-width:100%}
+#teamChat{max-height:420px;overflow:auto;background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
 @media(max-width:760px){.zones{grid-template-columns:1fr}.optgrid{grid-template-columns:1fr}}
 @media(max-width:640px){body{font-size:18px}h1{font-size:28px}textarea{font-size:20px}.bubble{max-width:95%}}
 </style>
@@ -104,6 +108,7 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <div class="tabs">
 <button id="tab-home" class="on" onclick="show('home')">🏠 首頁</button>
 <button id="tab-chat" onclick="show('chat')">💬 對話</button>
+<button id="tab-team" onclick="show('team')">👥 團隊協作</button>
 <button id="tab-inbox" onclick="show('inbox')">🔔 需要你</button>
 <button id="tab-tasks" onclick="show('tasks')">📋 任務</button>
 <button id="tab-projects" onclick="show('projects')">📁 專案</button>
@@ -211,6 +216,35 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <div id="trigResult"></div></div>
 <div id="triggerList"></div>
 <h3>最近觸發紀錄</h3><div id="triggerHistory"></div></section>
+<section id="view-team" style="display:none"><h2>👥 團隊協作：共享任務板＋平行分工</h2>
+<div class="hint">給團隊一個目標，協調者會拆成任務放上共享任務板：獨立的平行進行、相依的等交接。你可以隨時 @某位 Bot 插話調整、暫停或改派。</div>
+<div class="askbox">
+<label>選擇團隊</label><select id="teamGroup" style="font-size:20px;padding:10px;border-radius:12px;width:100%"></select>
+<label>團隊目標（用中文打就好）</label>
+<textarea id="teamGoal" placeholder="例如：開發 Airflow DAG 執行狀態監控頁面，前端 Next.js，後端 Spring Boot"></textarea>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+<label>平行上限 <input type="text" id="teamParallel" value="3" style="width:80px"></label>
+<label>預算 tokens（選填，超過先問你） <input type="text" id="teamBudget" placeholder="例如 200000" style="width:160px"></label>
+</div>
+<button class="green" onclick="startTeam()">🚀 開始團隊協作</button>
+<div id="teamStartResult"></div></div>
+<div id="teamRunArea" style="display:none">
+<h3 id="teamTitle"></h3>
+<div class="chips">
+<button class="chip" onclick="teamAct('pause')">⏸️ 暫停</button>
+<button class="chip" onclick="teamAct('resume')">▶️ 繼續</button>
+<button class="chip" onclick="teamAct('resume',true)">💰 繼續（確認預算）</button>
+<button class="chip" onclick="teamAct('cancel')">🛑 取消全部</button>
+</div>
+<div id="teamWarnings"></div>
+<div class="board" id="teamBoard"></div>
+<h3>💬 團隊聊天室</h3>
+<div id="teamChat"></div>
+<textarea id="teamSay" placeholder="@frontend-engineer 表格改成 AG Grid（隨時插話）" style="min-height:64px"></textarea>
+<button onclick="sendTeamSay()">送出插話 ➤</button>
+<div class="hint">Enter 送出（中文選字時不會誤送）。@某位 Bot 只調整它；不 @ 則是全隊調整；「@bot 新增…」會加一個任務。</div>
+<div id="teamSummary"></div></div>
+<h3>最近的團隊執行</h3><div id="teamHistory"></div></section>
 <section id="view-settings" style="display:none">
 <h2>⚙️ AI 連線設定</h2>
 <div id="setupSummary" class="item">載入中…</div>
@@ -285,10 +319,10 @@ var currentBot='',currentGroup='',attachments=[],botsCache=[];
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':token,'Content-Type':'application/json'},opts.headers||{});
  return fetch('/api/'+path,opts).then(function(r){return r.json()})}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function show(v){['home','chat','inbox','tasks','projects','triggers','settings'].forEach(function(x){
+function show(v){['home','chat','team','inbox','tasks','projects','triggers','settings'].forEach(function(x){
  document.getElementById('view-'+x).style.display=(x===v?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
- if(v==='home')loadHome(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 function loadHealth(){api('health').then(function(h){var el=document.getElementById('health');
  if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
@@ -1038,6 +1072,63 @@ function saveAppearance(id){var s=window._appSel;
  api('bot-wizard/appearance',{method:'POST',body:JSON.stringify({bot_id:id,emoji:s.emoji,color:s.color,tone:s.tone})}).then(function(r){
   if(r.error){toast('❌ '+esc(r.error));return}
   closeModal();loadBots();loadHome();toast('🎨 頭像與個性已更新')})}
+
+var teamRunId='',teamES=null,teamPoll=null;
+function teamStatusZh(s){return {todo:'📋 待辦',running:'▶️ 進行中',waiting:'⏳ 等待',done:'✅ 完成',failed:'❌ 失敗','needs-you':'🔔 需要你',cancelled:'🛑 已取消',skipped:'⏭️ 略過',paused:'⏸️ 已暫停',completed:'✅ 已完成'}[s]||s}
+function loadTeam(){api('groups').then(function(gs){var sel=document.getElementById('teamGroup');
+ sel.innerHTML=(gs||[]).map(function(g){return '<option value="'+g.id+'">'+esc(g.name)+'（'+esc((g.members||[]).join('、'))+'）</option>'}).join('')});
+ api('team').then(function(runs){document.getElementById('teamHistory').innerHTML=(runs||[]).slice().reverse().map(function(r){
+  return '<div class="item"><b>'+teamStatusZh(r.status)+'</b> '+esc(r.goal)+'<div class="hint">'+r.id+' · '+(r.tasks||[]).length+' 個任務</div>'+
+  '<button class="secondary" onclick="openTeamRun(\''+r.id+'\')">看任務板</button></div>'}).join('')||'<div class="hint">還沒有團隊執行紀錄。</div>'})}
+function startTeam(){var goal=document.getElementById('teamGoal').value.trim();if(!goal){toast('請先輸入團隊目標');return}
+ api('team',{method:'POST',body:JSON.stringify({goal:goal,group:document.getElementById('teamGroup').value,
+  parallel:parseInt(document.getElementById('teamParallel').value)||3,
+  budget:parseInt(document.getElementById('teamBudget').value)||0})}).then(function(r){
+  if(r.error){document.getElementById('teamStartResult').innerHTML='<div class="errbox">❌ '+esc(r.error)+'</div>';return}
+  openTeamRun(r.run.id)})}
+function openTeamRun(id){teamRunId=id;document.getElementById('teamRunArea').style.display='block';
+ refreshTeam();connectTeamES();
+ clearInterval(teamPoll);teamPoll=setInterval(function(){
+  if(document.getElementById('view-team').style.display!=='none')refreshTeam()},3000)}
+function refreshTeam(){if(!teamRunId)return;api('team/'+teamRunId).then(function(r){if(r.error)return;renderTeam(r.run)})}
+function renderTeam(run){document.getElementById('teamTitle').textContent='👥 '+run.goal+'（'+teamStatusZh(run.status)+(run.demo?' · DEMO':'')+'）';
+ document.getElementById('teamWarnings').innerHTML=(run.warnings||[]).map(function(w){return '<div class="warn">'+esc(w)+'</div>'}).join('');
+ var members=run.members||[];
+ document.getElementById('teamBoard').innerHTML=(run.tasks||[]).map(function(t){
+  var reassign=(t.status==='todo'||t.status==='waiting'||t.status==='failed'||t.status==='needs-you')?
+   '<div><label>改派給 <select onchange="teamReassign(\''+t.id+'\',this.value)"><option value="">選擇 Bot…</option>'+
+   members.filter(function(m){return m!==t.bot_id}).map(function(m){return '<option value="'+m+'">'+esc(m)+'</option>'}).join('')+'</select></label></div>':'';
+  var cancel=(t.status==='todo'||t.status==='waiting'||t.status==='running')?
+   '<button class="secondary" onclick="teamCancelTask(\''+t.id+'\')">取消此任務</button>':'';
+  return '<div class="tcard"><div class="st">'+teamStatusZh(t.status)+' · '+esc(t.bot_id)+'</div><b>'+esc(t.title)+'</b>'+
+   (t.depends_on&&t.depends_on.length?'<div class="hint">等 '+esc(t.depends_on.join('、'))+' 交接</div>':'')+
+   (t.summary?'<div>'+esc(t.summary.slice(0,300))+'</div>':'')+
+   (t.evidence&&t.evidence.length?'<div class="hint">證據：'+esc(t.evidence.join('；'))+'</div>':'')+reassign+cancel+'</div>'}).join('');
+ document.getElementById('teamChat').innerHTML=(run.messages||[]).map(function(m){
+  return '<div class="bubble '+(m.from==='user'?'me':'bot')+'"><b>'+esc(m.from)+'</b>：'+esc(m.text)+'</div>'}).join('');
+ var chat=document.getElementById('teamChat');chat.scrollTop=chat.scrollHeight;
+ document.getElementById('teamSummary').innerHTML=run.summary?'<div class="item"><b>彙整</b><pre>'+esc(run.summary)+'</pre></div>':''}
+function connectTeamES(){if(teamES)teamES.close();
+ teamES=new EventSource('/api/team/'+teamRunId+'/events?token='+encodeURIComponent(token));
+ teamES.addEventListener('message',function(){refreshTeam()});
+ teamES.addEventListener('board',function(){refreshTeam()});
+ teamES.addEventListener('done',function(){refreshTeam();loadTeam();if(teamES)teamES.close()})}
+function teamAct(action,confirmBudget){if(!teamRunId)return;
+ api('team/'+teamRunId+'/action',{method:'POST',body:JSON.stringify({action:action,confirm_budget:!!confirmBudget})})
+ .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}renderTeam(r.run)})}
+function teamCancelTask(tid){api('team/'+teamRunId+'/action',{method:'POST',body:JSON.stringify({action:'cancel-task',task:tid})})
+ .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}renderTeam(r.run)})}
+function teamReassign(tid,bot){if(!bot)return;
+ api('team/'+teamRunId+'/action',{method:'POST',body:JSON.stringify({action:'reassign',task:tid,bot:bot})})
+ .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}renderTeam(r.run);toast('已改派給 '+esc(bot))})}
+function sendTeamSay(){var el=document.getElementById('teamSay');var t=el.value.trim();if(!t||!teamRunId)return;el.value='';
+ api('team/'+teamRunId+'/message',{method:'POST',body:JSON.stringify({text:t})})
+ .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}renderTeam(r.run)})}
+(function(){var el=document.getElementById('teamSay');var composing=false;
+ el.addEventListener('compositionstart',function(){composing=true});
+ el.addEventListener('compositionend',function(){composing=false});
+ el.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&!e.shiftKey&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendTeamSay()}})})();
 
 loadHealth();loadBots();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadHome();
 setInterval(loadHealth,15000);

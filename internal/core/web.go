@@ -188,6 +188,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		ws.jobsAPI(w, r, path)
 		return
 	}
+	if path == "team" || strings.HasPrefix(path, "team/") {
+		ws.teamAPI(w, r, path)
+		return
+	}
 	if path == "home" || strings.HasPrefix(path, "home/") {
 		ws.homeAPI(w, r, path)
 		return

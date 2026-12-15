@@ -237,6 +237,7 @@ type State struct {
 	SuggestionPrefs  map[string]int       `json:"suggestion_dismissals,omitempty"` // kind -> dismiss count (learning)
 	LearnedSkills    []*LearnedSkill      `json:"learned_skills,omitempty"`
 	Growth           *GrowthSettings      `json:"growth,omitempty"`
+	TeamRuns         []*TeamRun           `json:"team_runs,omitempty"` // group collaboration boards
 }
 
 // GrowthSettings: Bot 養成 preferences (memory auto-save, look-around cadence).

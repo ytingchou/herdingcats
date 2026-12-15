@@ -93,6 +93,7 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 - **易用層**（v0.3）— 裸打 `herdingcats` 首頁、`ask` 自動派工、preset、health、團隊包分享、tour
 - **專案綁定 + 觸發器** — 綁定資料夾 Bot 自動在那工作（worktree 預設、規範注入）；檔案/Jira/Git/排程/webhook 自動派工，見 [docs/projects-triggers.zh-TW.md](docs/projects-triggers.zh-TW.md)
 - **串流回覆 + 卡住偵測** — 網頁對話逐字串流（SSE）、白話工具進度
+- **團隊協作** — 給一群 Bot 一個目標，協調者拆成共享任務板：獨立任務平行、相依任務等交接（摘要＋成果＋證據），隨時 @Bot 插話、暫停、改派，預算/重複/檔案衝突都有上限把關，詳見 [docs/team-collaboration.zh-TW.md](docs/team-collaboration.zh-TW.md)
 - **Bot 養成** — 個性與記憶看得見改得動、任務後自動學（待你確認）、每日主動巡視給「今日建議」（只看不動）、成功任務一鍵存成技能重複用，詳見 [docs/bot-growth.zh-TW.md](docs/bot-growth.zh-TW.md)
   （正在讀檔案/跑指令…）、計時、中止按鈕、重整接回；Bot 太久沒消息
   跳提醒，一鍵繼續等/輕推（Pi steer）/換 Bot 接手（帶上下文）/

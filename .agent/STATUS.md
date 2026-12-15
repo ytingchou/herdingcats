@@ -5,6 +5,17 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Team collaboration: web 團隊協作 room + CLI `team run/board/list/
+  pause/resume/cancel/say/reassign`; rule-based DAG decomposition onto a
+  shared task board, bounded parallel execution, dependency handoffs
+  (summary/artifacts/evidence), SSE chat stream + history replay, @bot
+  interjection (steer/constrain/add-task), reassign, coordinator
+  synthesis + needs-you inbox for unresolved. Rails: fan-out/member/
+  parallel caps, max rounds, duplicate detection, file-conflict
+  serialization + worktree isolation + merge-review inbox, per-run
+  budget pre-confirm. Race-detector clean on team tests; DEMO parallel
+  labeled; live Pi parallel + cross-process control unverified/partial
+  (pause/interject apply in-process; other-process CLI only records).
 - Bot creation wizard + Bot home page: web 3-step wizard (zh-TW free-text
   describe + example chips -> rule-based draft: name/avatar emoji+color/
   tone 專業/親切/簡潔/幽默/SOUL/skills/tools/thinking/group/patrol+

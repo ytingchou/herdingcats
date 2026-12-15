@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — Team collaboration （共享任務板＋平行分工）
+
+- 👥 Group chat room (web 團隊協作 tab + CLI `team`): pick a Group or
+  custom Bot set, post a goal in Chinese; the coordinator decomposes it
+  (rule-based planner, labeled as such) onto a shared task board with a
+  dependency DAG — independent tasks run in parallel (bounded), dependent
+  tasks wait for handoffs (summary + artifacts + evidence). Live board +
+  SSE group chat stream, run history replay.
+- @bot interjection anytime (steer running Bot, constrain pending tasks,
+  add a task), pause/resume/cancel whole run or single task, reassign
+  pending tasks. Final coordinator synthesis with per-Bot contributions
+  and evidence; unresolved items land in the needs-you inbox.
+- Safety rails in code: fan-out/member/parallel caps, max rounds (loop
+  protection), duplicate-work detection, file-conflict serialization +
+  per-task worktree isolation + merge-review inbox, per-run token budget
+  with pre-confirmation. DEMO mode simulates parallel Bots, labeled.
+- CLI: `team run "<goal>" --group X [--bots a,b] [--parallel N]
+  [--budget tokens] [--plan|--async]`, `team board|list|pause|resume
+  [--confirm-budget]|cancel|say|reassign`.
+
 ## Unreleased — Bot creation wizard + Bot home page
 
 - ✨ Create-Bot wizard (web + `bot new` CLI): describe the job in plain

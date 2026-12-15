@@ -23,11 +23,13 @@ type app struct {
 	json  bool
 	// mu guards store state when async jobs run beside web requests.
 	// Runtime execution itself runs unlocked; only store segments lock.
-	mu     reentrantMutex
-	jobMu  sync.Mutex
-	jobRTs map[string]*jobRuntime
-	trigMu sync.Mutex
-	trig   *triggerEngine
+	mu      reentrantMutex
+	jobMu   sync.Mutex
+	jobRTs  map[string]*jobRuntime
+	trigMu  sync.Mutex
+	trig    *triggerEngine
+	teamMu  sync.Mutex
+	teamRTs map[string]*teamRuntime
 }
 
 var boolFlags = map[string]bool{
@@ -39,7 +41,7 @@ var boolFlags = map[string]bool{
 	"use-pi-default": true, "refresh": true,
 	"code": true, "all-custom": true, "create": true, "update": true, "stream": true, "no-stream": true,
 	"no-worktree": true, "no-project": true, "enable": true, "current": true, "pin": true, "include-memory": true,
-	"suffix": true, "automation": true,
+	"suffix": true, "automation": true, "plan": true, "async": true, "confirm-budget": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -104,6 +106,9 @@ Bots:
 
 Groups & collaboration:
   group list|show <id>|create|chat <id> "<message>"
+  team run "<goal>" --group <id> [--bots a,b] [--parallel N] [--budget tokens] [--plan|--async]
+  team board <run>|list|pause|resume [--confirm-budget]|cancel <run>
+  team say <run> "@bot 指示" | team reassign <run> <task> <bot>   共享任務板平行協作
   delegate --from <bot> --to <bot> --task <parent-id> "<objective>"
   message list|send --from <bot> --to <bot> "<body>"
 
@@ -241,6 +246,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdBot(args)
 	case "group":
 		return a.cmdGroup(args)
+	case "team":
+		return a.cmdTeam(args)
 	case "chat":
 		return a.cmdChat(args)
 	case "run":

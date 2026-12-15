@@ -93,6 +93,7 @@ More: [docs/for-colleagues.md](docs/for-colleagues.md) · [繁體中文](QUICKST
 
 ## Bots that learn
 
+- The 👥 團隊協作 (Team) tab: give a Bot group one goal — they split it onto a shared task board, work in parallel, hand off to each other; @ a Bot anytime to adjust.
 - Home shows 今日建議 (daily suggestions): Bots look around read-only and propose; nothing runs until you approve.
 - After a task, tap 👍/👎 or 🎓 存成技能 (save as skill) to reuse the approach.
 - Each Bot card has 🧠 個性與記憶 (personality & memory): view/edit what it remembers.

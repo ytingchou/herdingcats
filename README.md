@@ -130,6 +130,7 @@ delegate work to another Bot without you copy-pasting between terminals.
   models, extensions, and skills are inherited; HerdingCats never asks
   you to duplicate credentials, and Bot definitions containing credential
   literals are rejected
+- **Team collaboration** — give a Bot group one goal; the coordinator decomposes it onto a shared task board, independent tasks run in parallel, dependent ones wait for handoffs (summary+artifacts+evidence); @bot interjection, pause/reassign, budget/duplicate/file-conflict rails. See [docs/team-collaboration.zh-TW.md](docs/team-collaboration.zh-TW.md)
 - **Project binding + triggers** — bind a folder, Bots work there (worktree default); file/Jira/git/schedule/webhook auto-dispatch with cooldown/caps/dry-run
 - **Streaming replies + stuck detection** — web chat streams word by
 - **Bot growth** — visible/editable Bot memory (SOUL.md/MEMORY.md) learned from tasks + feedback with your confirmation, daily read-only look-around 今日建議 suggestions, and teach-once skills distilled from successful tasks (see docs/bot-growth.zh-TW.md)
