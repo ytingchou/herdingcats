@@ -2,8 +2,8 @@
 
 1. Owner: repo ytingchou/herdingcats exists, source pushed. Release
    intentionally NOT created yet (owner decision 2026-12-15): do not push
-   workflow/release-version until owner says so. v0.2.0 changes are local
-   until parent pushes them.
+   workflow/release-version until owner says so. v0.2.0 is pushed to main
+   (d4d1afa); live validation checklist: docs/live-validation.zh-TW.md.
 2. On a machine with Pi installed: `herdingcats pi doctor`, run a real task,
    confirm RPC prompt/event/usage shapes; fix collectText/collectUsage if
    needed; record verified Pi version in docs/integration-contracts.md.

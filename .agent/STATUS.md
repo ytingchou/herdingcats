@@ -70,7 +70,6 @@ unverified by construction, never simulated.
 
 ## Not implemented
 - SQLite storage (JSON store by decision D1), full Bubble Tea TUI,
-  parallel worker pool/concurrency enforcement, Git worktree task
-  lifecycle wiring (helper exists), Jira writes, artifact manager UI,
+  per-Bot concurrency enforcement, Jira writes, artifact manager UI,
   web dashboard, OS service installation for daemon, sandbox isolation
   (not claimed), provider capability discovery beyond Pi detection.
