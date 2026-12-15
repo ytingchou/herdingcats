@@ -368,8 +368,8 @@ func (a *app) launchJob(bot *Bot, t *Task, objective, groupID, label string, opt
 	}
 	job.LastProgress = progress
 	a.emit(rt, JobEvent{Type: "status", Status: "running", Label: progress})
-	go a.runJob(rt, bot, t, opts)
-	go a.watchJob(rt)
+	a.spawn(func() { a.runJob(rt, bot, t, opts) })
+	a.spawn(func() { a.watchJob(rt) })
 	return job, nil
 }
 

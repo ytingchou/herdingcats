@@ -30,6 +30,7 @@ type app struct {
 	trig    *triggerEngine
 	teamMu  sync.Mutex
 	teamRTs map[string]*teamRuntime
+	bg      bgState // tracked background goroutines (background.go)
 }
 
 var boolFlags = map[string]bool{

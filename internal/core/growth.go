@@ -366,7 +366,8 @@ func (a *app) pendingCandidates(botID string) []*MemoryCandidate {
 	var out []*MemoryCandidate
 	for _, c := range a.store.State.MemoryCandidates {
 		if c.Status == "pending" && (botID == "" || c.BotID == botID) {
-			out = append(out, c)
+			cp := *c // copy: callers marshal outside a.mu
+			out = append(out, &cp)
 		}
 	}
 	return out
@@ -612,13 +613,16 @@ func (a *app) lookAround(now time.Time) []*Suggestion {
 	return openSuggestions
 }
 
-// openSuggestions returns currently-open suggestions without scanning.
-// Caller holds a.mu. Used by the briefing fast path.
+// openSuggestions returns copies of currently-open suggestions without
+// scanning. Caller holds a.mu. Copies (not state pointers) because the
+// briefing handler marshals after unlocking while the background
+// refresh mutates the originals — returning pointers was a data race.
 func (a *app) openSuggestions() []*Suggestion {
 	var out []*Suggestion
 	for _, s := range a.store.State.Suggestions {
 		if s.Status == "open" {
-			out = append(out, s)
+			cp := *s
+			out = append(out, &cp)
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Priority > out[j].Priority })

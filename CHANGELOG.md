@@ -2,6 +2,11 @@
 
 ## v0.6.0 — Web UI/UX redesign — Web UI/UX redesign (Mac paid-software quality)
 
+- Background goroutines (briefing refresh, jobs, team/goal/skill/eval
+  runs, trigger loop) are now tracked: shutdown stops new work and
+  waits for in-flight writers, fixing the CI TempDir cleanup flake
+  and a briefing data race (state pointers marshaled outside the lock).
+
 - Sidebar layout (project switcher, nav with needs-you count, Bot
   roster with status dots, health/AI-source footer), focused main
   column, right Inspector slide-over for task/artifact detail,

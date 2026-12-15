@@ -35,7 +35,7 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 			g.StartedAt = g.CreatedAt // renewed below in runGoal if zero-ish; keep simple
 		}
 		a.mu.Unlock()
-		go func() { _ = a.runGoal(g, false) }()
+		a.spawn(func() { _ = a.runGoal(g, false) })
 		writeJSON(w, 200, map[string]any{"ok": true, "goal": g, "message": "🎯 目標開始執行，只在需要你決定時才會找你"})
 		return
 	}

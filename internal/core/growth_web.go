@@ -35,7 +35,7 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 		}
 		ws.briefingMu.Unlock()
 		if stale {
-			go func() {
+			started := a.spawn(func() {
 				a.mu.Lock()
 				a.lookAround(time.Now())
 				a.mu.Unlock()
@@ -43,12 +43,17 @@ func (ws *webServer) growthAPI(w http.ResponseWriter, r *http.Request, path stri
 				ws.briefingAt = time.Now()
 				ws.briefingRun = false
 				ws.briefingMu.Unlock()
-			}()
+			})
+			if !started { // shutting down: don't leave briefingRun stuck
+				ws.briefingMu.Lock()
+				ws.briefingRun = false
+				ws.briefingMu.Unlock()
+			}
 		}
 		a.mu.Lock()
 		suggestions := a.openSuggestions()
 		candidates := a.pendingCandidates("")
-		settings := a.growthSettings()
+		settings := *a.growthSettings() // copy: marshaled after unlock
 		a.mu.Unlock()
 		writeJSON(w, 200, map[string]any{
 			"suggestions": suggestions,
@@ -279,7 +284,7 @@ func (ws *webServer) growthExecAPI(w http.ResponseWriter, r *http.Request, path 
 		}
 		// Async: return immediately, skill runs in background; result
 		// lands in tasks/home. Never block the request on a Pi run.
-		go func() { _, _ = a.runSkill(sk, body.Bot, body.Inputs, false) }()
+		a.spawn(func() { _, _ = a.runSkill(sk, body.Bot, body.Inputs, false) })
 		writeJSON(w, 202, map[string]any{"ok": true, "accepted": true,
 			"message": "🎓 技能執行中，完成後在首頁/任務看結果"})
 		return

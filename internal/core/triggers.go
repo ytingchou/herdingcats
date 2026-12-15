@@ -768,6 +768,7 @@ func (a *app) cmdWatch(args []string) error {
 			enabled++
 		}
 	}
+	defer a.shutdownBackground() // wait for jobs spawned by triggers
 	a.printf("👀 觸發器監看中（%d 個啟用，每 %s 檢查一次，Ctrl+C 停止）", enabled, interval)
 	a.printf("   檔案變更 / 排程 / Jira / Git 都在這裡跑；關掉視窗就停止（不會偷偷常駐）。")
 	for {
@@ -791,9 +792,12 @@ func (a *app) cmdWatch(args []string) error {
 	}
 }
 
-// startTriggerLoop runs polling beside the web server.
+// startTriggerLoop runs polling beside the web server. It exits when
+// shutdownBackground closes the stop channel, and is tracked so
+// shutdown waits for any in-flight poll (which writes state).
 func (a *app) startTriggerLoop() {
-	go func() {
+	stop := a.bgStopChan()
+	a.spawn(func() {
 		for {
 			a.mu.Lock()
 			a.pollTriggers(time.Now())
@@ -801,7 +805,11 @@ func (a *app) startTriggerLoop() {
 				a.lookAround(time.Now()) // 主動巡視：只產生建議，不動手
 			}
 			a.mu.Unlock()
-			time.Sleep(2 * time.Second)
+			select {
+			case <-stop:
+				return
+			case <-time.After(2 * time.Second):
+			}
 		}
-	}()
+	})
 }

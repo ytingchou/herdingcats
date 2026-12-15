@@ -534,7 +534,7 @@ func (a *app) startTeamRun(goal, groupID string, memberIDs []string, opts teamOp
 	for _, w := range warnings {
 		a.teamSay(run, rt, "system", "", "system", w, "")
 	}
-	go a.runTeam(run, rt, opts)
+	a.spawn(func() { a.runTeam(run, rt, opts) })
 	return run, nil
 }
 
@@ -760,10 +760,11 @@ func (a *app) runTeam(run *TeamRun, rt *teamRuntime, opts teamOptions) {
 			a.store.Save()
 			a.mu.Unlock()
 			a.teamBoardEvent(run, rt)
-			go func(tt *TeamTask) {
+			tt := t
+			a.spawnChild(func() {
 				a.execTeamTask(run, rt, tt, opts)
 				doneCh <- completion{tt}
-			}(t)
+			})
 		}
 
 		allTerminal := true

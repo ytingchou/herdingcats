@@ -46,7 +46,9 @@ func setupTestApp(t *testing.T) (*app, string, string) {
 	}
 	InstallTemplates(home)
 	var out strings.Builder
-	return &app{store: store, in: strings.NewReader(""), out: &out, errw: &out}, home, piHome
+	a := &app{store: store, in: strings.NewReader(""), out: &out, errw: &out}
+	t.Cleanup(a.shutdownBackground)
+	return a, home, piHome
 }
 
 func TestNormalizeLiteLLMURL(t *testing.T) {

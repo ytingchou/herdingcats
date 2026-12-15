@@ -22,7 +22,11 @@ func testApp(t *testing.T) (*app, *bytes.Buffer) {
 		t.Fatal(err)
 	}
 	buf := &bytes.Buffer{}
-	return &app{store: s, in: strings.NewReader(""), out: buf, errw: buf}, buf
+	a := &app{store: s, in: strings.NewReader(""), out: buf, errw: buf}
+	// Background goroutines (briefing refresh, jobs, team runs) must
+	// finish before t.TempDir removal, or they recreate files mid-delete.
+	t.Cleanup(a.shutdownBackground)
+	return a, buf
 }
 
 func testGitRepo(t *testing.T) string {

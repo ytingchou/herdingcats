@@ -135,7 +135,12 @@ func (a *app) cmdOpen(args []string) error {
 	} else {
 		a.printf("（HERDINGCATS_NO_BROWSER / --no-browser：只印連結，不自動開瀏覽器）")
 	}
-	return srv.Serve(ln)
+	err = srv.Serve(ln)
+	// No background writer may outlive the server: stop trigger loop,
+	// briefing refresh and async jobs, and wait for them to finish
+	// writing state before returning.
+	a.shutdownBackground()
+	return err
 }
 
 func (ws *webServer) authorized(r *http.Request) bool {
