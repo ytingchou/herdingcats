@@ -98,12 +98,11 @@ Getting started:
   version                  Print version
   home                     首頁四區：需要你決定/進行中/等待中/已規劃（--json 亦可）
   status                   同 home 四區 + Bots/任務摘要
-  tui                      Terminal dashboard (keyboard, non-fullscreen safe)
 
 Bots:
   bot new ["用中文描述工作"] [--yes] [--suffix] [--automation]  建立 Bot 精靈（訪談+預覽）
   bot list|show <id>|create|clone <src> <dst>|validate <id|path>
-  bot export <id> <dest.zip|dir>|import <path>|remove <id> --yes|install <registry>/<bot>
+  bot export <id> <dest.zip|dir>|import <path>|remove <id> --yes
   bot share <id>[,<id>...] [--out file] [--code] [--author "name"] [--yes]
   bot share --all-custom|--group <group-id>   Sanitized share file/code (preview + redaction report)
   bot import <file.herdingcats-bot.json|HC-BOT-1:...> [--create|--update]
@@ -136,10 +135,7 @@ Bots:
   group share <id> [--out file] [--code] [--yes] | group restore-backup <id>
   chat <bot> [message] [--stream]  Direct conversation, replies stream live on a tty
   run <bot> "<task>" [--stream]    Run one task headlessly (live deltas with --stream)
-  patience [fast|normal|patient]   Stuck-notice patience （快速提醒/一般/耐心）
   run <bot> --worktree --repo <path> "<task>"   Run in an isolated Git worktree
-  race --bots a,b[,c] [--worktree --repo <path>] "<objective>"   Agent race
-  race list|show <race-id>|pick <race-id> <bot-id> [--yes]
 
 Groups & collaboration:
   group list|show <id>|create|chat <id> "<message>"
@@ -159,11 +155,7 @@ Tasks & workers:
   worktree list|show <task-id>|cleanup <task-id> --yes [--force]
   review <task-id> [--note "path:line comment"]... [--commit-message]
   inbox list|show <id>|approve <id>|reject <id>|answer <id> "<text>"
-  interrupt <bot> "<urgent>" [--task <id>]   Checkpoint current task, run urgent, resume
-  stack list                               Interrupt checkpoints (push/pop)
   trust show <bot>|approve <task-id>|reject <task-id>|revoke <bot>
-  evidence show <task-id>|add <task-id> --note "..."|--file <path>
-  budget set --per-task <tokens> --per-day <tokens> [--group <id>] | budget show
   patrol create --name <n> --cron "<expr>" --check <type> [--bot <id>]
   patrol list|run <name>|history           Silent unless anomaly
   run flags: --evidence-cmd "<cmd>" --waive-evidence "<reason>" --route cheap-first
@@ -174,7 +166,6 @@ Easy mode (no Bot management needed):
   preset list|use <name>                   One-command setup by job
   health                                   One-screen plain-language status
   share [dest] | import-pack <path>        Team pack for colleagues
-  tour                                     2-minute guided tour (demo, no tokens)
   quickstart [--no-open]                   Colleague 3-step start (opens web UI)
   open [--no-browser] [--lan]              Local web UI (browser, zh-TW, loopback+token)
   project add <path> [--name X]            綁定專案資料夾（Bot 自動在那工作）
@@ -184,16 +175,12 @@ Easy mode (no Bot management needed):
   trigger list|enable <id>|disable <id>|test <id>|history|remove <id>
   watch [--once] [--interval 2]            跑觸發器監看（檔案/Jira/Git/排程）
 
-Hosts (SSH), registries (Git), schedules, memory:
-  host add <name> <ssh-target>|list|doctor <name>|remove <name>
-  registry add <name> <path-or-git-url>|list|search <query>|sync [name]
+Automation & memory:
   schedule create --cron "0 9 * * 5" --bot <id> --prompt "..." [--tz Asia/Taipei]
   schedule list|pause <id>|resume <id>|run <id>|history
-  daemon [--once]          Tick scheduler (run due schedules)
+  automation list                  統一自動化（觸發器/排程/巡邏/今日建議）
   memory add|search <query>|list|export
-  usage                    Token/cost totals (unavailable stays unavailable)
   report weekly [--days 7] [--lang zh-TW|en]
-  jira doctor|search "<JQL>"   (Jira Data Center, read-only)
   herdr doctor|status      pi doctor | pi models [--refresh]
   config show
 
@@ -319,7 +306,12 @@ func (a *app) printJSON(v any) {
 func (a *app) printf(format string, args ...any) { fmt.Fprintf(a.out, format+"\n", args...) }
 
 func (a *app) dispatch(cmd string, args []string) error {
+	if warn, ok := deprecatedWarning(cmd); ok && a.errw != nil {
+		fmt.Fprintln(a.errw, warn)
+	}
 	switch cmd {
+	case "automation":
+		return a.cmdAutomation(args)
 	case "version":
 		if a.json {
 			a.printJSON(map[string]any{"version": Version, "go": runtime.Version(), "os": runtime.GOOS, "arch": runtime.GOARCH})

@@ -160,6 +160,9 @@ func openStoreAt(home string) (*Store, error) {
 	if fi, serr := os.Stat(path); serr == nil {
 		s.lastStat = fi
 	}
+	// Convergence migration: legacy schedules/patrols become unified
+	// automation triggers (idempotent; persisted on next Save).
+	migrateAutomation(s.State)
 	return s, nil
 }
 

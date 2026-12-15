@@ -68,6 +68,8 @@ type CostReport struct {
 	Suggestions     []string  `json:"suggestions,omitempty"`
 	CheapModel      string    `json:"cheap_model,omitempty"`
 	AskDefault      string    `json:"ask_default,omitempty"`
+	WeeklyBudgetUSD float64   `json:"weekly_budget_usd,omitempty"`
+	LiteLLM         map[string]any `json:"litellm,omitempty"` // absorbed token-usage mod data
 }
 
 func (a *app) buildCostReport(now time.Time) CostReport {

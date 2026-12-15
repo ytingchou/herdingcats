@@ -27,6 +27,7 @@ kbd{font-family:inherit;font-size:12px;background:var(--surface2);border:1px sol
 #projectBar{margin:0 2px 14px;font-size:14px;color:var(--muted)}
 #projectBar select{width:100%;margin-top:6px;font-size:15px;padding:9px 10px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 #projectBar button{margin-top:8px;width:100%}
+.advNav{margin-top:6px}.advNav summary{cursor:pointer;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--muted);padding:10px;list-style:none}.advNav summary::-webkit-details-marker{display:none}.advNav .navLabel{padding-top:8px}
 .navLabel{font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--muted);padding:12px 10px 6px}
 .tabs{display:flex;flex-direction:column;gap:2px}
 .tabs button{display:flex;align-items:center;gap:10px;background:transparent;border:0;color:var(--ink);font-size:15.5px;font-weight:500;padding:9px 10px;border-radius:var(--r-sm);cursor:pointer;text-align:left;min-height:40px;width:100%}
@@ -351,25 +352,33 @@ body.anim-none #snowLayer,body.anim-none #santaClimb,body.anim-none #reindeerWal
 <select id="projectSelect" onchange="useProject(this.value)" aria-label="目前專案"></select>
 <button class="secondary" onclick="show('projects')" class="secondary">綁定專案</button></div>
 
-<div class="navLabel">工作區</div>
+<div class="navLabel">每天用</div>
 <nav aria-label="主要導覽">
 <div class="tabs">
 <button aria-label="導覽" id="tab-home" class="on" onclick="show('home')">🏠 首頁</button>
 <button aria-label="導覽" id="tab-chat" onclick="show('chat')">💬 對話</button>
+<button aria-label="導覽" id="tab-inbox" onclick="show('inbox')">🔔 需要你</button>
+<button aria-label="導覽" id="tab-spaces" onclick="show('spaces')">🪟 空間</button>
+<button aria-label="導覽" id="tab-gallery" onclick="show('gallery')">🛍️ Gallery</button>
+</div>
+<details class="advNav" id="advNav"><summary>▸ 進階</summary>
+<div class="navLabel">協作</div><div class="tabs">
 <button aria-label="導覽" id="tab-team" onclick="show('team')">👥 團隊協作</button>
 <button aria-label="導覽" id="tab-meetings" onclick="show('meetings')">🗣️ Bot 會議</button>
 <button aria-label="導覽" id="tab-goals" onclick="show('goals')">🎯 目標</button>
-<button aria-label="導覽" id="tab-inbox" onclick="show('inbox')">🔔 需要你</button>
-<button aria-label="導覽" id="tab-tasks" onclick="show('tasks')">📋 任務</button>
-<button aria-label="導覽" id="tab-projects" onclick="show('projects')">📁 專案</button>
-<button aria-label="導覽" id="tab-triggers" onclick="show('triggers')">⚡ 觸發器</button>
+</div>
+<div class="navLabel">成果與技能</div><div class="tabs">
 <button aria-label="導覽" id="tab-artifacts" onclick="show('artifacts')">📦 成果庫</button>
 <button aria-label="導覽" id="tab-skills" onclick="show('skills')">🎓 技能工坊</button>
+</div>
+<div class="navLabel">自動化與管理</div><div class="tabs">
+<button aria-label="導覽" id="tab-triggers" onclick="show('triggers')">⚡ 自動化</button>
+<button aria-label="導覽" id="tab-projects" onclick="show('projects')">📁 專案</button>
+<button aria-label="導覽" id="tab-tasks" onclick="show('tasks')">📋 任務</button>
 <button aria-label="導覽" id="tab-cost" onclick="show('cost')">💰 成本中心</button>
-<button aria-label="導覽" id="tab-spaces" onclick="show('spaces')">🪟 空間</button>
-<button aria-label="導覽" id="tab-gallery" onclick="show('gallery')">🛍️ Gallery</button>
 <button aria-label="導覽" id="tab-settings" onclick="show('settings')">⚙️ 設定</button>
 </div>
+</details>
 </nav>
 <div class="navLabel">🪟 空間</div>
 <div id="sideSpaces"><span class="hint">還沒有空間</span></div>
@@ -423,7 +432,7 @@ body.anim-none #snowLayer,body.anim-none #santaClimb,body.anim-none #reindeerWal
 <div class="row" style="margin-top:10px">
 <input type="text" id="themePrompt" placeholder="例如：深海夜晚、卡片大一點、辦公室場景（或：貓咪咖啡館）" aria-label="主題 prompt">
 <button class="green" onclick="applyThemePrompt()">✨ 套用</button>
-<button class="secondary" onclick="openPresetGallery()">🖼️ 預設畫廊</button>
+<button class="secondary" onclick="show('gallery')">🛍️ Gallery 外觀商店</button>
 <button class="secondary" onclick="undoTheme()">↩️ 復原</button>
 <button class="secondary" onclick="resetTheme()">🐱 重置</button>
 </div>
@@ -553,7 +562,9 @@ body.anim-none #snowLayer,body.anim-none #santaClimb,body.anim-none #reindeerWal
 <button class="green" onclick="addProject()">📁 綁定並設為目前專案</button>
 <div id="projectResult"></div></div>
 <div class="cards" id="projectList"></div></section>
-<section id="view-triggers" style="display:none"><h2>⚡ 觸發器</h2>
+<section id="view-triggers" style="display:none"><h2>⚡ 自動化：觸發器、排程、巡邏、今日建議</h2>
+<div class="hint">統一入口：觸發器是引擎，排程是時間觸發器，巡邏是內建範本，今日建議是自動化產出。舊排程/巡邏已自動遷移成觸發器（原紀錄停用保留，不會重複跑）。</div>
+<div class="chips"><button class="chip" onclick="show('home')">🌅 看今日建議（首頁）</button><button class="chip" onclick="triggerExample('schedule')">⏰ 新增排程</button></div>
 <div class="hint">不用開口，事情發生就自動派工。觸發器在<b>網頁介面開著</b>（或 herdingcats watch 執行中）時運作，關閉就停止，不會偷偷常駐。建立後預設停用，先試跑再啟用。</div>
 <div class="chips">
 <button class="chip" onclick="triggerExample('file')">📄 檔案改了就跑測試並回報</button>
@@ -873,7 +884,9 @@ function loadBots(){api('bots').then(function(bots){botsCache=bots;
   '<div class="row"><button onclick="openChat('+jsa(b.ID)+','+jsa(b.Name)+')">💬 聊聊</button>'+
   '<button class="secondary" onclick="shareBots(['+jsa(b.ID)+'],\'\')">📤 分享</button>'+
   '<button class="secondary" onclick="openBotGrowth('+jsa(b.ID)+')">🧠 個性與記憶</button>'+
-  '<button class="secondary" onclick="runEval('+jsa(b.ID)+','+jsa(b.Name)+')">🧪 評測</button>'+
+  '<button class="secondary" onclick="runEval('+jsa(b.ID)+','+jsa(b.Name)+')">🧪 評測分頁</button>'+
+  '<button class="secondary" onclick="currentBot='+jsa(b.ID)+';show(\'chat\');loadContext()">🧠 Context 分頁</button>'+
+  '<button class="secondary" onclick="show(\'artifacts\')">📦 報告/成果分頁</button>'+
   '<button class="secondary" onclick="openAppearance('+jsa(b.ID)+','+jsa(b.Name)+','+jsa(b.Emoji)+','+jsa((b.Color||'#ffe3cc'))+','+jsa((b.Tone||''))+')">🎨 頭像</button>'+
   '<label style="align-self:center"><input type="checkbox" class="sharePick" value="'+esc(b.ID)+'"> 勾選</label></div></div>'}).join('')});
  api('groups').then(function(gs){document.getElementById('groups').innerHTML=(gs||[]).map(function(g){
@@ -961,7 +974,7 @@ function followJob(job,prefixText){
      var fb=document.createElement('div');fb.className='row';
      fb.innerHTML='<button class="secondary" onclick="feedback('+jsa(r.job.bot_id)+','+jsa(r.job.task_id)+',\'up\')">👍 做得好</button>'+
      '<button class="secondary" onclick="feedback('+jsa(r.job.bot_id)+','+jsa(r.job.task_id)+',\'down\')">👎 不太對</button>'+
-     '<button class="secondary" onclick="teachSkill('+jsa(r.job.task_id)+')">🎓 存成技能</button>';
+     '<button class="secondary" onclick="teachSkill('+jsa(r.job.task_id)+')">🎓 在技能工坊存成技能</button>';
      document.getElementById('messages').appendChild(fb);maybeScroll(fb)}
     loadBriefing()})}}
  ['text','tool','status','notice','done','error','heartbeat'].forEach(function(t){
@@ -1498,7 +1511,8 @@ pd.addEventListener('drop',function(e){e.preventDefault();
 function triggerExample(kind){
  if(kind==='file'){setTrig('改了就跑測試','file','*.go','','{{file}} 改了，跑測試並回報結果')}
  if(kind==='jira'){setTrig('早上整理 Jira','schedule','','0 9 * * 1-5','整理我的 Jira 待辦，列出今天最重要的三件')}
- if(kind==='git'){setTrig('main 新 commit 就 review','git','main','','main 有新 commit {{commit}}，review 這次變更並回報風險')}}
+ if(kind==='git'){setTrig('main 新 commit 就 review','git','main','','main 有新 commit {{commit}}，review 這次變更並回報風險')}
+ if(kind==='schedule'){setTrig('每天早上整理','schedule','','0 9 * * 1-5','整理今天最重要的三件事並回報')}}
 function setTrig(name,type,cond,cron,prompt){
  document.getElementById('trigName').value=name;document.getElementById('trigType').value=type;
  document.getElementById('trigCondition').value=cond;document.getElementById('trigCron').value=cron;
@@ -1963,8 +1977,14 @@ function loadCost(){api('cost').then(function(r){document.getElementById('askChi
  document.getElementById('costBody').innerHTML='<div class="item"><b>本週額度 '+r.quota_tokens+' tokens，已用 '+r.total_tokens+'（'+r.used_pct.toFixed(1)+'%），剩餘 '+r.remaining_tokens+'</b>'+alert+
  '<div class="hint">provider 實測 '+r.measured_tokens+'、估算 '+r.estimate_tokens+'（'+r.unmeasured_tasks+' 個任務無用量回報）</div>'+
  '<div class="hint">'+(r.usd!=null?('金額 $'+r.usd.toFixed(2)+'（'+esc(r.usd_note)+'）'):esc(r.usd_note))+'</div>'+
- costBars('依 Bot',r.by_bot)+costBars('依模型',r.by_model)+costBars('依專案',r.by_project)+
+ costBars('依 Bot',r.by_bot)+costBars('依模型',r.by_model)+costBars('依專案',r.by_project)+litellmCostHTML(r.litellm,r.weekly_budget_usd)+
  (r.suggestions||[]).map(function(s){return '<div class="hint">💡 '+esc(s)+'</div>'}).join('')+'</div>'})}
+function litellmCostHTML(l,budget){if(!l)return '';
+ var used=(l.used_usd==null?'拿不到（誠實顯示，不編數字）':('US$'+Number(l.used_usd).toFixed(2)));
+ var pct=(l.used_pct==null?'':('（'+Number(l.used_pct).toFixed(1)+'%）'));
+ var warn=(l.used_pct!=null&&l.used_pct>=80)?'<div class="warn">🟠 LiteLLM 週預算已用超過 80%</div>':'';
+ return '<h3>💰 LiteLLM 週預算（已併入成本中心）</h3><div class="hint">預算 US$'+(budget||l.budget_usd||500)+'/週，已用 '+used+pct+'。'+esc(l.note||'')+'</div>'+warn+
+ ((l.errors||[]).map(function(e){return '<div class="hint">ℹ️ '+esc(e)+'</div>'}).join(''))}
 function saveCost(apply){
  var body={quota_tokens:parseInt(document.getElementById('costQuota').value)||0,
   cheap_model:document.getElementById('costCheap').value.trim(),
@@ -1978,10 +1998,12 @@ function saveCost(apply){
 function downloadCSV(){window.location='/api/cost/csv?token='+encodeURIComponent(token)}
 
 /* ===== UI redesign layer: theme, palette, inspector, shortcuts ===== */
-var viewTitles={home:'🏠 首頁',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 觸發器',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',spaces:'🪟 空間',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
+var viewTitles={home:'🏠 首頁',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 自動化',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',spaces:'🪟 空間',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
 var currentView='home';
 var _show=show;
 show=function(v){currentView=v;_show(v);
+ var adv=document.getElementById('advNav');
+ if(adv&&['team','meetings','goals','artifacts','skills','triggers','projects','tasks','cost','settings'].indexOf(v)>=0)adv.open=true;
  var t=document.getElementById('viewTitle');if(t)t.textContent=viewTitles[v]||v;
  document.title=(needsCount>0?'('+needsCount+') ':'')+(viewTitles[v]||v)+' · HerdingCats';
  ['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
@@ -2024,7 +2046,7 @@ function palActions(){var a=[];
  a.push({icon:'🧭',label:'交給統籌分派',hint:'動作',run:function(){show('home');document.getElementById('askText').focus()}});
  a.push({icon:'📥',label:'匯入 Bot',hint:'動作',run:function(){show('home');document.getElementById('importCode').focus()}});
  a.push({icon:'🌙',label:'切換深色／淺色',hint:'動作',run:toggleTheme});
- a.push({icon:'🎨',label:'換首頁版面（預設畫廊）',hint:'客製化',run:function(){show('home');openPresetGallery()}});
+ a.push({icon:'🎨',label:'換外觀（Gallery 商店）',hint:'客製化',run:function(){show('gallery')}});
  a.push({icon:'🏢',label:'切換辦公室場景',hint:'客製化',run:function(){show('home');toggleOffice()}});
  a.push({icon:'🛍️',label:'開啟 Gallery（版面/mod/主題/空間）',hint:'Gallery',run:function(){show('gallery')}});
  a.push({icon:'🪟',label:'開啟 Bot 空間',hint:'空間',run:function(){show('spaces')}});

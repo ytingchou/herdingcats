@@ -234,7 +234,10 @@ func (ws *webServer) packAPI(w http.ResponseWriter, r *http.Request, path string
 		write("project", rep.ByProject)
 		cw.Flush()
 	case path == "cost" && r.Method == "GET":
-		writeJSON(w, 200, a.buildCostReport(time.Now()))
+		rep := a.buildCostReport(time.Now())
+		rep.WeeklyBudgetUSD = a.weeklyBudgetUSD()
+		rep.LiteLLM = a.litellmUsageReport(false)
+		writeJSON(w, 200, rep)
 	case path == "cost/settings" && r.Method == "POST":
 		var body struct {
 			QuotaTokens  int64   `json:"quota_tokens"`
