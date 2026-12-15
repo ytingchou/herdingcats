@@ -1,11 +1,11 @@
-// Package core implements HerdingCats v0.7.0: a local-first, Git-native,
+// Package core implements HerdingCats v0.8.0: a local-first, Git-native,
 // multi-agent Bot platform built on Herdr (interactive) and Pi (runtime).
 // Stdlib only by design; see .agent/DECISIONS.md.
 package core
 
 import "time"
 
-const Version = "0.7.0"
+const Version = "0.8.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -258,7 +258,9 @@ type State struct {
 	PrevTheme              *Theme               `json:"prev_theme,omitempty"`   // undo target
 	SavedThemes            []*Theme             `json:"saved_themes,omitempty"`
 	ThemeOnboarded         bool                 `json:"theme_onboarded,omitempty"`
-	Meetings               []*Meeting           `json:"meetings,omitempty"` // autonomous bot meetings (meeting.go)
+	Meetings               []*Meeting           `json:"meetings,omitempty"`      // autonomous bot meetings (meeting.go)
+	ActiveLayout           string               `json:"active_layout,omitempty"` // layouts/<name>.json currently applied
+	DeskOrder              []string             `json:"desk_order,omitempty"`    // office seat order (bot ids, drag to swap)
 }
 
 // Artifact is one versioned work product in the 成果庫. Content lives in

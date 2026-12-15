@@ -202,6 +202,7 @@ func Main(args []string, in io.Reader, out, errw io.Writer) int {
 		return 1
 	}
 	a := &app{store: store, in: in, out: out, errw: errw}
+	a.ensureLayoutFiles() // built-in layouts + agent guide, never overwrites edits
 	if len(args) == 0 {
 		// Double-click friendly: on Windows, bare exe opens the web UI.
 		if runtime.GOOS == "windows" && os.Getenv("HERDINGCATS_NO_BROWSER") != "1" {

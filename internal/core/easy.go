@@ -58,6 +58,7 @@ func friendlyError(err error) string {
 // ensureDefaults turns no-management defaults ON once: patrol checks,
 // a generous budget guardrail, supervised trust (default), config file.
 func (a *app) ensureDefaults() {
+	a.ensureLayoutFiles() // built-in layouts + agent guide, never overwrites edits
 	changed := false
 	if len(a.store.State.Patrols) == 0 {
 		loc, _ := LoadTZ("Asia/Taipei")

@@ -38,8 +38,8 @@ func TestParseThemePrompt(t *testing.T) {
 
 func TestThemePresetsAndNormalize(t *testing.T) {
 	presets := themePresets()
-	if len(presets) != 10 {
-		t.Fatalf("presets=%d want 10 (classic + 5 fun + 4 style packs)", len(presets))
+	if len(presets) != 13 {
+		t.Fatalf("presets=%d want 13 (classic + 5 fun + 4 style packs + cyberpunk/holiday/retro98)", len(presets))
 	}
 	for _, p := range presets {
 		if p.Prompt == "" || p.Theme.Prompt != p.Prompt {

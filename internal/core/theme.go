@@ -23,29 +23,29 @@ import (
 // Theme is one complete homepage look. All fields are validated/clamped by
 // normalizeTheme before persisting or applying.
 type Theme struct {
-	Name         string  `json:"name"`
-	Prompt       string  `json:"prompt,omitempty"`
-	Mode         string  `json:"mode"` // light|dark
-	Bg           string  `json:"bg"`
-	Sidebar      string  `json:"sidebar"`
-	Surface      string  `json:"surface"`
-	Surface2     string  `json:"surface2"`
-	Ink          string  `json:"ink"`
-	Muted        string  `json:"muted"`
-	Accent       string  `json:"accent"`
-	AccentInk    string  `json:"accent_ink"`
-	Line         string  `json:"line"`
-	Radius       int     `json:"radius"`        // px 0..32
-	FontScale    float64 `json:"font_scale"`    // 0.85..1.3
-	Density      string  `json:"density"`       // comfort|compact
-	SidebarWidth int     `json:"sidebar_width"` // px 200..360
-	Layout       string  `json:"layout"`        // card|list
-	AvatarScale  float64 `json:"avatar_scale"`  // 0.8..1.8
-	Anim         string  `json:"anim"`          // none|subtle|lively
-	Font         string  `json:"font"`          // sans|serif|mono
-	Scene        string  `json:"scene"`         // classic|office
-	SceneVariant string  `json:"scene_variant"` // office|cafe|space|notebook|beach|newspaper|game|muse|grok|orca|herdr
-	SceneTime    string  `json:"scene_time"`    // auto|day|night
+	Name         string    `json:"name"`
+	Prompt       string    `json:"prompt,omitempty"`
+	Mode         string    `json:"mode"` // light|dark
+	Bg           string    `json:"bg"`
+	Sidebar      string    `json:"sidebar"`
+	Surface      string    `json:"surface"`
+	Surface2     string    `json:"surface2"`
+	Ink          string    `json:"ink"`
+	Muted        string    `json:"muted"`
+	Accent       string    `json:"accent"`
+	AccentInk    string    `json:"accent_ink"`
+	Line         string    `json:"line"`
+	Radius       int       `json:"radius"`        // px 0..32
+	FontScale    float64   `json:"font_scale"`    // 0.85..1.3
+	Density      string    `json:"density"`       // comfort|compact
+	SidebarWidth int       `json:"sidebar_width"` // px 200..360
+	Layout       string    `json:"layout"`        // card|list
+	AvatarScale  float64   `json:"avatar_scale"`  // 0.8..1.8
+	Anim         string    `json:"anim"`          // none|subtle|lively
+	Font         string    `json:"font"`          // sans|serif|mono
+	Scene        string    `json:"scene"`         // classic|office
+	SceneVariant string    `json:"scene_variant"` // office|cafe|space|starship|cyberpunk|retro|holiday|notebook|beach|newspaper|game|muse|grok|orca|herdr
+	SceneTime    string    `json:"scene_time"`    // auto|day|night
 	UpdatedAt    time.Time `json:"updated_at,omitempty"`
 }
 
@@ -140,6 +140,25 @@ func themePresets() []ThemePreset {
 			t.Radius, t.Density, t.Layout, t.FontScale, t.Font = 6, "compact", "list", 0.93, "mono"
 			t.Scene, t.SceneVariant, t.SceneTime = "office", "herdr", "night"
 		}),
+		mk("cyberpunk", "🌃", "賽博龐克霓虹", "霓虹招牌、深色街道感，Bot 在霓虹辦公室值班", "賽博龐克霓虹辦公室、深色、夜晚開燈", func(t *Theme) {
+			t.Mode = "dark"
+			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#0d0a1a", "#120e24", "#181233", "#201845"
+			t.Ink, t.Muted, t.Accent, t.AccentInk, t.Line = "#f0eaff", "#a79bd9", "#ff2e88", "#ffffff", "#33255e"
+			t.Radius, t.Density, t.Anim = 10, "compact", "lively"
+			t.Scene, t.SceneVariant, t.SceneTime = "office", "cyberpunk", "night"
+		}),
+		mk("holiday", "🎄", "節慶小屋", "聖誕樹、燈串、熱可可，辦公室過節", "節慶小屋辦公室、暖色、夜晚開燈", func(t *Theme) {
+			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#f3efe4", "#e6e8d8", "#fffdf4", "#ecead9"
+			t.Ink, t.Muted, t.Accent, t.Line = "#2e3a2a", "#7d8a74", "#b91c1c", "#d8dcc4"
+			t.Radius, t.AvatarScale, t.Anim = 18, 1.2, "lively"
+			t.Scene, t.SceneVariant = "office", "holiday"
+		}),
+		mk("retro98", "🪟", "復古 98", "CRT 掃描線、米色視窗、懷舊辦公室", "復古 98 辦公室、緊湊、圓角小", func(t *Theme) {
+			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#008080", "#c0c0c0", "#e8e8e0", "#d4d0c8"
+			t.Ink, t.Muted, t.Accent, t.AccentInk, t.Line = "#141414", "#555550", "#000080", "#ffffff", "#808080"
+			t.Radius, t.Density, t.Font, t.Anim = 2, "compact", "mono", "none"
+			t.Scene, t.SceneVariant = "office", "retro"
+		}),
 	}
 }
 
@@ -216,7 +235,7 @@ func normalizeTheme(t Theme) Theme {
 	t.Font = oneOf(t.Font, []string{"sans", "serif", "mono"}, c.Font)
 	t.Scene = oneOf(t.Scene, []string{"classic", "office"}, c.Scene)
 	t.SceneVariant = oneOf(t.SceneVariant,
-		[]string{"office", "cafe", "space", "notebook", "beach", "newspaper", "game", "muse", "grok", "orca", "herdr"}, c.SceneVariant)
+		[]string{"office", "cafe", "space", "starship", "cyberpunk", "retro", "holiday", "notebook", "beach", "newspaper", "game", "muse", "grok", "orca", "herdr"}, c.SceneVariant)
 	t.SceneTime = oneOf(t.SceneTime, []string{"auto", "day", "night"}, c.SceneTime)
 	if strings.TrimSpace(t.Name) == "" {
 		t.Name = "自訂主題"
@@ -252,7 +271,10 @@ func parseThemePrompt(prompt string, base Theme) (Theme, []string) {
 	note := func(label string) { matched = append(matched, label) }
 
 	// Named style packs (inspired-by): aliases zh/en.
-	styleAliases := []struct{ id string; words []string }{
+	styleAliases := []struct {
+		id    string
+		words []string
+	}{
 		{"muse-style", []string{"muse", "繆斯"}},
 		{"grok-style", []string{"grok"}},
 		{"orca-style", []string{"orca", "虎鯨"}},
@@ -425,6 +447,18 @@ func parseThemePrompt(prompt string, base Theme) (Theme, []string) {
 	case has("手帳", "notebook"):
 		t.SceneVariant = "notebook"
 		note("手帳裝飾")
+	case has("星艦", "艦橋", "starship"):
+		t.Scene, t.SceneVariant = "office", "starship"
+		note("星艦場景（艦橋）")
+	case has("賽博龐克", "霓虹", "cyberpunk"):
+		t.Scene, t.SceneVariant = "office", "cyberpunk"
+		note("賽博龐克霓虹場景")
+	case has("節慶", "聖誕", "holiday", "christmas"):
+		t.Scene, t.SceneVariant = "office", "holiday"
+		note("節慶小屋場景")
+	case has("復古", "retro", "win98", "windows 98"):
+		t.Scene, t.SceneVariant = "office", "retro"
+		note("復古 98 場景（CRT 掃描線）")
 	case has("遊戲任務", "遊戲風", "game"):
 		t.Scene, t.SceneVariant = "office", "game"
 		note("遊戲任務板場景")
@@ -512,12 +546,32 @@ func (ws *webServer) themeAPI(w http.ResponseWriter, r *http.Request, path strin
 		a.mu.Lock()
 		theme, matched := parseThemePrompt(req.Prompt, a.currentTheme())
 		applied := a.applyThemeLocked(theme)
+		// Layout files ride the same prompt box: 「使用 office-first layout」
+		// 「切換版面 board」switches the window-tree layout (layout.go).
+		var layoutPayload map[string]any
+		var layoutProblems []string
+		layoutName, layoutAsked := parseLayoutPrompt(req.Prompt)
+		if layoutAsked {
+			layoutPayload, layoutProblems = a.switchLayoutLocked(layoutName)
+			if layoutProblems == nil {
+				matched = append(matched, "切換版面「"+layoutName+"」")
+			}
+		}
 		a.mu.Unlock()
 		resp := map[string]any{"theme": applied, "matched": matched}
+		if layoutPayload != nil {
+			resp["layout"] = layoutPayload
+		}
+		if len(layoutProblems) > 0 {
+			resp["layout_error"] = "版面切換失敗：" + strings.Join(layoutProblems, "；")
+		}
 		if len(matched) == 0 {
-			resp["message"] = "喵，這句我還聽不懂，先不亂改。可以試試：深海／暖色／粉彩／黑白、緊湊／舒適、大卡片、辦公室／海邊小屋、夜晚開燈。"
+			resp["message"] = "喵，這句我還聽不懂，先不亂改。可以試試：深海／暖色／粉彩／黑白、緊湊／舒適、大卡片、辦公室／海邊小屋、夜晚開燈，或「切換版面 office-first」。"
 		} else {
 			resp["message"] = "🎨 已套用：" + strings.Join(matched, "、")
+		}
+		if len(layoutProblems) > 0 {
+			resp["message"] = resp["message"].(string) + "（" + resp["layout_error"].(string) + "）"
 		}
 		if req.AIRefine {
 			if !a.aiConfigured() {
@@ -626,4 +680,40 @@ func (ws *webServer) themeAPI(w http.ResponseWriter, r *http.Request, path strin
 	default:
 		writeJSON(w, 404, map[string]any{"error": "unknown theme endpoint"})
 	}
+}
+
+// parseLayoutPrompt recognizes layout-file switches in the theme prompt box:
+// 「使用 office-first layout」「切換版面 board」「換成 chat-focus 版面」
+// plus zh aliases （經典/辦公室優先/任務板/對話專注/復古98). A bare custom
+// name works too when the sentence mentions layout/版面. Returns ok=false
+// when the prompt is not about layouts at all.
+func parseLayoutPrompt(prompt string) (string, bool) {
+	p := strings.ToLower(strings.TrimSpace(prompt))
+	mentionsLayout := strings.Contains(p, "layout") || strings.Contains(p, "版面")
+	if !mentionsLayout {
+		return "", false
+	}
+	aliases := []struct {
+		name  string
+		words []string
+	}{
+		{"office-first", []string{"office-first", "office first", "辦公室優先"}},
+		{"chat-focus", []string{"chat-focus", "chat focus", "對話專注"}},
+		{"retro98", []string{"retro98", "retro 98", "復古98", "復古 98"}},
+		{"board", []string{"board", "任務板", "看板"}},
+		{"classic", []string{"classic", "經典"}},
+	}
+	for _, a := range aliases {
+		for _, w := range a.words {
+			if strings.Contains(p, w) {
+				return a.name, true
+			}
+		}
+	}
+	// Custom layout name: token after 使用/切換版面/換成/layout.
+	re := regexp.MustCompile(`(?:使用|切換版面|換成|換到|layout)\s*[:：]?\s*([a-z0-9][a-z0-9-_]{0,40})`)
+	if m := re.FindStringSubmatch(p); m != nil && m[1] != "layout" {
+		return m[1], true
+	}
+	return "", false
 }

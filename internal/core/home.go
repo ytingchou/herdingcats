@@ -46,6 +46,17 @@ type HomeBot struct {
 	State   string `json:"state"` // busy|idle|needs-you
 	StateZh string `json:"state_zh"`
 	Detail  string `json:"detail,omitempty"`
+	// Office click-card data (honest: unknown stays empty/-1, never faked).
+	TaskTitle     string `json:"task_title,omitempty"` // current running task snippet
+	Model         string `json:"model,omitempty"`      // bot/task model if known, "" = unknown
+	ContextPct    int    `json:"context_pct"`          // -1 = no session yet (unknown)
+	ContextKnown  bool   `json:"context_known"`
+	NeedsID       string `json:"needs_id,omitempty"`   // needs-you card id for this bot
+	NeedsKind     string `json:"needs_kind,omitempty"` // inbox|candidate
+	NeedsTitle    string `json:"needs_title,omitempty"`
+	NeedsBody     string `json:"needs_body,omitempty"`
+	HelperFor     string `json:"helper_for,omitempty"` // parent bot id when running a delegated child task
+	HelperForName string `json:"helper_for_name,omitempty"`
 }
 
 type HomeData struct {
@@ -63,6 +74,7 @@ type HomeData struct {
 	MeetingSpeaker string         `json:"meeting_speaker,omitempty"`
 	MeetingSpeech  string         `json:"meeting_speech,omitempty"` // latest speech snippet for the office bubble
 	MeetingPhase   string         `json:"meeting_phase,omitempty"`
+	DeskOrder      []string       `json:"desk_order,omitempty"` // office seat order (bot ids)
 	Project        string         `json:"project,omitempty"`
 	ProjectID      string         `json:"project_id,omitempty"`
 	Health         map[string]any `json:"health"`
@@ -269,15 +281,66 @@ func (a *app) buildHome() *HomeData {
 		}))
 	}
 
-	// Bot roster strip
+	// Bot roster strip + office card data.
+	h.DeskOrder = deskOrderOrEmpty(a.store.State.DeskOrder)
+	needsCardByBot := map[string]HomeCard{}
+	for _, c := range h.NeedsYou {
+		if c.BotID != "" {
+			if _, ok := needsCardByBot[c.BotID]; !ok {
+				needsCardByBot[c.BotID] = c
+			}
+		}
+	}
+	// Delegated helpers: a running child task (ParentID set) stands by the
+	// parent task's Bot desk in the office. Real delegation data only.
+	taskByID := map[string]*Task{}
+	for _, t := range a.store.State.Tasks {
+		taskByID[t.ID] = t
+	}
+	helperFor := map[string]string{}
+	taskModel := map[string]string{}
+	for _, t := range a.store.State.Tasks {
+		if t.Status != "Running" && t.Status != "Verifying" && t.Status != "WaitingForHuman" {
+			continue
+		}
+		if t.Model != "" {
+			taskModel[t.BotID] = t.Model
+		}
+		if t.ParentID != "" {
+			if parent := taskByID[t.ParentID]; parent != nil && parent.BotID != "" && parent.BotID != t.BotID {
+				helperFor[t.BotID] = parent.BotID
+			}
+		}
+	}
+	// Context % from an existing session only — never create one for a card.
+	ctxPct := map[string]int{}
+	for _, sess := range a.store.State.Sessions {
+		if sess.Status == "active" && sess.WindowTokens > 0 {
+			ctxPct[sess.BotID] = sessionPct(sess)
+		}
+	}
 	for _, b := range bots {
 		hb := HomeBot{ID: b.ID, Name: b.Name, Emoji: botEmojiFor(b), Color: botColorFor(b),
-			Tone: b.Tone, State: "idle", StateZh: "閒置"}
+			Tone: b.Tone, State: "idle", StateZh: "閒置", ContextPct: -1,
+			Model: firstNonEmpty(taskModel[b.ID], knownModelName(b.Model))}
 		if detail, busy := busyBot[b.ID]; busy {
-			hb.State, hb.StateZh, hb.Detail = "busy", "忙碌中", detail
+			hb.State, hb.StateZh, hb.Detail, hb.TaskTitle = "busy", "忙碌中", detail, detail
 		}
 		if needsBot[b.ID] {
 			hb.State, hb.StateZh = "needs-you", "需要你"
+		}
+		if c, ok := needsCardByBot[b.ID]; ok {
+			hb.NeedsID, hb.NeedsKind = c.ID, c.Kind
+			hb.NeedsTitle, hb.NeedsBody = c.Title, c.Body
+		}
+		if pct, ok := ctxPct[b.ID]; ok {
+			hb.ContextPct, hb.ContextKnown = pct, true
+		}
+		if parentID, ok := helperFor[b.ID]; ok {
+			hb.HelperFor = parentID
+			if pb := botByID[parentID]; pb != nil {
+				hb.HelperForName = pb.Name
+			}
 		}
 		h.Bots = append(h.Bots, hb)
 	}
@@ -568,4 +631,13 @@ func (a *app) cmdHomeDashboard() error {
 	a.printf("🐱 HerdingCats 首頁")
 	a.printHomeZones(h)
 	return nil
+}
+
+// knownModelName: bot.yaml "inherit" means "use the configured default" —
+// not a model name, so the office card shows it as unknown instead.
+func knownModelName(m string) string {
+	if m == "inherit" {
+		return ""
+	}
+	return m
 }
