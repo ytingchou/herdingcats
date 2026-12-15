@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.3 — unified needs-you
+
+- Fix needs-you count mismatch: sidebar badge/home counted pending
+  memory candidates but the 需要你 page and health did not, so the
+  badge could show 1 with an empty inbox page. One unified definition
+  (open inbox + pending candidates) now drives badge, cat badge, tab
+  title, home zone, inbox page/API, health and CLI; candidate cards
+  on the inbox page have 記住/不要記 actions.
+
 ## v0.6.2 — cat helper fixes
 
 - FAQ keyword matching: ASCII word boundaries, narrowed broad terms

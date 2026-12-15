@@ -67,6 +67,9 @@ herdingcats trust show <bot>|approve <task-id>|revoke <bot>
 ```
 
 Web approve returns immediately and resumes as a background streaming job.
+Needs-you is one unified list everywhere (badge, home, inbox page,
+health): open inbox items + pending memory candidates. `inbox list`
+shows both; candidate ids approve/reject the same way （記住/不要記）.
 
 ## Create / share / import Bots
 
@@ -131,8 +134,12 @@ Loopback only, token required: `herdingcats open` prints/opens
 `http://127.0.0.1:<port>/?token=...`. Send header `X-HC-Token: <token>`
 (SSE endpoints accept `?token=`). Key endpoints (all under `/api/`):
 
-- `GET health` — fast cached snapshot (inbox_open, bots, ai_configured, demo)
-- `GET home`, `GET bots`, `GET groups`, `GET tasks`, `GET inbox`
+- `GET health` — fast cached snapshot (needs_you/inbox_open = unified
+  needs-you count, bots, ai_configured, demo)
+- `GET home`, `GET bots`, `GET groups`, `GET tasks`
+- `GET inbox` — unified needs-you cards [{kind: inbox|candidate, id,
+  title, body, bot_name, status_zh, actions}]; candidate cards act via
+  `POST growth/candidates/<id> {action: approve|reject}`
 - `POST jobs {text, bot?, group?, chief?, attachments?}` → async job;
   `GET jobs/<id>/events` SSE (text/tool/status/notice/done/error)
 - `POST inbox/<id>/approve|reject|answer` — returns immediately, job_id included

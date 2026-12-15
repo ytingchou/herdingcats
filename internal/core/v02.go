@@ -567,15 +567,12 @@ func (a *app) reportMentions(out mentionOutcome) {
 
 // ---------- Needs-you inbox ----------
 
+// openInboxCount is the unified needs-you count (open inbox items +
+// pending memory candidates) — see needs_you.go. The name is kept for
+// the inbox_open JSON fields, which now carry the same unified count
+// as the sidebar badge and home zone.
 func (a *app) openInboxCount() int {
-	a.syncInbox()
-	n := 0
-	for _, it := range a.store.State.Inbox {
-		if it.Status == "open" {
-			n++
-		}
-	}
-	return n
+	return a.needsYouCount()
 }
 
 // syncInbox derives durable inbox items from WaitingForHuman tasks,
@@ -649,21 +646,20 @@ func (a *app) cmdInbox(args []string) error {
 	pos, flags := parseArgs(args[1:])
 	switch args[0] {
 	case "list":
+		// Unified needs-you: open inbox items + pending memory
+		// candidates, same as badge/home/web inbox page.
+		cards := a.needsYouCards(nil)
 		if a.json {
-			a.printJSON(a.store.State.Inbox)
+			a.printJSON(cards)
 			return nil
 		}
-		open := 0
-		for _, it := range a.store.State.Inbox {
-			if it.Status == "open" {
-				open++
-			}
-			a.printf("%s [%s/%s] bot=%s task=%s %s", it.ID, it.Kind, it.Status, it.BotID, it.TaskID, truncate(it.Title, 70))
+		for _, c := range cards {
+			a.printf("%s [%s/%s] bot=%s task=%s %s", c.ID, c.Kind, c.StatusZh, c.BotID, c.TaskID, truncate(c.Title+" "+c.Body, 90))
 		}
-		if len(a.store.State.Inbox) == 0 {
+		if len(cards) == 0 {
 			a.printf("(inbox empty — nothing needs you)")
 		} else {
-			a.printf("(%d open)", open)
+			a.printf("(%d open)", len(cards))
 		}
 		return nil
 	case "show", "approve", "reject", "answer":
@@ -672,6 +668,33 @@ func (a *app) cmdInbox(args []string) error {
 		}
 		it := a.findInbox(pos[0])
 		if it == nil {
+			// Pending memory candidates are needs-you items too.
+			for _, c := range a.pendingCandidates("") {
+				if c.ID == pos[0] || strings.HasPrefix(c.ID, pos[0]) {
+					switch args[0] {
+					case "show":
+						if a.json {
+							a.printJSON(c)
+						} else {
+							a.printf("%s [candidate/待確認記憶] bot=%s task=%s", c.ID, c.BotID, c.TaskID)
+							a.printf("🧠 Bot 想記住這件事\n%s", c.Fact)
+						}
+						return nil
+					case "approve", "reject":
+						if _, err := a.decideCandidate(c.ID, args[0], ""); err != nil {
+							return err
+						}
+						if args[0] == "approve" {
+							a.printf("approved %s (🧠 已記住)", c.ID)
+						} else {
+							a.printf("rejected %s (不要記)", c.ID)
+						}
+						return nil
+					default:
+						return fmt.Errorf("候選記憶只能 approve（記住）或 reject（不要記），不能 answer")
+					}
+				}
+			}
 			return fmt.Errorf("inbox item %q not found", pos[0])
 		}
 		if args[0] == "show" {

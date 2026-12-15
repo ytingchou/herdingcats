@@ -526,9 +526,17 @@ function show(v){['home','chat','team','goals','inbox','tasks','projects','trigg
  if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='cost')loadCost(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 var healthPending=false,homePending=false;
+var needsCount=0;
+function setNeedsBadge(n){needsCount=n||0;
+ var cb=document.getElementById('catBadge');if(cb){cb.style.display=needsCount>0?'flex':'none';cb.textContent=needsCount}
+ var tab=document.getElementById('tab-inbox');
+ if(tab)tab.textContent=needsCount>0?('🔔 需要你（'+needsCount+'）'):'🔔 需要你';
+ var base=(typeof viewTitles!=='undefined'&&viewTitles[currentView])||'HerdingCats';
+ document.title=(needsCount>0?'('+needsCount+') ':'')+base+' · HerdingCats'}
 function loadHealth(){if(healthPending)return;healthPending=true;api('health').then(function(h){var el=document.getElementById('health');
- var cb=document.getElementById('catBadge');if(cb){cb.style.display=h.inbox_open>0?'flex':'none';cb.textContent=h.inbox_open}
- if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
+ var n=(typeof h.needs_you==='number')?h.needs_you:h.inbox_open;
+ setNeedsBadge(n);
+ if(n>0){el.className='need';el.textContent='🔔 有 '+n+' 件事需要你，點「需要你」看'}
  else{el.className='';el.textContent='✅ 一切正常，Bot 團隊待命中（'+h.bots+' 位）'}}).catch(function(){}).then(function(){healthPending=false})}
 function loadBots(){api('bots').then(function(bots){botsCache=bots;
  document.getElementById('bots').innerHTML=bots.map(function(b){
@@ -657,14 +665,27 @@ function reattachJobs(){api('jobs').then(function(jobs){
   '<button onclick="jobAct(\'cheap\')">⚡ 換快速模型重跑</button></div></div>'}})}
 function sendAsk(){var el=document.getElementById('askText');var t=el.value.trim();if(!t)return;el.value='';currentBot='';currentGroup='';doSend(t)}
 function sendChat(){var el=document.getElementById('chatText');var t=el.value.trim();if(!t)return;el.value='';doSend(t)}
-function loadInbox(){api('inbox').then(function(items){var open=(items||[]).filter(function(i){return i.status==='open'});
+function loadInbox(){api('inbox').then(function(cards){cards=cards||[];
  var el=document.getElementById('inboxList');
- if(!open.length){el.innerHTML='<div class="item">✅ 沒有需要你決定的事。</div>';return}
- el.innerHTML=open.map(function(i){
-  return '<div class="item"><b>'+esc(i.title)+'</b><div>'+esc(i.body)+'</div>'+
-  '<button class="green" onclick="inboxAct(this,'+jsa(i.id)+',\'approve\')">✅ 核准</button>'+
-  '<button class="secondary" onclick="inboxAct(this,'+jsa(i.id)+',\'reject\')">✖ 拒絕</button>'+
-  '<button class="secondary" onclick="inboxAnswer('+jsa(i.id)+')">💬 回答</button></div>'}).join('')})}
+ setNeedsBadge(cards.length);
+ if(!cards.length){el.innerHTML='<div class="item">✅ 沒有需要你決定的事，安心喝杯茶。</div>';return}
+ el.innerHTML=cards.map(function(c){
+  var meta=[c.bot_name,c.status_zh].filter(Boolean).join(' · ');
+  var acts='';
+  if(c.kind==='candidate'){
+   acts='<button class="green" onclick="candActInbox(this,'+jsa(c.id)+',\'approve\')">✅ 記住</button>'+
+   '<button class="secondary" onclick="candActInbox(this,'+jsa(c.id)+',\'reject\')">✖ 不要記</button>'}
+  else{
+   acts='<button class="green" onclick="inboxAct(this,'+jsa(c.id)+',\'approve\')">✅ 核准</button>'+
+   '<button class="secondary" onclick="inboxAct(this,'+jsa(c.id)+',\'reject\')">✖ 拒絕</button>'+
+   '<button class="secondary" onclick="inboxAnswer('+jsa(c.id)+')">💬 回答</button>'}
+  return '<div class="item"><b>'+esc(c.emoji||'')+' '+esc(c.title)+'</b>'+
+  (meta?'<div class="hint">'+esc(meta)+'</div>':'')+
+  '<div>'+esc(c.body)+'</div>'+acts+'</div>'}).join('')})}
+function candActInbox(btn,id,act){if(btn){btn.disabled=true;btn.textContent='⏳ 處理中…'}
+ api('growth/candidates/'+id,{method:'POST',body:JSON.stringify({action:act})}).then(function(r){
+  toast(r.error?'❌ '+esc(r.error):(act==='approve'?'🧠 已記住':'已略過，不記這條'));
+  loadInbox();setTimeout(loadHealth,300)}).catch(function(){toast('❌ 連線出問題');loadInbox()})}
 function inboxAct(btn,id,act){if(btn){btn.disabled=true;btn.textContent='⏳ 處理中…'}
  api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
   toast(r.error?'❌ '+esc(r.error):esc(r.message||'✅ 處理好了'));
@@ -1042,7 +1063,7 @@ function loadBriefing(){api('growth/briefing').then(function(r){
 function suggAct(id,act){api('growth/suggestions/'+id+'/'+act,{method:'POST',body:'{}'}).then(loadBriefing)}
 function suggApprove(id){api('growth/suggestions/approve',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){
  if(r.job){show('chat');addBubble('🌅 開始處理今日建議…','me');followJob(r.job,'')}else toast('❌ '+(r.error||'失敗'))})}
-function candAct(id,act){api('growth/candidates/'+id,{method:'POST',body:JSON.stringify({action:act})}).then(function(){loadBriefing();toast(act==='approve'?'🧠 已記住':'已略過')})}
+function candAct(id,act){api('growth/candidates/'+id,{method:'POST',body:JSON.stringify({action:act})}).then(function(){loadBriefing();loadInbox();setTimeout(loadHealth,300);toast(act==='approve'?'🧠 已記住':'已略過')})}
 function feedback(bot,task,verdict){var corr='';
  if(verdict==='down'){corr=prompt('哪裡不對？寫一句，Bot 以後會避開：');if(!corr)return}
  api('growth/feedback',{method:'POST',body:JSON.stringify({bot:bot,task_id:task,verdict:verdict,correction:corr})})
@@ -1144,8 +1165,7 @@ function loadHome(){if(homePending)return;homePending=true;api('home').then(func
  document.getElementById('rosterStrip').innerHTML=(h.bots||[]).map(function(b){
   var dot=b.state==='busy'?'🟠 忙碌中':(b.state==='needs-you'?'🔴 需要你':'🟢 閒置');
   return '<button class="roster" onclick="openChat('+jsa(b.id)+','+jsa(b.name)+')" title="'+esc(b.detail||'')+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
- var tab=document.getElementById('tab-inbox');
- if(tab)tab.textContent=h.counts.needs_you>0?('🔔 需要你（'+h.counts.needs_you+'）'):'🔔 需要你';
+ setNeedsBadge(h.counts.needs_you);
 }).catch(function(){}).then(function(){homePending=false})}
 function homeInbox(btn,id,act){if(btn){btn.disabled=true;btn.textContent='⏳ 處理中…'}
  api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
@@ -1473,7 +1493,7 @@ var currentView='home';
 var _show=show;
 show=function(v){currentView=v;_show(v);
  var t=document.getElementById('viewTitle');if(t)t.textContent=viewTitles[v]||v;
- document.title=(viewTitles[v]||v)+' · HerdingCats';
+ document.title=(needsCount>0?'('+needsCount+') ':'')+(viewTitles[v]||v)+' · HerdingCats';
  ['home','chat','team','goals','inbox','tasks','projects','triggers','artifacts','cost','settings'].forEach(function(x){
   var b=document.getElementById('tab-'+x);if(b)b.setAttribute('aria-current',x===v?'page':'false')});
  closeSidebar();
@@ -1588,7 +1608,7 @@ function catGreet(){api('health').then(function(h){
  var msg='喵！我是貓咪小幫手 🐱 你現在在「'+page+'」頁面。\n';
  if(h.demo||!h.ai_configured)msg+='我發現 AI 還沒連上，先用內建常見問題陪你；到「設定」連上 AI 後我會更聰明喵。';
  else msg+='AI 已連線，有什麼使用問題儘管問我喵！';
- if(h.inbox_open>0)msg+='\n另外提醒：有 '+h.inbox_open+' 件事在「需要你」等你決定喵。';
+ var nn=(typeof h.needs_you==='number')?h.needs_you:h.inbox_open;if(nn>0)msg+='\n另外提醒：有 '+nn+' 件事在「需要你」等你決定喵。';
  catBubble(msg,'cat');
  document.getElementById('catSub').textContent=(h.ai_configured&&!h.demo)?'AI 已連線，隨叫隨到喵':'練習模式中，先用常見問題陪你喵';
 }).catch(function(){catBubble('喵！我是貓咪小幫手 🐱 使用問題都可以問我！','cat')});

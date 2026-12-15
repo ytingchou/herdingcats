@@ -45,7 +45,7 @@ func (ws *webServer) healthAPI(w http.ResponseWriter, r *http.Request) {
 		snap := ws.health.snapshot
 		ws.healthMu.Unlock()
 		if snap == nil {
-			snap = map[string]any{"ok": true, "inbox_open": 0, "failed": 0,
+			snap = map[string]any{"ok": true, "inbox_open": 0, "needs_you": 0, "failed": 0,
 				"running": 1, "bots": 0, "pi": false, "herdr": false,
 				"ai_source": "", "ai_configured": false, "demo": false,
 				"litellm": false, "patience": "normal", "project": "",
@@ -59,14 +59,12 @@ func (ws *webServer) healthAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, out)
 		return
 	}
-	// Lock held briefly: counts from state only. No syncInbox (it writes
-	// + saves), no LoadBots/detect per request (TTL-cached below).
-	open, failed, running := 0, 0, 0
-	for _, it := range a.store.State.Inbox {
-		if it.Status == "open" {
-			open++
-		}
-	}
+	// Lock held briefly: counts from state only, no LoadBots/detect per
+	// request (TTL-cached below). needsYouCount syncs inbox derivations
+	// (writes only when a genuinely new item appears) so health, badge,
+	// home and the inbox page always agree — see needs_you.go.
+	open := a.needsYouCount()
+	failed, running := 0, 0
 	for _, t := range a.store.State.Tasks {
 		if t.Status == "Failed" {
 			failed++
@@ -105,7 +103,7 @@ func (ws *webServer) healthAPI(w http.ResponseWriter, r *http.Request) {
 	caps := ws.health
 	ws.healthMu.Unlock()
 
-	out := map[string]any{"ok": open == 0 && failed == 0, "inbox_open": open,
+	out := map[string]any{"ok": open == 0 && failed == 0, "inbox_open": open, "needs_you": open,
 		"failed": failed, "running": running, "bots": caps.bots,
 		"pi": caps.pi, "herdr": caps.herdr,
 		"ai_source": aiSource, "ai_configured": aiConfigured,

@@ -103,37 +103,15 @@ func (a *app) buildHome() *HomeData {
 	needsBot := map[string]bool{}
 	busyBot := map[string]string{}
 
-	// 🔔 需要你決定： inbox approvals/questions/stuck/failed + memory candidates.
-	// Suggestions live in their own 今日建議 strip (not double-counted here),
-	// but a suggestion count is surfaced in health.
-	for _, it := range a.store.State.Inbox {
-		if it.Status != "open" {
-			continue
-		}
-		actions := []string{"approve", "reject", "answer"}
-		if it.Kind == "stuck" {
-			actions = []string{"view", "answer", "reject"}
-		}
-		h.NeedsYou = append(h.NeedsYou, card(HomeCard{
-			Kind: "inbox", ID: it.ID, Title: inboxTitleZh(it), Body: truncate(it.Body, 300),
-			BotID: it.BotID, TaskID: it.TaskID, Status: it.Kind, StatusZh: inboxKindZh(it.Kind),
-			Actions: actions, UpdatedAt: it.CreatedAt,
-		}))
-		if it.BotID != "" {
-			needsBot[it.BotID] = true
-		}
-	}
-	for _, c := range a.pendingCandidates("") {
-		h.NeedsYou = append(h.NeedsYou, card(HomeCard{
-			Kind: "candidate", ID: c.ID, Title: "🧠 Bot 想記住這件事",
-			Body: c.Fact, BotID: c.BotID, TaskID: c.TaskID, Status: "pending",
-			StatusZh: "待確認記憶", Actions: []string{"approve", "reject"}, UpdatedAt: c.CreatedAt,
-		}))
+	// 🔔 需要你決定： unified definition (open inbox + pending memory
+	// candidates) shared with the inbox page, badge and health — see
+	// needs_you.go. Suggestions live in their own 今日建議 strip.
+	h.NeedsYou = a.needsYouCards(card)
+	for _, c := range h.NeedsYou {
 		if c.BotID != "" {
 			needsBot[c.BotID] = true
 		}
 	}
-	sort.SliceStable(h.NeedsYou, func(i, j int) bool { return h.NeedsYou[i].UpdatedAt.After(h.NeedsYou[j].UpdatedAt) })
 
 	// ▶️ 進行中： running jobs first (live progress), then running tasks
 	// without a job. ⏳ 等待中： queued/waiting/blocked tasks + interrupted jobs.

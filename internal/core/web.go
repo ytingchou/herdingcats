@@ -288,12 +288,26 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock() // re-acquire for the dispatcher's deferred unlock
 		writeJSON(w, 200, map[string]any{"task": &snap, "diff": truncate(diff, 20000), "evidence_label": label})
 	case path == "inbox" && r.Method == "GET":
-		a.syncInbox()
-		inbox := a.store.State.Inbox
-		if inbox == nil {
-			inbox = []*InboxItem{}
+		// Unified needs-you list (open inbox + pending memory
+		// candidates) — exactly what the badge counts and home shows.
+		// Candidate cards act via POST growth/candidates/<id>.
+		bots, _ := LoadBots(a.store.Home)
+		botByID := map[string]*Bot{}
+		for _, b := range bots {
+			botByID[b.ID] = b
 		}
-		writeJSON(w, 200, inbox)
+		cards := a.needsYouCards(func(c HomeCard) HomeCard {
+			if b := botByID[c.BotID]; b != nil {
+				c.BotName = b.Name
+				c.Emoji = botEmojiFor(b)
+				c.Color = botColorFor(b)
+			} else if c.Emoji == "" {
+				c.Emoji = "🤖"
+				c.Color = "#ffe3cc"
+			}
+			return c
+		})
+		writeJSON(w, 200, cards)
 	case (path == "ask" || path == "chat" || path == "group") && r.Method == "POST":
 		var req askRequest
 		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil || strings.TrimSpace(req.Text) == "" {
