@@ -341,6 +341,63 @@ body.effect-kpop #sidebar{box-shadow:inset -3px 0 18px rgba(255,78,205,.5)}
 body.effect-kpop #catBtn{box-shadow:0 0 22px rgba(255,78,205,.85),0 0 34px rgba(34,211,238,.55)}
 body.anim-none #snowLayer,body.anim-none #santaClimb,body.anim-none #reindeerWall,body.anim-none #kpopLayer{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#snowLayer,#santaClimb,#reindeerWall,#kpopLayer{display:none!important}}
+/* ===== Design System v2 — Apple-grade refinement =====
+   8pt spacing, neutral color ramp, hairline borders, layered elevation,
+   restrained accent. Theme palettes tint; structure stays constant. */
+:root{--shadow:0 1px 2px rgba(16,24,40,.05),0 4px 16px rgba(16,24,40,.05);--shadow-lg:0 24px 64px rgba(16,24,40,.22),0 4px 16px rgba(16,24,40,.10);--green:#177a4c;--red:#d92d20;--amber:#b54708}
+html[data-theme=dark]{--green:#32b67a;--red:#f97066;--amber:#fdb022;--shadow:0 1px 2px rgba(0,0,0,.35),0 6px 20px rgba(0,0,0,.28)}
+body{font-size:calc(15.5px * var(--font-scale,1));letter-spacing:-.006em;background:radial-gradient(1200px 600px at 85% -10%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 60%),var(--bg)}
+#sidebar{background:color-mix(in srgb,var(--sidebar) 88%,transparent);backdrop-filter:blur(20px) saturate(1.4);padding:20px 12px 12px}
+.logo{padding:2px 10px 16px}.logo .mark{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--line);border-radius:11px;font-size:21px;box-shadow:var(--shadow)}
+.logo b{font-size:17px;letter-spacing:-.02em}.logo small{font-size:12px}
+.paletteBtn{border-radius:11px;padding:8px 12px;font-size:13.5px;box-shadow:none;background:color-mix(in srgb,var(--surface) 72%,transparent)}
+.navLabel{font-size:11px;letter-spacing:.09em;text-transform:uppercase;padding:16px 10px 5px;opacity:.85}
+.tabs{gap:1px}.tabs button{font-size:14.5px;padding:7px 10px;min-height:36px;border-radius:9px;gap:9px}
+.tabs button.on{background:color-mix(in srgb,var(--accent) 13%,var(--surface));box-shadow:none;color:var(--ink);font-weight:650}
+.tabs button.on::before{content:"";width:3px;height:18px;border-radius:2px;background:var(--accent);margin-left:-13px;margin-right:4px}
+#sideRoster .roster{font-size:13.5px;padding:5px 10px;border-radius:9px}
+#projectBar{font-size:12.5px}#projectBar select{font-size:14px;border-radius:10px;padding:8px 10px}
+#health{font-size:12.5px;border-radius:12px;background:color-mix(in srgb,var(--surface) 78%,transparent)}
+#topbar{padding:12px 32px;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(20px) saturate(1.5)}
+#viewTitle{font-size:19px;letter-spacing:-.02em;font-weight:700}
+main{max-width:1080px;padding:28px 32px 88px}
+h1{font-size:32px;letter-spacing:-.025em}h2{font-size:20px;letter-spacing:-.018em;margin:32px 0 12px}h3{font-size:15.5px;letter-spacing:-.01em}
+button{font-size:14.5px;font-weight:600;padding:9px 18px;border-radius:11px;min-height:40px;letter-spacing:-.005em}
+button.secondary{background:color-mix(in srgb,var(--surface) 85%,transparent)}
+.chip{min-height:34px;padding:6px 14px;font-size:13.5px}
+.card,.item,.zone,.tcard,.presetCard,.galCard{border-radius:18px;box-shadow:var(--shadow)}
+.card{padding:20px}.item{padding:18px 20px;margin:12px 0}.zone{padding:20px}
+.askbox{border-radius:22px;padding:20px;box-shadow:var(--shadow)}
+textarea{font-size:16px;border-radius:16px;padding:14px 16px;background:color-mix(in srgb,var(--surface2) 55%,var(--surface))}
+input[type=text],input[type=password],input[type=url]{border-radius:12px;font-size:15px;padding:11px 14px}
+.hint{font-size:12.5px;line-height:1.6}
+.bubble{border-radius:20px;padding:12px 17px}
+.zone .cnt{font-size:12px;padding:1px 8px;vertical-align:2px}
+.roster{border-radius:999px;padding:6px 14px 6px 8px;box-shadow:none}
+#welcome{border:1px solid var(--line);border-radius:22px;padding:24px}
+#customBar{border-radius:18px;padding:12px 16px}#customBar .chips{margin:8px 0 2px;gap:6px}#customBar .chip{min-height:30px;padding:4px 11px;font-size:12.5px}
+.galGrid{grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:16px}
+.galCard{padding:16px;gap:9px;transition:transform .18s ease,box-shadow .18s ease}
+.galCard:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.galPreview{height:104px;border-radius:14px;border:0;position:relative;box-shadow:inset 0 0 0 1px rgba(16,24,40,.08)}
+.galPreview div{font-size:11.5px;font-weight:600;letter-spacing:.01em}
+.galCard b{font-size:15px;letter-spacing:-.01em}
+.layoutBlock{border-radius:18px}.layoutBlockHead{background:transparent;font-size:13px;letter-spacing:.02em;padding:11px 16px}
+#officeScene{border-radius:22px}
+.officeHead{padding:12px 18px}.officeHead b{font-size:16px;letter-spacing:-.015em}
+#officeWrap{background:#e8e2d5}
+.modalbox{border-radius:24px;padding:28px}
+.palette{border-radius:20px}
+#catBtn{width:56px;height:56px;font-size:27px;border:1px solid var(--line);animation:none}
+#catBtn:hover{transform:scale(1.05)}
+#catPanel{border-radius:22px}
+pre{background:#1c1c1e;color:#f5f5f7;border-radius:14px}
+#toast{background:rgba(28,28,30,.94);color:#f5f5f7;border-radius:999px;padding:11px 20px;font-size:14px;backdrop-filter:blur(12px)}
+body.effect-kpop .item,body.effect-kpop .zone,body.effect-kpop .galCard,body.effect-kpop .presetCard{transform:none;border-width:1px;box-shadow:0 0 0 1px rgba(255,78,205,.35),0 12px 32px rgba(124,58,237,.28)}
+body.effect-kpop .item:nth-child(even),body.effect-kpop .galCard:nth-child(even){transform:none}
+body.effect-christmas button.green{background:linear-gradient(135deg,#c81e3a,#9f1239);color:#fff;border-color:transparent}
+@media(max-width:900px){main{padding:20px 16px 72px}#topbar{padding:10px 16px}}
+
 </style>
 </head>
 <body>
@@ -2479,7 +2536,7 @@ function officeDraw(){var cv=document.getElementById('officeCanvas');if(!cv)retu
  var vx0=Math.floor((-cam.x/cam.z)/62)*62-62,vy0=Math.floor((-cam.y/cam.z)/62)*62-62;
  var vx1=vx0+(W/cam.z)+124,vy1=vy0+(H/cam.z)+124;
  for(var tx=vx0;tx<vx1;tx+=62)for(var ty=vy0;ty<vy1;ty+=62){
-  ctx.fillStyle=((Math.round(tx/62)+Math.round(ty/62))%2===0)?pal.floor:pal.floor2;
+  ctx.fillStyle=(Math.round(ty/62)%2===0)?pal.floor:pal.floor2;
   ctx.fillRect(tx,ty,62,62)}
  /* carpet zones */
  ctx.fillStyle=pal.carpet;rr(ctx,820,430,360,290,24);ctx.fill();
@@ -2501,7 +2558,7 @@ function officeDraw(){var cv=document.getElementById('officeCanvas');if(!cv)retu
  ctx.fillStyle=pal.wall;ctx.fillRect(0,0,OW,10);ctx.fillRect(0,OH-10,OW,10);
  ctx.fillRect(0,0,10,OH);ctx.fillRect(OW-10,0,10,OH);
  /* room labels */
- ctx.fillStyle=pal.label;ctx.font='700 19px sans-serif';ctx.textAlign='left';
+ ctx.fillStyle=pal.label;ctx.font='600 15px sans-serif';ctx.textAlign='left';
  var roomNames=officeRoomNames();
  ctx.fillText(roomNames[0],48,92);ctx.fillText(roomNames[1],830,92);
  ctx.fillText(roomNames[2],830,462);ctx.fillText(roomNames[3],48,612);
@@ -3594,13 +3651,14 @@ function mountMod(el,name){
    'window.addEventListener("message",function(e){if(e.source!==window.parent)return;var d=e.data;if(!d||d.hc!==2)return;'+
    'var p=window.hc._pending[d.id];if(!p)return;delete window.hc._pending[d.id];'+
    'if(d.error)p.reject(new Error(d.error));else p.resolve(d.result)});<\/script>';
-  var style='<style>body{font-family:system-ui,sans-serif;margin:10px;font-size:14px}'+
-   'h3{margin:4px 0 10px}.row{display:flex;gap:8px;align-items:center;padding:5px 0;flex-wrap:wrap}'+
-   '.item{padding:6px 0;border-bottom:1px solid #eee}.mut{opacity:.65}.tag{background:#f0e9dc;border-radius:99px;padding:1px 8px;font-size:12px}'+
-   '.empty{opacity:.6;padding:12px 0}.err{color:#b3261e}.hint{opacity:.65;font-size:12.5px;margin-top:8px}'+
-   '.stats{display:flex;gap:14px;font-weight:700;margin:6px 0}.big{font-size:22px}'+
-   'button{cursor:pointer;border-radius:9px;border:1px solid #ccc;background:#fff;padding:5px 12px}'+
-   'input,textarea{border:1px solid #ccc;border-radius:9px;padding:7px 10px;font:inherit}'+'</style>';
+  var style='<style>:root{color-scheme:light dark}body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Microsoft JhengHei",sans-serif;margin:0;padding:16px;font-size:14px;line-height:1.55;color:#1d1d1f;background:transparent;letter-spacing:-.005em}'+
+   'h3{margin:0 0 12px;font-size:15px;font-weight:650;letter-spacing:-.01em}.row{display:flex;gap:8px;align-items:center;padding:7px 0;flex-wrap:wrap}'+
+   '.item{padding:10px 0;border-bottom:1px solid rgba(128,128,128,.18)}.mut{opacity:.62}.tag{background:rgba(128,128,128,.14);border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600}'+
+   '.empty{opacity:.55;padding:20px 0;text-align:center}.err{color:#d92d20}.hint{opacity:.6;font-size:12px;margin-top:10px;line-height:1.6}'+
+   '.stats{display:flex;gap:16px;font-weight:650;margin:8px 0;flex-wrap:wrap}.big{font-size:20px}'+
+   'button{cursor:pointer;border-radius:10px;border:1px solid rgba(128,128,128,.3);background:rgba(128,128,128,.08);color:inherit;padding:7px 14px;font:inherit;font-weight:600;min-height:36px}'+
+   'input,textarea{border:1px solid rgba(128,128,128,.3);border-radius:11px;padding:9px 12px;font:inherit;background:transparent;color:inherit;box-sizing:border-box}'+
+   '@media(prefers-color-scheme:dark){body{color:#f5f5f7}}'+'</style>';
   var doc='<!DOCTYPE html><html><head><meta charset="utf-8">'+
    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">'+
    style+'</head><body><div id="app">載入中…</div>'+bridge+

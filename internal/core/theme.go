@@ -65,9 +65,9 @@ type ThemePreset struct {
 func classicTheme() Theme {
 	return Theme{
 		Name: "經典貓咪", Prompt: "經典暖紙風、舒適密度、卡片版面",
-		Mode: "light", Bg: "#f6f4ef", Sidebar: "#efece5", Surface: "#fffdfa",
-		Surface2: "#f3efe7", Ink: "#26221d", Muted: "#7c7468", Accent: "#d96c2c",
-		AccentInk: "#ffffff", Line: "#e4ddd1",
+		Mode: "light", Bg: "#f5f5f7", Sidebar: "#ececf0", Surface: "#ffffff",
+		Surface2: "#f0f0f3", Ink: "#1d1d1f", Muted: "#6e6e73", Accent: "#c2511f",
+		AccentInk: "#ffffff", Line: "#d9d9de",
 		Radius: 14, FontScale: 1, Density: "comfort", SidebarWidth: 264,
 		Layout: "card", AvatarScale: 1, Anim: "subtle", Font: "sans",
 		Scene: "classic", SceneVariant: "office", SceneTime: "auto",
@@ -84,8 +84,8 @@ func themePresets() []ThemePreset {
 	return []ThemePreset{
 		mk("classic", "🐱", "經典貓咪", "原本的暖紙風，耐看好上手", "經典暖紙風、舒適密度、卡片版面", func(t *Theme) {}),
 		mk("cat-cafe", "☕", "貓咪咖啡館", "暖色木質、圓角大、頭像放大，辦公室變咖啡館", "貓咪咖啡館：暖色、圓角大、頭像放大、辦公室場景", func(t *Theme) {
-			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#f7ead9", "#efdcC4", "#fffaf1", "#f3e3cb"
-			t.Ink, t.Muted, t.Accent, t.Line = "#3d2b1a", "#93765a", "#b5651d", "#e3cdaa"
+			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#f7f1e8", "#efe6d8", "#fffdf9", "#f3ecdf"
+			t.Ink, t.Muted, t.Accent, t.Line = "#33261a", "#7d6a58", "#a85a1e", "#e2d5c0"
 			t.Radius, t.AvatarScale, t.Anim = 22, 1.35, "lively"
 			t.Scene, t.SceneVariant = "office", "cafe"
 		}),
@@ -117,8 +117,8 @@ func themePresets() []ThemePreset {
 		}),
 		// Named style packs: inspired-by looks only, no copied assets.
 		mk("muse-style", "🐱", "Muse 風格", "暖紙、柔和卡片、留白舒服，像貼心助理的工作桌", "使用 Muse 風格", func(t *Theme) {
-			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#f7f3ec", "#efe8dc", "#fffdf8", "#f3ede1"
-			t.Ink, t.Muted, t.Accent, t.Line = "#2b2620", "#857a6b", "#d97742", "#e6dccb"
+			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#f6f4f0", "#edeae4", "#ffffff", "#f1eee8"
+			t.Ink, t.Muted, t.Accent, t.Line = "#262320", "#716a60", "#c2511f", "#ded9cf"
 			t.Radius, t.Density, t.Layout, t.AvatarScale, t.Font = 18, "comfort", "card", 1.15, "sans"
 			t.Scene, t.SceneVariant = "office", "muse"
 		}),
@@ -130,8 +130,8 @@ func themePresets() []ThemePreset {
 			t.Scene, t.SceneVariant, t.SceneTime = "office", "grok", "night"
 		}),
 		mk("orca-style", "🐋", "Orca 風格", "團隊任務板感、鮮明狀態色、密度高", "使用 Orca 風格", func(t *Theme) {
-			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#eef4fb", "#dfeaf7", "#ffffff", "#e7f0fa"
-			t.Ink, t.Muted, t.Accent, t.Line = "#12263f", "#5d748e", "#0e7fd6", "#c3d7ec"
+			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#f2f6fb", "#e6eef7", "#ffffff", "#eaf1f9"
+			t.Ink, t.Muted, t.Accent, t.Line = "#16283d", "#5b7089", "#0b6fc4", "#cfdeed"
 			t.Radius, t.Density, t.Layout, t.SidebarWidth, t.Font = 12, "compact", "card", 300, "sans"
 			t.Scene, t.SceneVariant = "office", "orca"
 		}),

@@ -367,17 +367,17 @@ type spaceTemplate struct {
 }
 
 const spaceCSS = `<style>
-body{font-family:system-ui,sans-serif;margin:16px;color:#26221d;background:#fffdfa}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Microsoft JhengHei",sans-serif;margin:0;padding:20px;color:#1d1d1f;background:transparent;font-size:14.5px;line-height:1.55;letter-spacing:-.005em}
 h2{margin:4px 0 12px}.cols{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
-.col{flex:1;min-width:180px;background:#f6f1e7;border-radius:14px;padding:10px}
-.card{background:#fff;border:1px solid #e4ddd1;border-radius:10px;padding:9px 11px;margin:8px 0}
+.col{flex:1;min-width:190px;background:rgba(128,128,128,.07);border-radius:16px;padding:14px}
+.card{background:rgba(255,255,255,.92);border:1px solid rgba(128,128,128,.16);border-radius:13px;padding:11px 13px;margin:9px 0;box-shadow:0 1px 3px rgba(16,24,40,.06)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
 input,select,textarea{border:1px solid #d8cfc0;border-radius:9px;padding:7px 10px;font:inherit}
-button{cursor:pointer;border-radius:9px;border:1px solid #d8cfc0;background:#fff;padding:6px 13px;font:inherit}
-button.primary{background:#d96c2c;color:#fff;border-color:#d96c2c}
-.mut{opacity:.65;font-size:13px}.tag{background:#f0e9dc;border-radius:99px;padding:1px 8px;font-size:12px}
+button{cursor:pointer;border-radius:10px;border:1px solid rgba(128,128,128,.3);background:rgba(128,128,128,.07);color:inherit;padding:7px 14px;font:inherit;font-weight:600;min-height:36px}
+button.primary{background:#c2511f;color:#fff;border-color:transparent}
+.mut{opacity:.65;font-size:13px}.tag{background:rgba(128,128,128,.14);border-radius:99px;padding:1px 8px;font-size:12px}
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee;padding:7px;text-align:left}
-.bar{height:14px;background:#f0e9dc;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#2d9d78}
+.bar{height:10px;background:rgba(128,128,128,.16);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#177a4c}
 .err{color:#b3261e}
 </style>`
 
