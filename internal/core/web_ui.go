@@ -208,7 +208,7 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <section id="view-projects" style="display:none"><h2>📁 專案</h2>
 <div class="hint">綁定專案資料夾後，Bot 自動知道在哪工作、會讀專案規範（AGENTS.md / README），改程式時開隔離 worktree 不碰你的工作目錄。</div>
 <div class="item"><label>專案資料夾路徑</label>
-<input type="text" id="projectPath" placeholder="貼上資料夾路徑，例如 C:\\work\\my-app 或 /home/you/my-app">
+<input type="text" id="projectPath" placeholder="貼上資料夾路徑，例如 C:\work\my-app 或 /home/you/my-app">
 <input type="text" id="projectName" placeholder="專案名稱（選填）">
 <div class="dropzone" id="projectDrop">把資料夾拖到這裡，或把路徑貼到上面（瀏覽器拿不到完整路徑時，請在檔案總管複製路徑再貼上）</div>
 <button class="green" onclick="addProject()">📁 綁定並設為目前專案</button>
@@ -757,16 +757,16 @@ function previewImport(){api('bot-import/preview',{method:'POST',body:JSON.strin
    '<p class="hint">匯入後信任等級為 supervised（需要核准），不會建立排程；你的記憶與本機設定不會被動到。</p>'+
    '<div id="verifyResult"></div>'+
    '<div class="chips"><button class="secondary" onclick="verifyPack()">🧪 在本機驗證</button>'+
-   '<button class="green" onclick="applyImport(\\'create\\')">➕ 建立新的 Bot</button>'+
-   '<button onclick="applyImport(\\'update\\')">🔄 更新現有 Bot（先備份）</button>'+
+   '<button class="green" onclick="applyImport(\'create\')">➕ 建立新的 Bot</button>'+
+   '<button onclick="applyImport(\'update\')">🔄 更新現有 Bot（先備份）</button>'+
    '<button class="secondary" onclick="closeModal()">取消</button></div>')})}
 function applyImport(mode){api('bot-import/apply',{method:'POST',body:JSON.stringify({content:importContent,mode:mode})})
  .then(function(r){
   if(r.error){toast('❌ '+esc(r.error));return}
   closeModal();loadBots();loadHealth();
   var res=r.result,html='✅ '+esc(res.message);
-  if(res.first_bot_id){html+='<button onclick="openChat(\\''+res.first_bot_id+'\\',\\''+esc(res.first_bot_name||res.first_bot_id)+'\\')">💬 使用這個 Bot</button>'}
-  if(res.updated&&res.updated.length){html+='<button onclick="restoreBackup(\\''+res.updated[0]+'\\')">↩️ 還原備份</button>'}
+  if(res.first_bot_id){html+='<button onclick="openChat(\''+res.first_bot_id+'\',\''+esc(res.first_bot_name||res.first_bot_id)+'\')">💬 使用這個 Bot</button>'}
+  if(res.updated&&res.updated.length){html+='<button onclick="restoreBackup(\''+res.updated[0]+'\')">↩️ 還原備份</button>'}
   toast(html)})}
 function restoreBackup(botId){api('bot-import/restore',{method:'POST',body:JSON.stringify({bot_id:botId})})
  .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}
@@ -1191,15 +1191,15 @@ function loadGoals(){api('goals').then(function(goals){var el=document.getElemen
  if(!goals||!goals.length){el.innerHTML='<div class="item">還沒有目標，在上面交代第一個成果吧。</div>';return}
  el.innerHTML=goals.slice().reverse().map(function(g){
   var crit=(g.criteria||[]).map(function(c){var icon=c.status==='passed'?'✅':(c.status==='failed'?'❌':(c.status==='needs-confirm'?'🔔':'⏳'));
-   return '<div>'+icon+' '+esc(c.text)+(c.status==='needs-confirm'?' <button class="green" onclick="goalConfirm(\\''+g.id+'\\',\\''+c.id+'\\')">確認通過</button>':'')+'</div>'}).join('');
+   return '<div>'+icon+' '+esc(c.text)+(c.status==='needs-confirm'?' <button class="green" onclick="goalConfirm(\''+g.id+'\',\''+c.id+'\')">確認通過</button>':'')+'</div>'}).join('');
   var subs=(g.subtasks||[]).map(function(st){var icon=st.status==='completed'?'✅':(st.status==='running'?'🔵':(st.status==='failed'?'❌':'⏳'));
    return '<div>'+icon+' '+esc(st.title)+'（'+esc(st.bot_id)+'）</div>'}).join('');
   return '<div class="item"><b>'+(goalStatus[g.status]||g.status)+' '+esc(g.title)+'</b>'+
    '<div class="hint">約 '+g.tokens_used+' tokens（'+esc(g.tokens_source||'估算')+'）'+(g.note?' · 💡 '+esc(g.note):'')+'</div>'+
    '<div><b>子任務</b>'+subs+'</div><div><b>驗收條件</b>'+crit+'</div>'+
-   '<div class="row"><button class="green" onclick="goalAct(\\''+g.id+'\\',\\'run\\')">▶️ 開始/續跑</button>'+
-   '<button class="secondary" onclick="goalAct(\\''+g.id+'\\',\\'pause\\')">⏸️ 暫停</button>'+
-   '<button class="secondary" onclick="goalAct(\\''+g.id+'\\',\\'cancel\\')">🛑 取消</button></div></div>'}).join('')})}
+   '<div class="row"><button class="green" onclick="goalAct(\''+g.id+'\',\'run\')">▶️ 開始/續跑</button>'+
+   '<button class="secondary" onclick="goalAct(\''+g.id+'\',\'pause\')">⏸️ 暫停</button>'+
+   '<button class="secondary" onclick="goalAct(\''+g.id+'\',\'cancel\')">🛑 取消</button></div></div>'}).join('')})}
 function goalAct(id,act){api('goals/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
  toast(r.message||r.error||'完成');loadGoals();
  if(act==='run'){var n=0;var iv=setInterval(function(){loadGoals();if(++n>40)clearInterval(iv)},3000)}})}

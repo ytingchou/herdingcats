@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.5.1 — web UI onclick escape fix
+
+- Fix doubled backslashes in the Go raw-string web UI (`web_ui.go`):
+  JS `onclick="fn(\\'x\\')"` was served verbatim and broke the page
+  (import create/update, use-Bot, restore-backup, goal confirm/run/
+  pause/cancel buttons; project path placeholder). Regression test
+  asserts served HTML never contains a double backslash; extracted
+  script passes `node --check`.
+
 ## v0.5.0 — Artifacts + Bot Evaluation + Cost Center + Chief of Staff
 
 - 📦 Artifacts library (web 📦 tab + CLI `artifact`): every completed Bot

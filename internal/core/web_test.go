@@ -115,3 +115,13 @@ func TestWebUIIMEAndZhTW(t *testing.T) {
 		t.Error("IME composition guard missing in Enter handler")
 	}
 }
+
+// webHTML is a Go raw string: a doubled backslash in the source is served
+// verbatim, so JS like onclick="fn(\\'x\\')" reaches the browser as an
+// escaped backslash followed by a string terminator and breaks the page.
+// The served HTML must never contain a double backslash.
+func TestWebHTMLNoDoubleBackslash(t *testing.T) {
+	if strings.Contains(webHTML, `\\`) {
+		t.Fatal("webHTML contains a double backslash; in a Go raw string it is served verbatim and breaks JS onclick handlers")
+	}
+}
