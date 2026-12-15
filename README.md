@@ -41,6 +41,26 @@ light/dark follows the system or a manual toggle.
 
 ![Cat Helper panel, demo data](docs/screenshots/cat-helper.svg)
 
+### Style packs (one prompt)
+
+"Use Muse style" — warm paper, soft cards:
+
+![Muse style](docs/screenshots/style-muse.svg)
+
+"Use Grok Bot style" — deep black, high contrast:
+
+![Grok Bot style](docs/screenshots/style-grok.svg)
+
+"Use Orca style" — vivid team board, dense:
+
+![Orca style](docs/screenshots/style-orca.svg)
+
+"Use herdr app style" — terminal panes, monospace:
+
+![herdr app style](docs/screenshots/style-herdr.svg)
+
+(Inspired-by original palettes/layouts, no third-party assets or trademarks; demo data.)
+
 A project skill for coding agents lives at `skills/herdingcats/SKILL.md` (`.pi/skills/` for Pi); see [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md).
 
 

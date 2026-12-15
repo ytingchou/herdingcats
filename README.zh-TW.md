@@ -40,6 +40,26 @@
 
 ![貓咪小幫手面板（示範資料）](docs/screenshots/cat-helper.svg)
 
+### 風格包（一句 prompt 切換）
+
+「使用 Muse 風格」暖紙柔和卡片：
+
+![Muse 風格](docs/screenshots/style-muse.svg)
+
+「使用 Grok Bot 風格」深黑高對比：
+
+![Grok Bot 風格](docs/screenshots/style-grok.svg)
+
+「使用 Orca 風格」團隊板鮮明、密度高：
+
+![Orca 風格](docs/screenshots/style-orca.svg)
+
+「使用 herdr app 風格」終端窗格、等寬字：
+
+![herdr app 風格](docs/screenshots/style-herdr.svg)
+
+（受啟發的原創配色與版面，無第三方素材或商標；截圖為示範資料。）
+
 給 coding agent 的專案 Skill 在 `skills/herdingcats/SKILL.md`（Pi 用 `.pi/skills/`），安裝方式見 [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md)。
 
 
