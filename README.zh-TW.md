@@ -21,6 +21,8 @@
 
 ---
 
+> **收斂（v0.11）**：導覽第一層只剩首頁/對話/需要你/空間/Gallery，進階收合；技能建立統一技能工坊、外觀統一 Gallery 商店、預算＋LiteLLM 用量併入成本中心、觸發器/排程/巡邏/今日建議統一自動化（自動遷移）。Deprecated CLI（這版仍可用＋警告，下一版移除）：tour、tui、daemon/start/stop、registry、host、jira、interrupt/stack、race、evidence、patience、usage、budget。見 `docs/convergence-review.zh-TW.md`。
+
 ## 🖥️ Web 介面
 
 雙擊開啟就是這個介面，不用終端機。左側邊欄切換專案與功能、看 Bot 團隊誰在忙；
@@ -198,7 +200,7 @@ herdingcats ask "修這個 bug"   # 終端機也可以，自動派工
 ```
 
 新同事先看 [QUICKSTART.zh-TW.md](QUICKSTART.zh-TW.md) 與 [docs/for-colleagues.zh-TW.md](docs/for-colleagues.zh-TW.md)
-或跑 `herdingcats tour`。依工作一鍵設定：`herdingcats preset list`。
+或開 Web 新手引導。依工作一鍵設定：`herdingcats preset list`。
 分享 Bot：點卡片「分享」（先去敏預覽）→ 同事拖放檔案或貼上 `HC-BOT-1:` 分享碼即可建立/更新，見 [docs/bot-sharing.zh-TW.md](docs/bot-sharing.zh-TW.md)。分享整個設定：`herdingcats share`，同事一句 import 就好。
 
 HerdingCats 讓每位工程師建立、管理、分享與協調自己的持久 AI Bot 團隊：

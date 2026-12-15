@@ -50,7 +50,6 @@ herdingcats chat <bot> "<message>" [--stream] [--temporary]
 herdingcats ask --chief "<anything>"        # Chief of Staff dispatches
 herdingcats team run "<goal>" --group <id> [--parallel N] [--budget tokens]
 herdingcats goal new "<outcome>" [--bot X] [--run]   # acceptance + evidence
-herdingcats race --bots a,b "<objective>"   # same task, pick the winner
 herdingcats task list|show <id>|cancel <id>|retry <id>|logs <id>
 ```
 
@@ -144,7 +143,7 @@ memory is excluded by default; import previews a diff, backs up, and
 resets trust to supervised. Always show the user the redaction preview
 before exporting — pattern scanning cannot guarantee custom secret formats.
 
-## Projects, triggers, schedules
+## Projects & automation (unified)
 
 ```sh
 herdingcats project add <path> [--name X]   # auto-detect git/stack
@@ -152,7 +151,8 @@ herdingcats project use <name> | project default [--bot X] [--group Y]
 herdingcats trigger add --name X --type file|schedule|jira|git|webhook --bot Y --prompt "..."
 herdingcats trigger list|enable <id>|disable <id>|test <id>   # dry-run first
 herdingcats watch                            # triggers need web/watch running
-herdingcats schedule create --cron "0 9 * * 5" --bot <id> --prompt "..." [--tz Asia/Taipei]
+herdingcats automation list   # triggers + migrated schedules/patrols + suggestions
+herdingcats schedule create --cron "0 9 * * 5" --bot <id> --prompt "..." [--tz Asia/Taipei]  # becomes a schedule trigger
 ```
 
 Triggers default disabled, with cooldown + daily caps + loop protection.
@@ -387,3 +387,17 @@ Full CLI reference: `herdingcats --help`. Docs in repo `docs/` (zh-TW):
   (effect kpop, neon stage). Gallery `layout-christmas`,
   `theme-christmas`, `layout-kpop-neon`, `theme-kpop-neon`.
   Reduced-motion / anim none disables overlays.
+
+## Convergence / deprecated (v0.11)
+
+Web nav first layer: 首頁/對話/需要你/空間/Gallery; advanced collapsed
+（協作/成果與技能/自動化/專案/任務/成本/設定）; Cmd-K reaches everything.
+Merged entries: skill creation only in 技能工坊； appearance only via
+Gallery shop; cost center absorbs budget + LiteLLM token usage
+(`herdingcats cost`); automation unified page + `herdingcats automation
+list` (legacy schedules/patrols auto-migrate to triggers, originals
+disabled, no double-run); eval/context/report are Bot card tabs.
+Deprecated CLI (still work this version with warning + migration hint,
+hidden from help, removed next version — do not use in new scripts):
+tour, tui, daemon/start/stop, registry, host, jira, interrupt/stack,
+race, evidence, patience, usage, budget.

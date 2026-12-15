@@ -21,6 +21,8 @@ Your own AI Bot team — local-first, Git-native, built on
 
 ---
 
+> **Convergence (v0.11):** nav first layer is Home/Chat/Needs-you/Spaces/Gallery with advanced collapsed; skill creation lives in the Skill Workshop, appearance in the Gallery shop, budget+LiteLLM usage in Cost Center, triggers/schedules/patrol/suggestions in unified Automation (auto-migrated). Deprecated CLI (works with warning, removed next version): tour, tui, daemon/start/stop, registry, host, jira, interrupt/stack, race, evidence, patience, usage, budget. See `docs/convergence-review.zh-TW.md`.
+
 ## 🖥️ Web UI
 
 Double-click and this is what opens — no terminal needed. The sidebar
@@ -208,7 +210,7 @@ herdingcats ask "fix this bug"   # terminal works too, routing is automatic
 ```
 
 New colleague? Read [QUICKSTART.md](QUICKSTART.md) and [docs/for-colleagues.md](docs/for-colleagues.md) or run
-`herdingcats tour`. Setup by job: `herdingcats preset list`.
+the web onboarding guide. Setup by job: `herdingcats preset list`.
 Share a Bot: click **Share** on its card (sanitized preview first) → colleagues drag-drop the file or paste the `HC-BOT-1:` code to create/update it. See [docs/bot-sharing.zh-TW.md](docs/bot-sharing.zh-TW.md). Team setup: `herdingcats share` → one import command.
 
 ---

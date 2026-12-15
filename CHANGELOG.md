@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.11.0 — convergence — convergence (v0.11)
+
+- Nav simplified: first layer 首頁/對話/需要你/空間/Gallery, advanced
+  collapsed （協作/成果與技能/自動化/專案/任務/成本/設定）; Cmd-K unchanged.
+- Merged entries: skill creation single 技能工坊 page; appearance via
+  Gallery shop; cost center absorbs budget + LiteLLM token usage;
+  automation unified page (triggers/schedules/patrol/suggestions) with
+  automatic state migration (legacy records disabled, no double-run);
+  eval/context/report as Bot card tabs.
+- Deprecated (still work with warning + migration hint, hidden from
+  help, removed next version): tour, tui, daemon/start/stop, registry,
+  host, jira, interrupt/stack, race, evidence, patience, usage, budget.
+
 ## v0.10.0 — Bot Spaces + utility mods + festive styles
 
 - Bot Spaces: one-sentence create interactive mini-apps in the sidebar
