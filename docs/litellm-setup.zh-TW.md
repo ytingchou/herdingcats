@@ -1,8 +1,18 @@
 # 設定公司 AI 連線（LiteLLM 初始化精靈）
 
-第一次開啟 HerdingCats，歡迎卡會引導你完成「設定公司 AI 連線」：
-填公司 LiteLLM 網址、API Key、選擇模型，約一分鐘。設定好之後，
-Bot 就會透過公司 LiteLLM 真的開始工作（不再是練習模式）。
+第一次開啟 HerdingCats，歡迎卡會引導你連上 AI，兩個方式選一個：
+
+- **✅ 使用現有的 Pi 設定（推薦）**：這台電腦已經設定好 Pi Coding
+  Agent 的話，HerdingCats 會偵測到你的 provider/model（只讀名稱，
+  不讀金鑰），點一下就沿用，不用填任何東西，也不會修改 Pi 設定檔。
+  想換模型在「⚙️ 設定」頁的模型清單選，或選「直接用 Pi 預設」。
+  終端機版：`herdingcats setup` 選 1，或
+  `herdingcats setup --use-existing-pi`；看模型清單：`herdingcats pi models`。
+- **🔌 設定公司 LiteLLM**：還沒設定 Pi，或想改用公司 LiteLLM，
+  照下面步驟填網址、API Key、選擇模型，約一分鐘。
+
+設定好之後 Bot 就會真的開始工作（不再是練習模式）。
+兩種來源隨時可在「⚙️ 設定」頁切換。
 
 ## 先準備兩樣東西（向公司 IT 索取）
 

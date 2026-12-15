@@ -36,7 +36,7 @@ Windows and Linux work the same way.
 
 ### 2️⃣ Your browser opens the Bot team UI
 First run shows a welcome card:
-0. Click "設定公司 AI 連線" and enter your company LiteLLM URL + API key, pick a model (~1 minute; ask IT for URL/key; the key stays on this computer only).
+0. Connect AI (either way): **if Pi is already configured on this computer**, the welcome card offers "✅ 使用現有的 Pi 設定（推薦）" — one click, no key entry, your Pi files are not modified. Otherwise click "🔌 設定公司 AI 連線" and enter your company LiteLLM URL + API key, pick a model (~1 minute; ask IT for URL/key; the key stays on this computer only).
 1. Pick your job (Frontend / Java / Python / Data / PM / Full team) — setup is automatic.
 2. Click an example (fix a bug, weekly report, check Jira…), or type what you want.
 3. Press Send. Chinese input is IME-safe: Enter while composing never sends early.

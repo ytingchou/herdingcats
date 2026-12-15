@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — reuse existing Pi provider
+
+- Setup wizard now detects an already-configured local Pi
+  (`pi --list-models` cached with timestamp, settings defaults,
+  models.json provider/model names, auth.json provider names only,
+  env key names only — credential values are never read into output)
+  and offers one-click "use existing Pi settings" (recommended) with a
+  grouped, searchable model picker, cheap model, thinking level, or
+  Pi defaults. This mode writes only HerdingCats state; Pi files are
+  never modified. Switch source/model anytime in Settings;
+  `herdingcats setup --use-existing-pi`, `setup show` shows source,
+  `herdingcats pi models [--refresh]` lists detected models.
+  Doctor/health/welcome reflect the active source; DEMO banner is off
+  when Pi is present and either source is configured.
+
 ## v0.4.0 — company LiteLLM setup wizard
 
 - First-run wizard (web UI primary + `herdingcats setup` CLI): LiteLLM

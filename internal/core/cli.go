@@ -27,7 +27,8 @@ var boolFlags = map[string]bool{
 	"once": true, "help": true, "h": true, "no-session": true,
 	"worktree": true, "commit-message": true, "force": true,
 	"no-open": true, "no-browser": true, "lan": true, "test-only": true,
-	"insecure": true, "online": true,
+	"insecure": true, "online": true, "use-existing-pi": true,
+	"use-pi-default": true, "refresh": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -59,8 +60,8 @@ Usage: herdingcats <command> [args] [--json]
 
 Getting started:
   init                     Initialize ~/.herdingcats and install 12 Bots + 6 Groups
-  setup                    公司 AI 連線精靈：LiteLLM 網址 + API Key + 選模型（key 不上指令列）
-  setup show | setup remove --yes
+  setup                    AI 連線精靈：沿用現有 Pi 設定，或設定公司 LiteLLM
+  setup --use-existing-pi [--provider X --model Y] | setup show | setup remove --yes
   doctor                   Check Git, Herdr, Pi, SSH capabilities (never fakes success)
   version                  Print version
   status                   Bots, groups, tasks, workers summary
@@ -115,7 +116,7 @@ Hosts (SSH), registries (Git), schedules, memory:
   usage                    Token/cost totals (unavailable stays unavailable)
   report weekly [--days 7] [--lang zh-TW|en]
   jira doctor|search "<JQL>"   (Jira Data Center, read-only)
-  herdr doctor|status      pi doctor
+  herdr doctor|status      pi doctor | pi models [--refresh]
   config show
 
 Environment: HERDINGCATS_HOME (default ~/.herdingcats), HERDINGCATS_DEMO=1 forces demo runtime,
@@ -537,13 +538,21 @@ func (a *app) runTaskSync(bot *Bot, t *Task, forceDemo bool) error {
 	}
 	models := []string{bot.Model}
 	if t.Route == "cheap-first" {
-		if cfg, _, _ := a.effectiveLiteLLM(); cfg.Configured() && cfg.CheapModel != "" {
+		source, selProvider, selModel, cheapProvider, cheapModel, _, useDefault := a.effectiveSelection()
+		if source != "" && cheapModel != "" && !useDefault {
+			encode := func(provider, model string) string {
+				if source == "existing-pi" && provider != "" {
+					return provider + "/" + model
+				}
+				return model
+			}
 			main := bot.Model
 			if main == "" || main == "inherit" {
-				main = cfg.Model
+				main = encode(selProvider, selModel)
 			}
-			models = []string{cfg.CheapModel}
-			if main != cfg.CheapModel {
+			cheap := encode(cheapProvider, cheapModel)
+			models = []string{cheap}
+			if main != cheap && main != "" {
 				models = append(models, main)
 			}
 		} else if len(bot.Models) > 1 {

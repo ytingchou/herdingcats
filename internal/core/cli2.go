@@ -35,10 +35,16 @@ func (a *app) cmdDoctor(args []string) error {
 			liteReport["online_models"] = len(models)
 		}
 	}
+	det := detectPiFiles()
 	report := map[string]any{
 		"herdingcats": Version, "os": runtime.GOOS, "arch": runtime.GOARCH,
 		"home": a.store.Home, "bots": len(bots), "groups": len(groups),
 		"capabilities": caps, "demo_mode": os.Getenv("HERDINGCATS_DEMO") == "1",
+		"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(),
+		"existing_pi": map[string]any{"installed": det.Installed, "configured": det.Configured,
+			"default_provider": det.DefaultProvider, "default_model": det.DefaultModel,
+			"providers": det.Providers, "auth_providers": det.AuthProviders, "env_keys": det.EnvKeys,
+			"models_cached": len(a.store.State.PiDetection.ModelsOrNil())},
 		"litellm": liteReport,
 	}
 	if a.json {
@@ -60,7 +66,22 @@ func (a *app) cmdDoctor(args []string) error {
 		}
 		a.printf("%-8s %s %s", c.Name, status, c.Detail)
 	}
-	if cfg.Configured() {
+	switch a.aiSource() {
+	case "existing-pi":
+		sel := a.store.State.ExistingPi
+		if sel != nil && sel.UsePiDefault {
+			a.printf("ai       沿用現有的 Pi 設定（直接用 Pi 預設模型；Pi 檔案未被修改）")
+		} else if sel != nil {
+			a.printf("ai       沿用現有的 Pi 設定：%s/%s（思考：%s）", sel.Provider, sel.Model, thinkingLabel(sel.Thinking))
+		}
+	case "litellm":
+		// printed below
+	default:
+		if det.Configured {
+			a.printf("ai       這台電腦已有 Pi 設定（%s）：執行 herdingcats setup 一鍵沿用，不用填金鑰", det.summaryZh())
+		}
+	}
+	if cfg.Configured() && a.aiSource() == "litellm" {
 		a.printf("litellm  公司 AI 連線已設定：%s 模型 %s 金鑰 %s（herdingcats setup show）", cfg.BaseURL, cfg.Model, maskKey(liteKey))
 		if doctorFlags["online"] == "true" {
 			if liteReport["online"] == true {
@@ -69,8 +90,8 @@ func (a *app) cmdDoctor(args []string) error {
 				a.printf("litellm  線上測試失敗：%v", liteReport["online_error"])
 			}
 		}
-	} else {
-		a.printf("litellm  尚未設定公司 AI 連線：執行 herdingcats setup，或在網頁介面點「⚙️ 設定」填 LiteLLM 網址與金鑰")
+	} else if a.aiSource() == "" && !det.Configured {
+		a.printf("litellm  尚未設定 AI 連線：執行 herdingcats setup（沿用現有 Pi 或填公司 LiteLLM）")
 	}
 	if !PiCapability().Installed {
 		a.printf("Pi not detected: chat/run use the labeled DEMO runtime (no tokens). Install Pi to enable real execution.")
@@ -114,18 +135,70 @@ func (a *app) cmdHerdr(args []string) error {
 }
 
 func (a *app) cmdPi(args []string) error {
-	c := PiCapability()
-	if a.json {
-		a.printJSON(c)
+	sub := "doctor"
+	if len(args) > 0 {
+		sub = args[0]
+	}
+	_, flags := parseArgs(args)
+	switch sub {
+	case "models":
+		d := a.detectExistingPi(flags["refresh"] == "true")
+		if a.json {
+			a.printJSON(d)
+			return nil
+		}
+		if !d.Installed {
+			a.printf("pi: NOT FOUND in PATH。安裝 Pi 後再跑 herdingcats pi models。")
+			return nil
+		}
+		a.printf("Pi 模型（來源：%s，偵測時間 %s%s）", map[bool]string{true: "快取，--refresh 重新偵測", false: "剛偵測"}[d.FromCache],
+			d.DetectedAt.Format("15:04:05"), map[bool]string{true: "，清單可能不完整（partial）", false: ""}[d.ParsePartial])
+		if d.ListModelsError != "" {
+			a.printf("⚠️ %s", d.ListModelsError)
+		}
+		if len(d.Models) == 0 {
+			a.printf("（沒有偵測到模型。先在 Pi 裡設定 provider/model，或執行 herdingcats setup 設定公司 LiteLLM）")
+			return nil
+		}
+		provider := ""
+		for _, m := range d.Models {
+			if m.Provider != provider {
+				provider = m.Provider
+				a.printf("[%s]", provider)
+			}
+			mark := ""
+			if m.Default {
+				mark = " ⭐ Pi 預設"
+			}
+			ctx := ""
+			if m.Context != "" {
+				ctx = " context=" + m.Context
+			}
+			a.printf("  %s/%s%s%s", m.Provider, m.ID, ctx, mark)
+		}
+		a.printf("沿用：herdingcats setup --use-existing-pi --provider <provider> --model <model>")
+		return nil
+	case "doctor":
+		c := PiCapability()
+		d := detectPiFiles()
+		if a.json {
+			a.printJSON(map[string]any{"capability": c, "existing": d, "source": a.aiSource()})
+			return nil
+		}
+		if !c.Installed {
+			a.printf("pi: NOT FOUND in PATH. Headless Pi RPC unavailable; demo runtime will be used and labeled.")
+			return nil
+		}
+		a.printf("pi: %s %s", c.Path, c.Version)
+		a.printf("Headless mode: pi --mode rpc (JSONL). Model/provider config is reused from Pi; HerdingCats stores no provider credentials.")
+		a.printf("現有 Pi 設定：%s（agent dir: %s）", d.summaryZh(), d.AgentDir)
+		if d.Configured && a.aiSource() == "" {
+			a.printf("👉 一鍵沿用：herdingcats setup（選 1），不用填金鑰")
+		}
+		a.printf("模型清單：herdingcats pi models")
 		return nil
 	}
-	if !c.Installed {
-		a.printf("pi: NOT FOUND in PATH. Headless Pi RPC unavailable; demo runtime will be used and labeled.")
-		return nil
-	}
-	a.printf("pi: %s %s", c.Path, c.Version)
-	a.printf("Headless mode: pi --mode rpc (JSONL). Model/provider config is reused from Pi; HerdingCats stores no provider credentials.")
-	return nil
+	return usageErr("pi doctor | pi models [--refresh]")
 }
 
 func (a *app) cmdHost(args []string) error {

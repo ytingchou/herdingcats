@@ -5,6 +5,12 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Existing-Pi reuse: detection (pi --list-models cached, settings
+  defaults, models.json names/host only, auth.json provider names only,
+  env key names only), wizard two-option choice (web + CLI), grouped
+  model picker, selection in HerdingCats state only (Pi files untouched,
+  test-asserted), runtime --provider/--model wiring, pi models command.
+  Fake-pi fixture tested; live Pi unverified.
 - v0.4 company LiteLLM setup wizard: web UI (welcome lead + Settings
   page) and `herdingcats setup` CLI; URL normalize, key only in Pi
   models.json (merge/backup/0600/masked), /v1/models test with zh-TW

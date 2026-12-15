@@ -53,14 +53,19 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <div id="health">載入中…</div>
 <div id="welcome" style="display:none">
 <h2>👋 歡迎來到貓咪團隊！先連上公司 AI</h2>
-<div id="setupLead"><b>第一步：設定公司 AI 連線</b>（填 LiteLLM 網址和金鑰、選模型，約一分鐘）
-<br><button onclick="show('settings')" style="margin:10px 0">🔌 設定公司 AI 連線</button>
-<div class="hint">網址和金鑰通常由公司 IT 提供。金鑰只存在這台電腦，不會上傳或分享。</div></div>
+<div id="setupLead"><b>第一步：連上 AI</b>
+<div id="existingOption" style="display:none;background:#e7f6ef;border-radius:14px;padding:16px;margin:12px 0">
+<div style="font-size:21px"><b>✅ 這台電腦已經設定好 Pi 了</b></div>
+<div id="existingSummary"></div>
+<button class="green" onclick="useExistingDefault()" style="margin:10px 0">使用現有的 Pi 設定（推薦）</button>
+<div class="hint">不用填金鑰，也不會修改你的 Pi 設定。</div></div>
+<div id="litellmOption"><button onclick="show('settings')" style="margin:10px 0">🔌 設定公司 AI 連線（LiteLLM）</button>
+<div class="hint">填公司 LiteLLM 網址和金鑰、選模型，約一分鐘。網址和金鑰通常由公司 IT 提供；金鑰只存在這台電腦，不會上傳或分享。</div></div></div>
 <div>1️⃣ 先點你的工作，團隊會自動設定好（不用管 Bot）</div>
 <div class="chips" id="presetChips"></div>
 <div>2️⃣ 點一個範例，或在下面用中文打你想請 Bot 幫忙的事</div>
 <div>3️⃣ 需要你核准時，會出現在「🔔 需要你」，點按鈕就好</div>
-<div id="piBanner" style="display:none">ℹ️ 目前是<b>練習模式（DEMO）</b>：Bot 會示範流程，但還不會真的改你的檔案。想啟用真的 Bot，請同事幫你安裝 Pi，並完成上面的公司 AI 連線設定，裝好後重新雙擊開啟就好，不用打任何指令。</div>
+<div id="piBanner" style="display:none">ℹ️ 目前是<b>練習模式（DEMO）</b>：Bot 會示範流程，但還不會真的改你的檔案。想啟用真的 Bot，請同事幫你安裝 Pi 並設定好，或完成上面的 AI 連線設定，裝好後重新雙擊開啟就好，不用打任何指令。</div>
 <button class="secondary" onclick="dismissWelcome()">知道了，開始用</button>
 </div>
 <div class="tabs">
@@ -111,8 +116,28 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <section id="view-tasks" style="display:none"><h2>📋 任務</h2><div id="taskList"></div><div id="taskDetail"></div></section>
 
 <section id="view-settings" style="display:none">
-<h2>⚙️ 設定公司 AI 連線（LiteLLM）</h2>
+<h2>⚙️ AI 連線設定</h2>
 <div id="setupSummary" class="item">載入中…</div>
+<div class="wiz"><div class="step" id="existingCard">
+<label>✅ 使用現有的 Pi 設定（推薦，已設定好 Pi 的人選這個）</label>
+<div id="existingInfo" class="hint">偵測中…</div>
+<div id="existingPicker" style="display:none">
+<input type="text" id="existingSearch" placeholder="搜尋模型…" oninput="renderExistingModels()">
+<div class="modelList" id="existingModelList"></div>
+<label>快速/便宜模型（選填）</label>
+<input type="text" id="existingCheap" placeholder="provider/模型（選填）">
+<label>思考深度</label>
+<div class="chips" id="existingThinkingChips">
+<button class="chip" data-th="low" onclick="pickExistingThinking(this)">⚡ 快速</button>
+<button class="chip" data-th="medium" onclick="pickExistingThinking(this)">⚖️ 平衡</button>
+<button class="chip" data-th="high" onclick="pickExistingThinking(this)">🧠 深入</button>
+</div>
+<button class="green" onclick="saveExisting()">使用這個</button>
+<button class="secondary" onclick="saveExistingDefault()">直接用 Pi 預設</button>
+<button class="secondary" onclick="refreshExisting()">🔄 重新偵測模型</button>
+<div id="existingResult" style="margin-top:12px"></div>
+</div></div></div>
+<h2>或設定公司 AI 連線（LiteLLM）</h2>
 <div class="wiz">
 <div class="step"><label>1️⃣ 公司 LiteLLM 網址</label>
 <div class="hint">通常由公司 IT 提供，例如 https://litellm.company.com（結尾有沒有 /v1 都可以）</div>
@@ -252,8 +277,11 @@ document.addEventListener('paste',function(e){
 function loadWelcome(){api('welcome').then(function(w){
  if(!w.show)return;
  document.getElementById('welcome').style.display='block';
- if(!w.pi)document.getElementById('piBanner').style.display='block';
- if(w.litellm)document.getElementById('setupLead').innerHTML='✅ 公司 AI 連線已設定好，可以開始了！';
+ if(w.demo)document.getElementById('piBanner').style.display='block';
+ if(w.ai_configured)document.getElementById('setupLead').innerHTML='✅ AI 連線已設定好（'+(w.ai_source==='existing-pi'?'沿用現有的 Pi 設定':'公司 LiteLLM')+'），可以開始了！';
+ else if(w.existing_pi&&w.existing_pi.configured){
+  document.getElementById('existingOption').style.display='block';
+  document.getElementById('existingSummary').textContent='偵測到：'+(w.existing_pi.summary||'已設定');}
  document.getElementById('presetChips').innerHTML=(w.presets||[]).map(function(p){
   return '<button class="chip" onclick="usePreset(\''+p.Name+'\',this)">'+esc(p.Label)+'</button>'}).join('')})}
 function usePreset(name,btn){btn.textContent='設定中…';
@@ -264,6 +292,44 @@ function dismissWelcome(){api('welcome/dismiss',{method:'POST',body:'{}'}).then(
  document.getElementById('welcome').style.display='none'})}
 
 var setupModels=[],setupThinking='medium',setupConfigured=false;
+var existingModels=[],existingThinking='medium';
+function useExistingDefault(){
+ api('setup/use-existing',{method:'POST',body:JSON.stringify({use_pi_default:true})}).then(function(r){
+  if(r.ok){document.getElementById('setupLead').innerHTML='✅ 已沿用現有的 Pi 設定，可以開始了！';loadHealth()}
+  else alert(r.error||'出錯了')})}
+function pickExistingThinking(btn){existingThinking=btn.getAttribute('data-th');
+ Array.prototype.forEach.call(document.getElementById('existingThinkingChips').children,function(b){b.style.borderColor=''});
+ btn.style.borderColor='#e8762d'}
+function renderExistingModels(){
+ var q=(document.getElementById('existingSearch').value||'').toLowerCase();
+ var hits=existingModels.filter(function(m){return (m.provider+'/'+m.id).toLowerCase().indexOf(q)>=0});
+ var el=document.getElementById('existingModelList');
+ if(!existingModels.length){el.innerHTML='<div style="padding:12px">沒有偵測到模型清單，可以直接按「直接用 Pi 預設」。</div>';return}
+ if(!hits.length){el.innerHTML='<div style="padding:12px">找不到符合的模型。</div>';return}
+ var html='',prov='';
+ hits.forEach(function(m){
+  if(m.provider!==prov){prov=m.provider;html+='<div style="padding:10px 12px 2px"><b>'+esc(prov)+'</b></div>'}
+  html+='<label><input type="radio" name="existingModel" value="'+esc(m.provider+'/'+m.id)+'"'+(m.default?' checked':'')+'> '+esc(m.id)+(m.default?' ⭐ Pi 預設':'')+(m.context?'（context '+esc(m.context)+'）':'')+'</label>'});
+ el.innerHTML=html;
+ if(!document.querySelector('input[name=existingModel]:checked')){
+  var first=document.querySelector('input[name=existingModel]');if(first)first.checked=true}}
+function saveExisting(){
+ var sel=document.querySelector('input[name=existingModel]:checked');
+ var el=document.getElementById('existingResult');
+ if(!sel){el.innerHTML='<div class="errbox">請先選一個模型，或按「直接用 Pi 預設」。</div>';return}
+ var parts=sel.value.split('/');
+ api('setup/use-existing',{method:'POST',body:JSON.stringify({provider:parts[0],model:parts.slice(1).join('/'),
+  cheap_model:document.getElementById('existingCheap').value.trim(),thinking:existingThinking})})
+ .then(function(r){el.innerHTML=r.ok?'<div class="okbox">✅ 已沿用現有的 Pi 設定：'+esc(sel.value)+'（Pi 設定檔沒有被修改）</div>'
+  :'<div class="errbox">❌ '+esc(r.error)+'</div>';loadSetup();loadHealth()})}
+function saveExistingDefault(){
+ api('setup/use-existing',{method:'POST',body:JSON.stringify({use_pi_default:true})}).then(function(r){
+  document.getElementById('existingResult').innerHTML=r.ok?'<div class="okbox">✅ 已沿用 Pi 預設模型。</div>':'<div class="errbox">❌ '+esc(r.error)+'</div>';
+  loadSetup();loadHealth()})}
+function refreshExisting(){
+ document.getElementById('existingInfo').textContent='重新偵測中…';
+ api('setup/refresh-models',{method:'POST',body:'{}'}).then(function(){loadSetup()})}
+
 function toggleKey(){var el=document.getElementById('setupKey');el.type=(el.type==='password'?'text':'password')}
 document.getElementById('setupInsecure').addEventListener('change',function(e){
  document.getElementById('insecureWarn').style.display=e.target.checked?'block':'none'});
@@ -272,10 +338,29 @@ function pickThinking(btn){setupThinking=btn.getAttribute('data-th');
  btn.style.borderColor='#e8762d'}
 function loadSetup(){api('setup').then(function(s){setupConfigured=s.configured;
  var el=document.getElementById('setupSummary');
- if(s.configured){el.innerHTML='✅ 已設定：<b>'+esc(s.base_url)+'</b><br>模型：<b>'+esc(s.model)+'</b>'+
+ var ex=s.existing||{};
+ existingModels=ex.models||[];
+ var info=document.getElementById('existingInfo');
+ if(ex.configured){
+  info.innerHTML='偵測到現有的 Pi 設定：'+esc(ex.default_provider?('預設 '+ex.default_provider+'/'+ex.default_model+'，'):'')+
+   existingModels.length+' 個模型'+(ex.auth_providers&&ex.auth_providers.length?('，已登入 '+esc(ex.auth_providers.join('、'))):'')+
+   (ex.parse_partial?'（清單可能不完整）':'')+'。選一個模型按「使用這個」，不用填金鑰。';
+  document.getElementById('existingPicker').style.display='block';renderExistingModels();
+  if(s.existing_selection&&s.existing_selection.cheap_model)
+   document.getElementById('existingCheap').value=(s.existing_selection.cheap_provider?s.existing_selection.cheap_provider+'/':'')+s.existing_selection.cheap_model;
+ }else if(ex.installed){
+  info.textContent='有安裝 Pi，但還沒設定 provider/model。可以先在 Pi 裡設定好再回來，或用下面的公司 LiteLLM。';
+ }else{
+  info.textContent='這台電腦還沒安裝 Pi。請同事協助安裝，或先用下面的公司 LiteLLM 設定。';
+ }
+ if(s.source==='existing-pi'){
+  var sel=s.existing_selection||{};
+  el.innerHTML='✅ 目前來源：<b>現有的 Pi 設定</b><br>'+(sel.use_pi_default?'模型：直接用 Pi 預設':'模型：<b>'+esc(sel.provider+'/'+sel.model)+'</b>')+
+   '<br><span class="hint">想換模型在下面選；想改用公司 LiteLLM 往下填。</span>'}
+ else if(s.configured){el.innerHTML='✅ 目前來源：<b>公司 LiteLLM</b><br>已設定：<b>'+esc(s.base_url)+'</b><br>模型：<b>'+esc(s.model)+'</b>'+
   (s.cheap_model?'（快速模型 '+esc(s.cheap_model)+'）':'')+'<br>金鑰：'+esc(s.key_masked)+'（只存在這台電腦）'+
   '<br><button class="secondary" onclick="retestSetup()">🔌 重新測試連線</button> <span id="retestResult"></span>'}
- else{el.innerHTML='尚未設定公司 AI 連線。照下面三步驟填好，Bot 就能真的開始工作。'}
+ else{el.innerHTML='尚未選擇 AI 連線。已設定好 Pi 的話選上面那張卡（一鍵沿用）；不然照下面步驟設定公司 LiteLLM。'}
  if(s.base_url)document.getElementById('setupUrl').value=s.base_url;
  if(s.key_set)document.getElementById('setupKey').placeholder='已設定（'+s.key_masked+'），留空保留原本金鑰';
  if(s.cheap_model)document.getElementById('cheapModel').value=s.cheap_model;

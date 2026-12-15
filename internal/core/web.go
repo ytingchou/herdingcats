@@ -198,7 +198,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": open == 0 && failed == 0, "inbox_open": open,
 			"failed": failed, "running": running, "bots": len(bots),
 			"pi": PiCapability().Installed, "herdr": HerdrCapability().Installed,
-			"litellm": func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }()})
+			"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(),
+			"existing_pi_configured": detectPiFiles().Configured,
+			"demo":                   !(PiCapability().Installed && a.aiConfigured()),
+			"litellm":                func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }()})
 	case path == "bots" && r.Method == "GET":
 		bots, _ := LoadBots(a.store.Home)
 		type row struct {
@@ -319,10 +322,15 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		for _, pr := range presets {
 			rows = append(rows, prow{pr.Name, labels[pr.Name], pr.DescZh})
 		}
+		det := a.detectExistingPi(false)
 		writeJSON(w, 200, map[string]any{
-			"show":    !a.welcomeDismissed() && (len(a.store.State.Tasks) == 0 || !func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }()),
-			"pi":      PiCapability().Installed,
-			"litellm": func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }(),
+			"show":      !a.welcomeDismissed() && (len(a.store.State.Tasks) == 0 || !a.aiConfigured()),
+			"pi":        PiCapability().Installed,
+			"litellm":   func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }(),
+			"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(),
+			"existing_pi": map[string]any{"configured": det.Configured, "summary": det.summaryZh(),
+				"default_provider": det.DefaultProvider, "default_model": det.DefaultModel},
+			"demo":    !(PiCapability().Installed && a.aiConfigured()),
 			"presets": rows,
 		})
 	case path == "welcome/dismiss" && r.Method == "POST":
@@ -347,23 +355,43 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "preset": body.Name, "message": strings.TrimSpace(buf.String())})
 	case path == "setup" && r.Method == "GET":
 		cfg, key, keySet := a.effectiveLiteLLM()
-		writeJSON(w, 200, map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
+		det := a.detectExistingPi(r.URL.Query().Get("refresh") == "1")
+		out := map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
 			"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
 			"insecure": cfg.InsecureSkipVerify, "key_set": keySet, "key_masked": maskKey(key),
-			"pi": PiCapability().Installed})
+			"pi": PiCapability().Installed, "source": a.aiSource(), "ai_configured": a.aiConfigured(),
+			"existing": det}
+		if a.store.State.ExistingPi != nil {
+			out["existing_selection"] = a.store.State.ExistingPi
+		}
+		writeJSON(w, 200, out)
 	case strings.HasPrefix(path, "setup/") && r.Method == "POST":
 		var body struct {
-			URL      string `json:"url"`
-			Key      string `json:"key"`
-			Model    string `json:"model"`
-			Cheap    string `json:"cheap_model"`
-			Thinking string `json:"thinking"`
-			Insecure bool   `json:"insecure"`
+			URL           string `json:"url"`
+			Key           string `json:"key"`
+			Model         string `json:"model"`
+			Cheap         string `json:"cheap_model"`
+			Thinking      string `json:"thinking"`
+			Insecure      bool   `json:"insecure"`
+			Provider      string `json:"provider"`
+			CheapProvider string `json:"cheap_provider"`
+			UsePiDefault  bool   `json:"use_pi_default"`
 		}
 		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
 		key := a.resolveSetupKey(body.Key)
 		action := strings.TrimPrefix(path, "setup/")
 		switch action {
+		case "use-existing":
+			sel := &ExistingPiSelection{Provider: body.Provider, Model: body.Model,
+				CheapProvider: body.CheapProvider, CheapModel: body.Cheap,
+				Thinking: body.Thinking, UsePiDefault: body.UsePiDefault}
+			if err := a.useExistingPi(sel); err != nil {
+				writeJSON(w, 400, map[string]any{"error": err.Error()})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "source": "existing-pi", "selection": sel})
+		case "refresh-models":
+			writeJSON(w, 200, map[string]any{"ok": true, "existing": a.detectExistingPi(true)})
 		case "test":
 			models, err := fetchLiteLLMModels(body.URL, key, body.Insecure)
 			if err != nil {
@@ -401,6 +429,17 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			}
 			writeJSON(w, 200, map[string]any{"ok": true, "reply": reply, "model": model})
 		case "remove":
+			if a.aiSource() == "existing-pi" {
+				a.store.State.ExistingPi = nil
+				a.store.State.AISource = ""
+				a.store.Audit("setup.existing_pi.remove", "")
+				if err := a.store.Save(); err != nil {
+					writeJSON(w, 400, map[string]any{"error": err.Error()})
+					return
+				}
+				writeJSON(w, 200, map[string]any{"ok": true})
+				return
+			}
 			if err := a.removeLiteLLM(); err != nil {
 				writeJSON(w, 400, map[string]any{"error": err.Error()})
 				return

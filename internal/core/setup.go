@@ -46,17 +46,9 @@ func (c *LiteLLMConfig) Configured() bool {
 	return c != nil && c.BaseURL != "" && c.Model != ""
 }
 
-// piModelsPath: ~/.pi/agent/models.json (HERDINGCATS_PI_HOME overrides the
-// ~/.pi part, for tests and portable setups).
+// piModelsPath: <agent dir>/models.json (see piAgentDir).
 func piModelsPath() string {
-	if h := os.Getenv("HERDINGCATS_PI_HOME"); h != "" {
-		return filepath.Join(h, "agent", "models.json")
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		home = "."
-	}
-	return filepath.Join(home, ".pi", "agent", "models.json")
+	return filepath.Join(piAgentDir(), "models.json")
 }
 
 // normalizeLiteLLMURL validates and normalizes a user-typed LiteLLM URL:
@@ -262,6 +254,7 @@ func (a *app) saveLiteLLM(cfg *LiteLLMConfig, key string) error {
 
 	cfg.UpdatedAt = time.Now()
 	a.store.State.LiteLLM = cfg
+	a.store.State.AISource = "litellm"
 	a.store.Audit("setup.litellm", fmt.Sprintf("url=%s model=%s cheap=%s thinking=%s insecure=%v key=%s",
 		cfg.BaseURL, cfg.Model, cfg.CheapModel, cfg.Thinking, cfg.InsecureSkipVerify, maskKey(key)))
 	return a.store.Save()
@@ -291,6 +284,9 @@ func (a *app) removeLiteLLM() error {
 		}
 	}
 	a.store.State.LiteLLM = nil
+	if a.store.State.AISource == "litellm" {
+		a.store.State.AISource = ""
+	}
 	a.store.Audit("setup.litellm.remove", "")
 	return a.store.Save()
 }
@@ -493,30 +489,66 @@ func (a *app) cmdSetup(args []string) error {
 	switch sub {
 	case "show":
 		cfg, key, keySet := a.effectiveLiteLLM()
+		source := a.aiSource()
+		sel := a.store.State.ExistingPi
 		if a.json {
-			a.printJSON(map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
-				"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
-				"insecure_skip_verify": cfg.InsecureSkipVerify,
-				"key_set":              keySet, "key_masked": maskKey(key), "pi_models": piModelsPath()})
+			out := map[string]any{"source": source, "configured": a.aiConfigured(),
+				"litellm": map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
+					"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
+					"insecure_skip_verify": cfg.InsecureSkipVerify,
+					"key_set":              keySet, "key_masked": maskKey(key), "pi_models": piModelsPath()}}
+			if sel != nil {
+				out["existing_pi"] = sel
+			}
+			a.printJSON(out)
 			return nil
 		}
-		if !cfg.Configured() {
-			a.printf("尚未設定公司 LiteLLM。執行 herdingcats setup，或在網頁介面點「⚙️ 設定」。")
+		switch source {
+		case "existing-pi":
+			a.printf("AI 連線來源：現有的 Pi 設定（不需填金鑰，Pi 設定檔不會被修改）")
+			if sel != nil && sel.UsePiDefault {
+				a.printf("模型：直接用 Pi 預設")
+			} else if sel != nil {
+				a.printf("模型：%s/%s（思考：%s）", sel.Provider, sel.Model, thinkingLabel(sel.Thinking))
+				if sel.CheapModel != "" {
+					a.printf("快速/便宜模型：%s/%s", sel.CheapProvider, sel.CheapModel)
+				}
+			}
+			a.printf("切換到公司 LiteLLM：herdingcats setup（選 2）")
+			return nil
+		case "litellm":
+			a.printf("AI 連線來源：公司 LiteLLM")
+			a.printf("公司 LiteLLM：%s", cfg.BaseURL)
+			a.printf("模型：%s（思考：%s）", cfg.Model, thinkingLabel(cfg.Thinking))
+			if cfg.CheapModel != "" {
+				a.printf("快速/便宜模型：%s", cfg.CheapModel)
+			}
+			a.printf("API Key：%s（只存在 %s）", maskKey(key), piModelsPath())
+			if cfg.InsecureSkipVerify {
+				a.printf("⚠️ 已略過憑證驗證（公司憑證問題的暫時作法）")
+			}
 			return nil
 		}
-		a.printf("公司 LiteLLM：%s", cfg.BaseURL)
-		a.printf("模型：%s（思考：%s）", cfg.Model, thinkingLabel(cfg.Thinking))
-		if cfg.CheapModel != "" {
-			a.printf("快速/便宜模型：%s", cfg.CheapModel)
-		}
-		a.printf("API Key：%s（只存在 %s）", maskKey(key), piModelsPath())
-		if cfg.InsecureSkipVerify {
-			a.printf("⚠️ 已略過憑證驗證（公司憑證問題的暫時作法）")
+		d := detectPiFiles()
+		if d.Configured {
+			a.printf("尚未選擇 AI 連線來源。這台電腦已有 Pi 設定（%s），執行 herdingcats setup 一鍵沿用。", d.summaryZh())
+		} else {
+			a.printf("尚未設定 AI 連線。執行 herdingcats setup，或在網頁介面點「⚙️ 設定」。")
 		}
 		return nil
 	case "remove":
 		if flags["yes"] != "true" {
-			return usageErr("setup remove --yes（會移除 LiteLLM 設定與金鑰，先自動備份）")
+			return usageErr("setup remove --yes（移除目前 AI 連線選擇；LiteLLM 模式會移除金鑰並先備份，現有 Pi 模式不動 Pi 檔案）")
+		}
+		if a.aiSource() == "existing-pi" {
+			a.store.State.ExistingPi = nil
+			a.store.State.AISource = ""
+			a.store.Audit("setup.existing_pi.remove", "")
+			if err := a.store.Save(); err != nil {
+				return err
+			}
+			a.printf("✅ 已取消沿用現有 Pi 設定（Pi 設定檔完全沒動）。")
+			return nil
 		}
 		if err := a.removeLiteLLM(); err != nil {
 			return err
@@ -526,10 +558,30 @@ func (a *app) cmdSetup(args []string) error {
 	case "":
 		return a.cmdSetupWizard(flags)
 	}
-	return usageErr("setup | setup show | setup remove --yes")
+	return usageErr("setup [--use-existing-pi] | setup show | setup remove --yes")
 }
 
 func (a *app) cmdSetupWizard(flags map[string]string) error {
+	// Source choice: existing Pi (recommended when detected) vs LiteLLM.
+	if flags["use-existing-pi"] == "true" || flags["use-pi-default"] == "true" {
+		return a.cmdUseExistingPi(flags)
+	}
+	if flags["url"] == "" && flags["model"] == "" {
+		if d := a.detectExistingPi(flags["refresh"] == "true"); d.Configured {
+			reader := bufio.NewReader(a.in)
+			a.printf("🐱 這台電腦已經設定好 Pi 了（%s）", d.summaryZh())
+			a.printf("  1) 使用現有的 Pi 設定（推薦，不用填金鑰，不會修改 Pi 設定）")
+			a.printf("  2) 設定公司 LiteLLM（填網址 + API Key + 選模型）")
+			a.printf("選 1 或 2（直接 Enter 用 1）：")
+			line, _ := reader.ReadString('\n')
+			if strings.TrimSpace(line) != "2" {
+				return a.cmdUseExistingPiInteractive(d, reader)
+			}
+			// fall through to LiteLLM wizard; reuse reader via a.in replacement is
+			// unnecessary since bufio may buffer — pass remaining input through.
+			a.in = reader
+		}
+	}
 	cfg, _, keySet := a.effectiveLiteLLM()
 	reader := bufio.NewReader(a.in)
 	ask := func(prompt, def string) string {
@@ -619,6 +671,97 @@ func (a *app) cmdSetupWizard(flags map[string]string) error {
 	return nil
 }
 
+// cmdUseExistingPi: non-interactive selection from flags.
+func (a *app) cmdUseExistingPi(flags map[string]string) error {
+	sel := &ExistingPiSelection{
+		Provider: flags["provider"], Model: flags["model"],
+		CheapProvider: flags["cheap-provider"], CheapModel: flags["cheap-model"],
+		Thinking: flags["thinking"], UsePiDefault: flags["use-pi-default"] == "true",
+	}
+	if err := a.useExistingPi(sel); err != nil {
+		return err
+	}
+	if a.json {
+		a.printJSON(map[string]any{"ok": true, "source": "existing-pi", "selection": sel})
+		return nil
+	}
+	if sel.UsePiDefault {
+		a.printf("✅ 已沿用現有的 Pi 設定（直接用 Pi 預設模型）。Pi 設定檔沒有被修改。")
+	} else {
+		a.printf("✅ 已沿用現有的 Pi 設定：%s/%s（思考：%s）。Pi 設定檔沒有被修改。", sel.Provider, sel.Model, thinkingLabel(sel.Thinking))
+	}
+	a.printf("查看：herdingcats setup show；換模型：herdingcats pi models")
+	return nil
+}
+
+// cmdUseExistingPiInteractive: pick from detected models (grouped).
+func (a *app) cmdUseExistingPiInteractive(d *PiDetection, reader *bufio.Reader) error {
+	ask := func(prompt, def string) string {
+		if def != "" {
+			a.printf("%s [%s]", prompt, def)
+		} else {
+			a.printf("%s", prompt)
+		}
+		line, _ := reader.ReadString('\n')
+		line = strings.TrimSpace(line)
+		if line == "" {
+			return def
+		}
+		return line
+	}
+	a.printf("使用現有的 Pi 設定（不會修改 Pi 設定檔，也不用填金鑰）")
+	defChoice := "0"
+	if d.DefaultModel != "" {
+		a.printf("  0) 直接用 Pi 預設（%s/%s）", d.DefaultProvider, d.DefaultModel)
+	} else {
+		a.printf("  0) 直接用 Pi 預設")
+	}
+	provider := ""
+	for i, m := range d.Models {
+		if m.Provider != provider {
+			provider = m.Provider
+			a.printf(" [%s]", provider)
+		}
+		mark := ""
+		if m.Default {
+			mark = " ⭐ Pi 預設"
+			defChoice = fmt.Sprintf("%d", i+1)
+		}
+		a.printf("  %d) %s/%s%s", i+1, m.Provider, m.ID, mark)
+	}
+	choice := ask("選模型編號（0 = Pi 預設，或打 provider/模型）：", defChoice)
+	sel := &ExistingPiSelection{}
+	if choice == "0" {
+		sel.UsePiDefault = true
+	} else {
+		var n int
+		if _, err := fmt.Sscanf(choice, "%d", &n); err == nil && n >= 1 && n <= len(d.Models) {
+			sel.Provider, sel.Model = d.Models[n-1].Provider, d.Models[n-1].ID
+		} else {
+			sel.Model = choice // provider/id parsed in useExistingPi
+		}
+		cheap := ask("快速/便宜模型（選填，編號或 provider/模型；Enter 跳過）：", "")
+		if cheap != "" {
+			var cn int
+			if _, err := fmt.Sscanf(cheap, "%d", &cn); err == nil && cn >= 1 && cn <= len(d.Models) {
+				sel.CheapProvider, sel.CheapModel = d.Models[cn-1].Provider, d.Models[cn-1].ID
+			} else {
+				sel.CheapModel = cheap
+			}
+		}
+		sel.Thinking = ask("思考深度：快速 / 平衡 / 深入（Enter 用平衡）：", thinkingLabel(d.DefaultThinking))
+	}
+	if err := a.useExistingPi(sel); err != nil {
+		return err
+	}
+	if sel.UsePiDefault {
+		a.printf("✅ 完成！Bot 會直接用你 Pi 的預設模型。")
+	} else {
+		a.printf("✅ 完成！Bot 會用 %s/%s。", sel.Provider, sel.Model)
+	}
+	return nil
+}
+
 // readSecret reads a line with terminal echo disabled when possible
 // (Unix stty; Windows best-effort with a warning).
 func (a *app) readSecret(reader *bufio.Reader, prompt string) string {
@@ -636,21 +779,41 @@ func (a *app) readSecret(reader *bufio.Reader, prompt string) string {
 	return strings.TrimSpace(line)
 }
 
-// piProviderModel resolves Pi --provider/--model args: when company
-// LiteLLM is configured, provider=litellm and inherit/empty model means
-// the selected setup model, with :thinking appended (documented Pi model
-// pattern suffix, live-unverified).
+// piProviderModel resolves Pi --provider/--model args for the active
+// AI source. existing-pi: selected provider/model, or NO flags when the
+// user chose Pi defaults (inherit). litellm: provider=litellm + selected
+// model. Bot-specific non-inherit models pass through as --model only
+// (unless given as provider/id). Thinking suffix appended when selected.
 func (a *app) piProviderModel(model string) (provider, piModel string) {
-	cfg, _, _ := a.effectiveLiteLLM()
-	if !cfg.Configured() {
+	source, selProvider, selModel, cheapProvider, cheapModel, thinking, useDefault := a.effectiveSelection()
+	if source == "" {
 		return "", model
 	}
-	piModel = model
-	if piModel == "" || piModel == "inherit" {
-		piModel = cfg.Model
+	appendThinking := func(m string) string {
+		if thinking != "" && m != "" && !strings.Contains(m, ":") {
+			return m + ":" + thinking
+		}
+		return m
 	}
-	if cfg.Thinking != "" && !strings.Contains(piModel, ":") {
-		piModel += ":" + cfg.Thinking
+	// provider/id form (cheap-first routing encodes existing-pi this way)
+	if strings.Contains(model, "/") && source == "existing-pi" {
+		parts := strings.SplitN(model, "/", 2)
+		return parts[0], appendThinking(parts[1])
 	}
-	return "litellm", piModel
+	if model == "" || model == "inherit" || model == selModel || model == cheapModel {
+		if useDefault || selModel == "" {
+			return "", "" // inherit Pi defaults: no flags
+		}
+		p := selProvider
+		m := selModel
+		if model == cheapModel && cheapModel != "" && model != selModel {
+			p, m = cheapProvider, cheapModel
+			if p == "" {
+				p = selProvider
+			}
+		}
+		return p, appendThinking(m)
+	}
+	// Bot-specific model: let Pi resolve it against existing providers.
+	return "", model
 }

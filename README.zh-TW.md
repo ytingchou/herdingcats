@@ -89,7 +89,10 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
   結構化事件、取消、逾時、用量回報
 - **能力查核、絕不假裝** — `herdingcats doctor` 檢查 Git／Herdr／Pi／SSH；
   沒有 Pi 時用明確標示的 **DEMO runtime** 評估完整流程，不消耗 token
-- **沿用你的 Pi 設定** — 既有 provider（含 LiteLLM）、model、extension、
+- **沿用你的 Pi 設定** — 本地已設定好 Pi 的話，初始化精靈會偵測到
+  （`pi --list-models`、預設 provider/model，只讀名稱不讀金鑰），
+  一鍵「使用現有的 Pi 設定」+ 分組模型清單選模型，此模式絕不修改
+  Pi 設定檔。既有 provider（含 LiteLLM）、model、extension、
   skill 直接繼承；不要求複製憑證，Bot 定義裡寫入憑證字面值會被拒絕
 - **公司 LiteLLM 初始化精靈** — 第一次開啟引導填網址、API Key、選模型
   （網頁或 `herdingcats setup`）；金鑰只存在 Pi 的 `models.json`

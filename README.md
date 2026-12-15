@@ -105,7 +105,11 @@ delegate work to another Bot without you copy-pasting between terminals.
 - **Capability-checked, never faked** — `herdingcats doctor` probes Git /
   Herdr / Pi / SSH; without Pi, a clearly labeled **DEMO runtime** lets
   you evaluate the full workflow without consuming tokens
-- **Reuse your Pi setup** — existing providers (including LiteLLM),
+- **Reuse your Pi setup** — already configured Pi? The first-run wizard
+  detects it (`pi --list-models`, settings defaults, provider names only —
+  never credential values) and offers one-click "use existing Pi
+  settings" with a grouped model picker; Pi files are never modified in
+  this mode. Existing providers (including LiteLLM),
   models, extensions, and skills are inherited; HerdingCats never asks
   you to duplicate credentials, and Bot definitions containing credential
   literals are rejected

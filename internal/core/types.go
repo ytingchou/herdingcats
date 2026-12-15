@@ -199,23 +199,26 @@ type Registry struct {
 }
 
 type State struct {
-	Seq         int            `json:"seq"`
-	Tasks       []*Task        `json:"tasks"`
-	Messages    []*Message     `json:"messages"`
-	Workers     []*Worker      `json:"workers"`
-	Hosts       []*Host        `json:"hosts"`
-	Schedules   []*Schedule    `json:"schedules"`
-	Executions  []*Execution   `json:"executions"`
-	Memories    []*Memory      `json:"memories"`
-	Registries  []*Registry    `json:"registries"`
-	Inbox       []*InboxItem   `json:"inbox,omitempty"`
-	Races       []*Race        `json:"races,omitempty"`
-	Checkpoints []*Checkpoint  `json:"checkpoints,omitempty"`
-	Trust       []*TrustRecord `json:"trust,omitempty"`
-	Budgets     []*Budget      `json:"budgets,omitempty"`
-	Patrols     []*Patrol      `json:"patrols,omitempty"`
-	PatrolRuns  []*PatrolRun   `json:"patrol_runs,omitempty"`
-	LiteLLM     *LiteLLMConfig `json:"litellm,omitempty"` // no key: key lives only in Pi models.json
+	Seq         int                  `json:"seq"`
+	Tasks       []*Task              `json:"tasks"`
+	Messages    []*Message           `json:"messages"`
+	Workers     []*Worker            `json:"workers"`
+	Hosts       []*Host              `json:"hosts"`
+	Schedules   []*Schedule          `json:"schedules"`
+	Executions  []*Execution         `json:"executions"`
+	Memories    []*Memory            `json:"memories"`
+	Registries  []*Registry          `json:"registries"`
+	Inbox       []*InboxItem         `json:"inbox,omitempty"`
+	Races       []*Race              `json:"races,omitempty"`
+	Checkpoints []*Checkpoint        `json:"checkpoints,omitempty"`
+	Trust       []*TrustRecord       `json:"trust,omitempty"`
+	Budgets     []*Budget            `json:"budgets,omitempty"`
+	Patrols     []*Patrol            `json:"patrols,omitempty"`
+	PatrolRuns  []*PatrolRun         `json:"patrol_runs,omitempty"`
+	LiteLLM     *LiteLLMConfig       `json:"litellm,omitempty"`      // no key: key lives only in Pi models.json
+	AISource    string               `json:"ai_source,omitempty"`    // existing-pi|litellm
+	ExistingPi  *ExistingPiSelection `json:"existing_pi,omitempty"`  // selection only, no credentials
+	PiDetection *PiDetection         `json:"pi_detection,omitempty"` // credential-free cache
 }
 
 type Evidence struct {

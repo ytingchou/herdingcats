@@ -407,6 +407,7 @@ func (a *app) cmdHealth(args []string) error {
 	}
 	if a.json {
 		a.printJSON(map[string]any{"bots": len(bots), "pi": pi.Installed, "herdr": herdr.Installed,
+			"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(), "existing_pi_configured": detectPiFiles().Configured,
 			"inbox_open": open, "failed": failed, "waiting": waiting, "running": running,
 			"patrols": len(a.store.State.Patrols), "today_tokens": used, "measured_tasks": measured, "preset": presetName})
 		return nil
@@ -416,6 +417,18 @@ func (a *app) cmdHealth(args []string) error {
 	} else {
 		a.printf("🔔 %s", pick(fmt.Sprintf("需要你：%d 件（herdingcats inbox list）", open),
 			fmt.Sprintf("Needs you: %d item(s) (herdingcats inbox list)", open)))
+	}
+	switch a.aiSource() {
+	case "existing-pi":
+		a.printf("  AI 連線：沿用現有的 Pi 設定 ✓")
+	case "litellm":
+		a.printf("  AI 連線：公司 LiteLLM ✓")
+	default:
+		if detectPiFiles().Configured {
+			a.printf("  AI 連線：尚未選擇 — 這台已有 Pi 設定，herdingcats setup 一鍵沿用")
+		} else {
+			a.printf("  AI 連線：尚未設定 — herdingcats setup")
+		}
 	}
 	a.printf("  Bots: %d%s  Pi: %s  Herdr: %s", len(bots),
 		map[bool]string{true: " (preset: " + presetName + ")", false: ""}[presetName != ""],

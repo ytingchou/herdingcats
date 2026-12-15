@@ -60,6 +60,25 @@ agent-name validation; fake-Herdr fixture tests.
   field names, thinking suffix, and whether Pi picks up models.json
   changes without restart.
 
+## Pi existing-provider detection (documented, live-unverified)
+
+- `pi --list-models [search]` lists available models (provider, model id,
+  context, reasoning, images) then exits. HerdingCats parses it
+  defensively (table or provider/id rows); unknown format falls back to
+  models.json and reports partial.
+- `--provider` requires `--model`; `--model provider/id[:thinking]`.
+- Agent dir = `$PI_CODING_AGENT_DIR` or `~/.pi/agent`.
+- `settings.json` non-secret defaults: `defaultProvider`,
+  `defaultModel`, `defaultThinkingLevel` (only these fields are read).
+- `models.json` providers: only id/name/baseUrl host/model id+name and
+  key *presence* are read for detection — never key values.
+- `auth.json` may hold credentials: only top-level provider names are
+  read, never values. Env provider keys: names only.
+- "Use existing Pi" mode writes ONLY HerdingCats state
+  (provider/model/thinking selection); Pi files are never modified.
+  Detection results (credential-free) are cached in state with a
+  timestamp; refresh re-runs `--list-models`.
+
 ## SSH
 
 Existing OpenSSH client/config/keys; `ssh -G <alias>` for resolution;
