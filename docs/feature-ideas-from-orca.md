@@ -20,6 +20,8 @@ corporate-network friendly.
 
 ## High value, feasible next (v0.2 candidates)
 
+> Items 1–5 implemented in v0.2.0 — see [v0.2-features.md](v0.2-features.md).
+
 1. **Parallel worktree lifecycle** (Orca: Parallel Worktrees)
    Wire the existing helper into tasks: each code-changing task gets a
    branch + worktree, base commit tracked, diff summary on completion,

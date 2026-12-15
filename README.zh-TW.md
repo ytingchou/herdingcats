@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.1.0%20vertical%20slice-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.2.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -52,6 +52,14 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
   防重複執行、重試限制，不是只靠 prompt
 - **Pi extension bridge** — Bot 可用 `list_bots`、`delegate_task`、
   `request_review`、`report_progress`、`request_human` 等工具
+- **@mention 自動交棒**（v0.2）— 在群組對話、訊息或 Bot 回覆裡提到
+  `@code-reviewer`，該 Bot 自動接手委派任務，受同樣的深度／循環／
+  fan-out 上限約束
+- **Needs-you inbox**（v0.2）— 核准、提問、失敗任務集中在一個持久佇列：
+  `inbox list|approve|reject|answer`，可選終端機鈴聲
+  （`HERDINGCATS_BELL=1`）
+- **Agent race**（v0.2）— 同一目標同時給 2–5 個 Bot 平行執行，比較
+  狀態／耗時／diff 後選贏家：`race --bots a,b,c "..."`
 
 ### ⚙️ 執行層：Herdr + Pi
 - **互動 Worker** — Pi TUI 跑在 Herdr workspace/pane 裡，你隨時可以
@@ -62,6 +70,14 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
   沒有 Pi 時用明確標示的 **DEMO runtime** 評估完整流程，不消耗 token
 - **沿用你的 Pi 設定** — 既有 provider（含 LiteLLM）、model、extension、
   skill 直接繼承；不要求複製憑證，Bot 定義裡寫入憑證字面值會被拒絕
+
+### 🌿 Worktree 與 Review（v0.2）
+- **平行 worktree** — `run <bot> --worktree --repo <path>` 給任務自己的
+  branch + Git worktree；你的主 checkout 與未提交變更永遠不被碰，
+  cleanup 拒絕 dirty／未合併的工作
+- **Review loop** — `review <task>` 看 diff，`--note "path:line …"` 把
+  意見變成 follow-up 任務丟回同一個 Bot，`--commit-message` 草擬
+  commit message（絕不自動 commit）
 
 ### 📋 任務、記憶與排程
 - **持久任務** — 強制狀態機（排隊 → 執行 → 等人工 → 驗證 → 完成／失敗）、
@@ -265,10 +281,11 @@ go vet ./... && go test ./...
 | Jira Data Center | [docs/jira-data-center.md](docs/jira-data-center.md) |
 | 架構與安全 | [docs/architecture.md](docs/architecture.md) · [docs/security.md](docs/security.md) |
 | 疑難排解 | [docs/troubleshooting.md](docs/troubleshooting.md) |
+| v0.2 功能 | [docs/v0.2-features.md](docs/v0.2-features.md) |
 
 ## 專案狀態
 
-**v0.1.0 — 第一個垂直切片。** 已實作並測試：完整 CLI、12 Bot + 6 群組、
+**v0.2.0。** 已實作並測試：完整 CLI、12 Bot + 6 群組、
 持久任務／訊息、委派上限、排程、Git registry、SSH 主機管理、記憶、
 週報、Jira Data Center 唯讀 client、Pi RPC + Herdr adapter（能力查核、
 fake fixture 測試）、Pi extension bridge。

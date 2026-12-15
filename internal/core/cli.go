@@ -25,6 +25,7 @@ type app struct {
 var boolFlags = map[string]bool{
 	"json": true, "yes": true, "force-external": true, "demo": true,
 	"once": true, "help": true, "h": true, "no-session": true,
+	"worktree": true, "commit-message": true, "force": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -66,6 +67,9 @@ Bots:
   bot export <id> <dest.zip|dir>|import <path>|remove <id> --yes|install <registry>/<bot>
   chat <bot> [message]     Direct conversation (demo runtime if Pi absent, labeled)
   run <bot> "<task>"       Run one task headlessly
+  run <bot> --worktree --repo <path> "<task>"   Run in an isolated Git worktree
+  race --bots a,b[,c] [--worktree --repo <path>] "<objective>"   Agent race
+  race list|show <race-id>|pick <race-id> <bot-id> [--yes]
 
 Groups & collaboration:
   group list|show <id>|create|chat <id> "<message>"
@@ -75,6 +79,9 @@ Groups & collaboration:
 Tasks & workers:
   task list|show <id>|cancel <id>|retry <id>|fork <id>|logs <id>
   worker list
+  worktree list|show <task-id>|cleanup <task-id> --yes [--force]
+  review <task-id> [--note "path:line comment"]... [--commit-message]
+  inbox list|show <id>|approve <id>|reject <id>|answer <id> "<text>"
 
 Hosts (SSH), registries (Git), schedules, memory:
   host add <name> <ssh-target>|list|doctor <name>|remove <name>
@@ -89,7 +96,9 @@ Hosts (SSH), registries (Git), schedules, memory:
   herdr doctor|status      pi doctor
   config show
 
-Environment: HERDINGCATS_HOME (default ~/.herdingcats), HERDINGCATS_DEMO=1 forces demo runtime.
+Environment: HERDINGCATS_HOME (default ~/.herdingcats), HERDINGCATS_DEMO=1 forces demo runtime,
+HERDINGCATS_BELL=1 rings the terminal bell on new inbox items. @<bot-id> mentions in
+group chat, messages, and Bot replies hand off a delegated task to that Bot.
 Exit codes: 0 ok, 1 error, 2 usage error.
 `
 
@@ -171,6 +180,14 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdTask(args)
 	case "worker":
 		return a.cmdWorker(args)
+	case "worktree":
+		return a.cmdWorktree(args)
+	case "review":
+		return a.cmdReview(args)
+	case "inbox":
+		return a.cmdInbox(args)
+	case "race":
+		return a.cmdRace(args)
 	case "host":
 		return a.cmdHost(args)
 	case "registry":
@@ -241,23 +258,65 @@ func (a *app) cmdStatus() error {
 		a.printJSON(map[string]any{"home": a.store.Home, "bots": len(bots), "groups": len(groups),
 			"tasks": len(a.store.State.Tasks), "tasks_by_status": byStatus,
 			"workers": len(a.store.State.Workers), "hosts": len(a.store.State.Hosts),
-			"schedules": len(a.store.State.Schedules), "messages": len(a.store.State.Messages)})
+			"schedules": len(a.store.State.Schedules), "messages": len(a.store.State.Messages),
+			"inbox_open": a.openInboxCount(), "races": len(a.store.State.Races)})
 		return nil
 	}
 	a.printf("Home: %s", a.store.Home)
 	a.printf("Bots: %d  Groups: %d  Hosts: %d  Schedules: %d", len(bots), len(groups), len(a.store.State.Hosts), len(a.store.State.Schedules))
 	a.printf("Tasks: %d %v  Workers: %d  Messages: %d", len(a.store.State.Tasks), byStatus, len(a.store.State.Workers), len(a.store.State.Messages))
+	if n := a.openInboxCount(); n > 0 {
+		a.printf("Inbox: %d item(s) need you — herdingcats inbox list", n)
+	}
 	return nil
 }
 
-// executeTask creates and runs a task for a bot. Uses Pi RPC when Pi is
-// installed (and demo not forced); otherwise the labeled demo runtime.
-func (a *app) executeTask(bot *Bot, objective string, parent *Task, groupID string, forceDemo bool) (*Task, error) {
+// execOptions controls one task execution (v0.2: worktree/source/race).
+type execOptions struct {
+	forceDemo bool
+	worktree  bool
+	repo      string
+	source    string
+	raceID    string
+}
+
+// runRuntime executes one Bot objective via Pi RPC (cwd = worktree when set)
+// or the labeled demo runtime. Safe to call from goroutines: it touches no
+// store state.
+func (a *app) runRuntime(bot *Bot, objective, workDir string, forceDemo bool) (result string, usage *Usage, mode string, runErr error) {
+	pi := PiCapability()
+	usePi := pi.Installed && !forceDemo && os.Getenv("HERDINGCATS_DEMO") != "1"
+	if usePi {
+		res, err := RunPiRPC(BotInstructions(bot)+"\n\n## Task\n\n"+objective,
+			PiOptions{Model: bot.Model, Name: "herdingcats-" + bot.ID, WorkDir: workDir})
+		if res != nil {
+			return res.Text, res.Usage, "pi-rpc", err
+		}
+		return "", &Usage{Source: "unavailable"}, "pi-rpc", err
+	}
+	return RunDemo(bot, objective), &Usage{Source: "unavailable"}, "demo", nil
+}
+
+// prepareTask creates a Queued task (validating the repo first when a
+// worktree is requested, so an invalid repo fails before any task exists).
+func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID string, opts execOptions) (*Task, error) {
+	var repoAbs, base string
+	if opts.worktree {
+		if opts.repo == "" {
+			return nil, usageErr("--worktree requires --repo <path>")
+		}
+		var err error
+		repoAbs, base, err = ValidateRepo(opts.repo)
+		if err != nil {
+			return nil, err
+		}
+	}
 	now := time.Now()
 	t := &Task{
 		ID: a.store.NextID("task"), BotID: bot.ID, GroupID: groupID,
 		Objective: objective, Status: "Queued", Attempts: 1,
 		CreatedAt: now, UpdatedAt: now, Model: bot.Model,
+		Source: opts.source, RaceID: opts.raceID,
 	}
 	if parent != nil {
 		t.ParentID = parent.ID
@@ -266,84 +325,144 @@ func (a *app) executeTask(bot *Bot, objective string, parent *Task, groupID stri
 			t.RootID = parent.ID
 		}
 		t.Depth = parent.Depth + 1
-		t.Chain = append(append([]string{}, parent.Chain...), bot.ID)
+		if len(parent.Chain) > 0 && parent.Chain[len(parent.Chain)-1] == bot.ID {
+			t.Chain = append([]string{}, parent.Chain...) // same-Bot follow-up: no duplicate
+		} else {
+			t.Chain = append(append([]string{}, parent.Chain...), bot.ID)
+		}
 	} else {
 		t.RootID = t.ID
 		t.Chain = []string{bot.ID}
 	}
-	// idempotency: same key returns existing task
 	a.store.State.Tasks = append(a.store.State.Tasks, t)
-
-	pi := PiCapability()
-	usePi := pi.Installed && !forceDemo && os.Getenv("HERDINGCATS_DEMO") != "1"
-	mode := "demo"
-	if usePi {
-		mode = "pi-rpc"
-	}
-	w := &Worker{ID: a.store.NextID("worker"), BotID: bot.ID, TaskID: t.ID, Mode: mode, Status: "running", CreatedAt: now}
-	a.store.State.Workers = append(a.store.State.Workers, w)
-	t.WorkerID = w.ID
-	a.store.Transition(t, "Running")
-	a.store.Audit("task.start", fmt.Sprintf("%s bot=%s mode=%s objective=%s", t.ID, bot.ID, mode, objective))
-	a.store.Save()
-
-	var result string
-	var usage *Usage
-	var runErr error
-	if usePi {
-		prompt := BotInstructions(bot) + "\n\n## Task\n\n" + objective
-		var res *PiResult
-		res, runErr = RunPiRPC(prompt, PiOptions{Model: bot.Model, Name: "herdingcats-" + bot.ID})
-		if res != nil {
-			result = res.Text
-			usage = res.Usage
+	if opts.worktree {
+		if err := a.createWorktree(t, repoAbs, base); err != nil {
+			t.Error = err.Error()
+			a.store.Transition(t, "Running")
+			a.store.Transition(t, "Failed")
+			a.store.Audit("worktree.failed", t.ID+" "+err.Error())
+			a.syncInbox()
+			a.store.Save()
+			return t, err
 		}
-	} else {
-		result = RunDemo(bot, objective)
-		usage = &Usage{Source: "unavailable"}
 	}
-	w.Status = "stopped"
+	return t, nil
+}
+
+// applyResult records a finished runtime execution on a Running task.
+func (a *app) applyResult(bot *Bot, t *Task, w *Worker, result string, usage *Usage, runErr error, started time.Time) error {
+	t.DurationMS = time.Since(started).Milliseconds()
+	if w != nil {
+		w.Status = "stopped"
+	}
 	if runErr != nil {
 		t.Error = runErr.Error()
 		a.store.Transition(t, "Failed")
 		a.store.Audit("task.failed", t.ID+" "+runErr.Error())
+		a.syncInbox()
 		a.store.Save()
-		return t, runErr
+		return runErr
 	}
 	t.Result = result
 	t.Usage = usage
 	a.store.Transition(t, "Verifying")
-	// v0.1 acceptance: non-empty result. Agent completion alone is not
-	// treated as verified success for code tasks in later milestones;
-	// see STATUS.md. Result is preserved as evidence either way.
+	// Acceptance: non-empty result, preserved as evidence. Agent completion
+	// alone is not treated as verified success for code tasks; the review
+	// loop (herdingcats review) is the human verification step.
 	if strings.TrimSpace(result) == "" {
 		t.Error = "empty result from runtime"
 		a.store.Transition(t, "Failed")
+		a.syncInbox()
 	} else {
 		a.store.Transition(t, "Completed")
 	}
 	a.store.Audit("task.complete", fmt.Sprintf("%s bot=%s status=%s", t.ID, bot.ID, t.Status))
 	a.store.Save()
+	return nil
+}
+
+// startWorker transitions a Queued/Running task to Running with a worker row.
+func (a *app) startWorker(bot *Bot, t *Task, mode string) (*Worker, error) {
+	w := &Worker{ID: a.store.NextID("worker"), BotID: bot.ID, TaskID: t.ID, Mode: mode, Status: "running", CreatedAt: time.Now()}
+	a.store.State.Workers = append(a.store.State.Workers, w)
+	t.WorkerID = w.ID
+	if t.Status != "Running" {
+		if err := a.store.Transition(t, "Running"); err != nil {
+			return w, err
+		}
+	}
+	a.store.Audit("task.start", fmt.Sprintf("%s bot=%s mode=%s objective=%s", t.ID, bot.ID, mode, t.Objective))
+	a.store.Save()
+	return w, nil
+}
+
+func (a *app) executeTask(bot *Bot, objective string, parent *Task, groupID string, forceDemo bool) (*Task, error) {
+	return a.executeTaskOpts(bot, objective, parent, groupID, execOptions{forceDemo: forceDemo})
+}
+
+// executeTaskOpts creates and runs a task. Pi RPC when Pi is installed (and
+// demo not forced, cwd = task worktree); otherwise the labeled demo runtime.
+func (a *app) executeTaskOpts(bot *Bot, objective string, parent *Task, groupID string, opts execOptions) (*Task, error) {
+	t, err := a.prepareTask(bot, objective, parent, groupID, opts)
+	if err != nil {
+		return t, err
+	}
+	if err := a.runTaskSync(bot, t, opts.forceDemo); err != nil {
+		return t, err
+	}
 	return t, nil
+}
+
+// runTaskSync runs an existing Queued (or already Running, e.g. resumed
+// from WaitingForHuman) task in place.
+func (a *app) runTaskSync(bot *Bot, t *Task, forceDemo bool) error {
+	_, _, mode, _ := a.runtimeMode(forceDemo)
+	w, err := a.startWorker(bot, t, mode)
+	if err != nil {
+		return err
+	}
+	started := time.Now()
+	result, usage, _, runErr := a.runRuntime(bot, t.Objective, t.Worktree, forceDemo)
+	return a.applyResult(bot, t, w, result, usage, runErr, started)
+}
+
+func (a *app) runtimeMode(forceDemo bool) (usePi bool, pi Capability, mode string, err error) {
+	pi = PiCapability()
+	usePi = pi.Installed && !forceDemo && os.Getenv("HERDINGCATS_DEMO") != "1"
+	mode = "demo"
+	if usePi {
+		mode = "pi-rpc"
+	}
+	return usePi, pi, mode, nil
 }
 
 func (a *app) cmdRun(args []string) error {
 	pos, flags := parseArgs(args)
 	if len(pos) < 2 {
-		return usageErr("run <bot> \"<task>\"")
+		return usageErr("run <bot> [--worktree --repo <path>] \"<task>\"")
 	}
 	bot, err := FindBot(a.store.Home, pos[0])
 	if err != nil {
 		return err
 	}
-	t, err := a.executeTask(bot, strings.Join(pos[1:], " "), nil, flags["group"], flags["demo"] == "true")
+	t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, flags["group"],
+		execOptions{forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true", repo: flags["repo"], source: "run"})
 	if a.json {
 		a.printJSON(t)
+		if err == nil && t != nil {
+			a.processResultMentions(bot, t, flags["demo"] == "true")
+		}
 		return err
 	}
 	if t != nil {
 		a.printf("[task %s | bot %s | %s]", t.ID, t.BotID, t.Status)
+		if t.Worktree != "" {
+			a.printf("[worktree %s branch %s base %s]", t.Worktree, t.Branch, shortSHA(t.BaseCommit))
+		}
 		a.printf("%s", t.Result)
+		if err == nil {
+			a.reportMentions(a.processResultMentions(bot, t, flags["demo"] == "true"))
+		}
 	}
 	return err
 }
@@ -361,10 +480,16 @@ func (a *app) cmdChat(args []string) error {
 		t, err := a.executeTask(bot, strings.Join(pos[1:], " "), nil, "", flags["demo"] == "true")
 		if a.json {
 			a.printJSON(t)
+			if err == nil && t != nil {
+				a.processResultMentions(bot, t, flags["demo"] == "true")
+			}
 			return err
 		}
 		if t != nil {
 			a.printf("%s: %s", bot.Name, t.Result)
+			if err == nil {
+				a.reportMentions(a.processResultMentions(bot, t, flags["demo"] == "true"))
+			}
 		}
 		return err
 	}
@@ -395,12 +520,17 @@ func (a *app) cmdChat(args []string) error {
 			continue
 		}
 		a.printf("%s> %s", bot.ID, t.Result)
+		a.reportMentions(a.processResultMentions(bot, t, flags["demo"] == "true"))
 	}
 	return nil
 }
 
 // Delegate creates a child task with cycle/depth/fan-out enforcement.
 func Delegate(s *Store, fromBot, toBot *Bot, parent *Task, objective string, maxDepth, maxFanout int) (*Task, error) {
+	return DelegateWithSource(s, fromBot, toBot, parent, objective, maxDepth, maxFanout, "delegate")
+}
+
+func DelegateWithSource(s *Store, fromBot, toBot *Bot, parent *Task, objective string, maxDepth, maxFanout int, source string) (*Task, error) {
 	if parent == nil {
 		return nil, fmt.Errorf("parent task is required for delegation")
 	}
@@ -439,14 +569,15 @@ func Delegate(s *Store, fromBot, toBot *Bot, parent *Task, objective string, max
 		ID: s.NextID("task"), ParentID: parent.ID, RootID: root, BotID: toBot.ID,
 		Objective: objective, Status: "Queued", Attempts: 1, Depth: parent.Depth + 1,
 		Chain:     append(append([]string{}, parent.Chain...), toBot.ID),
-		CreatedAt: now, UpdatedAt: now, Model: toBot.Model,
+		CreatedAt: now, UpdatedAt: now, Model: toBot.Model, Source: source,
+		GroupID: parent.GroupID,
 	}
 	s.State.Tasks = append(s.State.Tasks, child)
 	msg := &Message{
 		ID: s.NextID("msg"), From: fromBot.ID, To: toBot.ID, TaskID: child.ID,
 		Type: "delegate", Body: objective, CorrelationID: parent.ID,
 		DedupKey: "delegate:" + parent.ID + ":" + toBot.ID + ":" + objective,
-		Status:   "queued", CreatedAt: now,
+		Status:   "queued", Source: source, CreatedAt: now,
 	}
 	if _, inserted := s.AddMessage(msg); !inserted {
 		// duplicate delegation: roll back child, return existing task ref via message
@@ -489,59 +620,25 @@ func (a *app) cmdDelegate(args []string) error {
 	}
 	a.printf("[delegated %s -> %s | child task %s | %s]", fromID, toID, done.ID, done.Status)
 	a.printf("%s", done.Result)
+	if runErr == nil {
+		a.reportMentions(a.processResultMentions(toBot, done, flags["demo"] == "true"))
+	}
 	return runErr
 }
 
-// runExistingTask executes an already-created (queued) task in place.
+// runExistingTask executes an already-created (queued) task in place and
+// notifies the delegating Bot on completion.
 func (a *app) runExistingTask(bot *Bot, t *Task, forceDemo bool) (*Task, error) {
-	pi := PiCapability()
-	usePi := pi.Installed && !forceDemo && os.Getenv("HERDINGCATS_DEMO") != "1"
-	mode := "demo"
-	if usePi {
-		mode = "pi-rpc"
-	}
-	w := &Worker{ID: a.store.NextID("worker"), BotID: bot.ID, TaskID: t.ID, Mode: mode, Status: "running", CreatedAt: time.Now()}
-	a.store.State.Workers = append(a.store.State.Workers, w)
-	t.WorkerID = w.ID
-	if err := a.store.Transition(t, "Running"); err != nil {
-		return t, err
-	}
-	a.store.Save()
-	var result string
-	var usage *Usage
-	var runErr error
-	if usePi {
-		var res *PiResult
-		res, runErr = RunPiRPC(BotInstructions(bot)+"\n\n## Delegated task\n\n"+t.Objective, PiOptions{Model: bot.Model, Name: "herdingcats-" + bot.ID})
-		if res != nil {
-			result, usage = res.Text, res.Usage
-		}
-	} else {
-		result, usage = RunDemo(bot, t.Objective), &Usage{Source: "unavailable"}
-	}
-	w.Status = "stopped"
-	if runErr != nil {
-		t.Error = runErr.Error()
-		a.store.Transition(t, "Failed")
+	err := a.runTaskSync(bot, t, forceDemo)
+	if t.ParentID != "" {
+		a.store.AddMessage(&Message{
+			ID: a.store.NextID("msg"), From: bot.ID, Type: "complete", TaskID: t.ID,
+			Body: "Task " + t.ID + " " + t.Status, Status: "queued", CreatedAt: time.Now(),
+			DedupKey: "complete:" + t.ID,
+		})
 		a.store.Save()
-		return t, runErr
 	}
-	t.Result, t.Usage = result, usage
-	a.store.Transition(t, "Verifying")
-	if strings.TrimSpace(result) == "" {
-		a.store.Transition(t, "Failed")
-	} else {
-		a.store.Transition(t, "Completed")
-	}
-	// notify delegating bot
-	a.store.AddMessage(&Message{
-		ID: a.store.NextID("msg"), From: bot.ID, Type: "complete", TaskID: t.ID,
-		Body: "Task " + t.ID + " " + t.Status, Status: "queued", CreatedAt: time.Now(),
-		DedupKey: "complete:" + t.ID,
-	})
-	a.store.Audit("task.complete", fmt.Sprintf("%s bot=%s status=%s", t.ID, bot.ID, t.Status))
-	a.store.Save()
-	return t, nil
+	return t, err
 }
 
 func (a *app) cmdMessage(args []string) error {
@@ -559,32 +656,55 @@ func (a *app) cmdMessage(args []string) error {
 			a.printf("(no messages)")
 		}
 		for _, m := range a.store.State.Messages {
-			a.printf("%s [%s] %s -> %s task=%s %s", m.ID, m.Type, m.From, m.To, m.TaskID, truncate(m.Body, 80))
+			a.printf("%s [%s] %s -> %s task=%s source=%s %s", m.ID, m.Type, m.From, m.To, m.TaskID, m.Source, truncate(m.Body, 80))
 		}
 		return nil
 	case "send":
 		if flags["from"] == "" || flags["to"] == "" || len(pos) < 1 {
-			return usageErr("message send --from <bot> --to <bot> \"<body>\"")
+			return usageErr("message send --from <bot> --to <bot> [--type direct|approval|progress|review] [--task <id>] \"<body>\"")
 		}
-		if _, err := FindBot(a.store.Home, flags["from"]); err != nil {
+		fromBot, err := FindBot(a.store.Home, flags["from"])
+		if err != nil {
 			return err
 		}
 		if _, err := FindBot(a.store.Home, flags["to"]); err != nil {
 			return err
 		}
+		msgType := flags["type"]
+		if msgType == "" {
+			msgType = "direct"
+		}
+		body := strings.Join(pos, " ")
 		m := &Message{ID: a.store.NextID("msg"), From: flags["from"], To: flags["to"],
-			Type: "direct", Body: strings.Join(pos, " "), Status: "queued", CreatedAt: time.Now(),
-			DedupKey: flags["dedup"]}
+			Type: msgType, Body: body, Status: "queued", CreatedAt: time.Now(),
+			TaskID: flags["task"], DedupKey: flags["dedup"], Source: "direct"}
+		if msgType == "approval" || msgType == "request_human" {
+			m.Type = "approval"
+			m.Source = "approval"
+			if flags["task"] != "" {
+				if task := a.store.FindTask(flags["task"]); task != nil {
+					m.TaskID = task.ID
+					if CanTransition(task.Status, "WaitingForHuman") {
+						a.store.Transition(task, "WaitingForHuman")
+					}
+				}
+			}
+		}
 		saved, inserted := a.store.AddMessage(m)
+		a.syncInbox()
 		a.store.Save()
 		if a.json {
 			a.printJSON(map[string]any{"message": saved, "inserted": inserted})
+			if inserted {
+				a.processMessageMentions(fromBot, saved, flags["demo"] == "true")
+			}
 			return nil
 		}
 		if !inserted {
 			a.printf("duplicate suppressed; existing message %s", saved.ID)
 		} else {
-			a.printf("message %s queued %s -> %s", saved.ID, saved.From, saved.To)
+			a.printf("message %s queued %s -> %s [%s]", saved.ID, saved.From, saved.To, saved.Type)
+			a.reportMentions(a.processMessageMentions(fromBot, saved, flags["demo"] == "true"))
 		}
 		return nil
 	}
@@ -614,7 +734,7 @@ func (a *app) cmdTask(args []string) error {
 			a.printf("(no tasks yet — try: herdingcats run assistant \"Hello\")")
 		}
 		for _, t := range a.store.State.Tasks {
-			a.printf("%s [%s] bot=%s depth=%d %s", t.ID, t.Status, t.BotID, t.Depth, truncate(t.Objective, 70))
+			a.printf("%s [%s] bot=%s depth=%d source=%s %s", t.ID, t.Status, t.BotID, t.Depth, t.Source, truncate(t.Objective, 70))
 		}
 		return nil
 	case "show", "cancel", "retry", "fork", "logs":
@@ -634,6 +754,12 @@ func (a *app) cmdTask(args []string) error {
 				a.printf("Objective: %s", t.Objective)
 				if t.ParentID != "" {
 					a.printf("Parent: %s  Root: %s  Chain: %v", t.ParentID, t.RootID, t.Chain)
+				}
+				if t.Worktree != "" {
+					a.printf("Worktree: %s  Branch: %s  Base: %s  Repo: %s", t.Worktree, t.Branch, shortSHA(t.BaseCommit), t.Repo)
+				}
+				if t.RaceID != "" {
+					a.printf("Race: %s outcome=%s duration=%dms", t.RaceID, t.RaceOutcome, t.DurationMS)
 				}
 				if t.Error != "" {
 					a.printf("Error: %s", t.Error)

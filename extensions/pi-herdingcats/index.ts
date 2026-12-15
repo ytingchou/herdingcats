@@ -58,8 +58,8 @@ const TOOLS: Record<string, { description: string; run: (p: any) => Promise<stri
     run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", String(p.to), `[progress] ${String(p.body)}`]),
   },
   request_human: {
-    description: "Escalate to the human via a durable message. Params: {from,body}",
-    run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", "assistant", `[human approval requested] ${String(p.body)}`]),
+    description: "Escalate to the human via the needs-you inbox (approval message). Params: {from,body,task?}",
+    run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", "assistant", "--type", "approval", ...(p.task ? ["--task", String(p.task)] : []), String(p.body)]),
   },
   complete_task: {
     description: "Report task completion status (evidence preserved in task record). Params: {id}",
@@ -74,7 +74,7 @@ const TOOLS: Record<string, { description: string; run: (p: any) => Promise<stri
     run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", String(p.to), `[artifact] ${String(p.path)}`]),
   },
   read_artifact: {
-    description: "List recent messages/artifacts. (v0.1: message log is the artifact index.)",
+    description: "List recent messages/artifacts. (message log is the artifact index.)",
     run: () => runHerdingCats(["message", "list"]),
   },
 };

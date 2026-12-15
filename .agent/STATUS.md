@@ -1,10 +1,21 @@
-# Status — v0.1.0 (2026-12-15)
+# Status — v0.2.0 (2026-12-15)
 
 Classification per spec section 31. Environment: Linux VM, Go 1.27.5,
 Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- v0.2 top-5 (Orca gap analysis): parallel worktree lifecycle
+  (`run --worktree --repo`, `worktree list|show|cleanup`, dirty/unmerged
+  cleanup refusal, invalid repo fails pre-task), review loop (`review`
+  diff, `--note` same-Bot follow-up in same worktree, `--commit-message`
+  draft), @mention handoff (group chat / message send / Bot replies,
+  depth/cycle/fan-out/dedup enforced, self/unknown reported,
+  source=mention), needs-you inbox (WaitingForHuman + approval messages
+  + failed tasks, approve/reject/answer with valid transitions,
+  HERDINGCATS_BELL), agent race (parallel goroutines, per-racer
+  worktrees, comparison table, pick winner/losers). Tested in
+  internal/core/v02_test.go against temp Git repos + DEMO runtime.
 - CLI surface: init/doctor/version/status/tui; bot list/show/create
   (wizard+flags+from-description)/clone/validate/export/import/remove/
   install; group list/show/create/chat; chat/run; delegate; message
@@ -51,6 +62,10 @@ unverified by construction, never simulated.
   configurable acceptance checks are next.
 - Remote execution: host management/probe only; remote worker lifecycle
   and reconnect reconciliation not yet.
+- v0.2 partials: demo runtime makes no file changes, so worktree diffs
+  are empty until a real Pi worker edits files; review diff is plain
+  text (no line-comment UI); inbox has terminal bell only (no Windows
+  toast yet); race comparison is CLI table only.
 - First-run wizard: init + doctor guidance, not a full interactive wizard.
 
 ## Not implemented

@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.1.0%20vertical%20slice-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.2.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -56,6 +56,14 @@ delegate work to another Bot without you copy-pasting between terminals.
   detection, fan-out caps, duplicate-execution prevention, retries
 - **Pi extension bridge** — Bots get tools such as `list_bots`,
   `delegate_task`, `request_review`, `report_progress`, `request_human`
+- **@mention handoff** (v0.2) — mention `@code-reviewer` in a group chat,
+  message, or Bot reply and that Bot automatically picks up a delegated
+  task, under the same depth/cycle/fan-out limits
+- **Needs-you inbox** (v0.2) — approvals, questions, and failed tasks in
+  one durable queue: `inbox list|approve|reject|answer`, optional
+  terminal bell (`HERDINGCATS_BELL=1`)
+- **Agent race** (v0.2) — same objective to 2–5 Bots in parallel, compare
+  status/duration/diff, pick a winner: `race --bots a,b,c "..."`
 
 ### ⚙️ Execution: Herdr + Pi
 - **Interactive workers** — Pi TUI inside a Herdr workspace/pane; jump in
@@ -69,6 +77,14 @@ delegate work to another Bot without you copy-pasting between terminals.
   models, extensions, and skills are inherited; HerdingCats never asks
   you to duplicate credentials, and Bot definitions containing credential
   literals are rejected
+
+### 🌿 Worktrees & review (v0.2)
+- **Parallel worktrees** — `run <bot> --worktree --repo <path>` gives the
+  task its own branch + Git worktree; your main checkout and uncommitted
+  changes are never touched, cleanup refuses dirty/unmerged work
+- **Review loop** — `review <task>` shows the diff, `--note "path:line …"`
+  sends notes back as a follow-up task to the same Bot,
+  `--commit-message` drafts a commit message (never auto-commits)
 
 ### 📋 Tasks, memory & scheduling
 - **Durable tasks** — enforced state machine (queued → running →
@@ -279,14 +295,17 @@ offline and in restricted corporate environments.
 | Jira Data Center | [docs/jira-data-center.md](docs/jira-data-center.md) |
 | Architecture & security | [docs/architecture.md](docs/architecture.md) · [docs/security.md](docs/security.md) |
 | Troubleshooting | [docs/troubleshooting.md](docs/troubleshooting.md) |
+| v0.2 features | [docs/v0.2-features.md](docs/v0.2-features.md) |
 
 ## Project status
 
-**v0.1.0 — first vertical slice.** Implemented and tested: full CLI,
-12 Bots + 6 Groups, durable tasks/messages, delegation limits, scheduler,
-Git registry, SSH host management, memory, weekly report, Jira Data
-Center read-only client, Pi RPC + Herdr adapters (capability-checked,
-fake-fixture tested), Pi extension bridge.
+**v0.2.0.** Implemented and tested: full CLI, 12 Bots + 6 Groups,
+durable tasks/messages, delegation limits, scheduler, Git registry, SSH
+host management, memory, weekly report, Jira Data Center read-only
+client, Pi RPC + Herdr adapters (capability-checked, fake-fixture
+tested), Pi extension bridge — plus v0.2's parallel worktree lifecycle,
+diff review loop, @mention handoff, needs-you inbox, and agent race
+(see [docs/v0.2-features.md](docs/v0.2-features.md)).
 
 Honestly partial: full-screen TUI, remote worker lifecycle/reconnect,
 registry version pinning/rollback, Pi/OpenCode activity adapters for

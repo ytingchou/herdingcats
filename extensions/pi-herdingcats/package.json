@@ -1,6 +1,6 @@
 {
   "name": "pi-herdingcats",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "HerdingCats bridge extension for Pi Coding Agent (shells to herdingcats CLI --json)",
   "type": "module",
   "main": "index.ts",

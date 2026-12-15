@@ -439,19 +439,29 @@ func (a *app) cmdGroup(args []string) error {
 		if err != nil {
 			return err
 		}
+		userMsg := strings.Join(pos[1:], " ")
 		objective := fmt.Sprintf("[Group %s, coordinator %s, members %s] %s",
-			g.ID, g.Coordinator, strings.Join(g.Members, ","), strings.Join(pos[1:], " "))
+			g.ID, g.Coordinator, strings.Join(g.Members, ","), userMsg)
 		t, err := a.executeTask(coord, objective, nil, g.ID, flags["demo"] == "true")
 		if a.json {
 			a.printJSON(t)
+			if err == nil {
+				a.processMentions(coord, t, userMsg, flags["demo"] == "true")
+				a.processResultMentionsExcluding(coord, t, userMsg, flags["demo"] == "true")
+			}
 			return err
 		}
 		a.printf("[group %s via coordinator %s | task %s | %s]", g.ID, g.Coordinator, t.ID, t.Status)
 		a.printf("%s", t.Result)
-		a.printf("Delegate with: herdingcats delegate --from %s --to <member> --task %s \"<objective>\"", g.Coordinator, t.ID)
+		if err == nil {
+			// @mentions in the user's group message hand off from the coordinator;
+			// new @mentions in the coordinator's reply hand off too.
+			a.reportMentions(a.processMentions(coord, t, userMsg, flags["demo"] == "true"))
+			a.reportMentions(a.processResultMentionsExcluding(coord, t, userMsg, flags["demo"] == "true"))
+		}
 		return err
 	case "install":
-		return fmt.Errorf("group install from registry is partial in v0.1: add the registry (herdingcats registry add), then copy groups/<id>.yaml into %s and install member bots with `herdingcats bot install <registry>/<bot>`", filepath.Join(a.store.Home, "groups"))
+		return fmt.Errorf("group install from registry is partial: add the registry (herdingcats registry add), then copy groups/<id>.yaml into %s and install member bots with `herdingcats bot install <registry>/<bot>`", filepath.Join(a.store.Home, "groups"))
 	}
 	return usageErr("group list|show|create|chat|install")
 }

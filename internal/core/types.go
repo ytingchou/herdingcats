@@ -1,11 +1,11 @@
-// Package core implements HerdingCats v0.1.0: a local-first, Git-native,
+// Package core implements HerdingCats v0.2.0: a local-first, Git-native,
 // multi-agent Bot platform built on Herdr (interactive) and Pi (runtime).
 // Stdlib only by design; see .agent/DECISIONS.md.
 package core
 
 import "time"
 
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -50,28 +50,37 @@ type Group struct {
 }
 
 type Task struct {
-	ID             string    `json:"id"`
-	ParentID       string    `json:"parent_id,omitempty"`
-	RootID         string    `json:"root_id,omitempty"`
-	BotID          string    `json:"bot_id"`
-	GroupID        string    `json:"group_id,omitempty"`
-	Objective      string    `json:"objective"`
-	Acceptance     []string  `json:"acceptance,omitempty"`
-	Status         string    `json:"status"`
-	Priority       int       `json:"priority,omitempty"`
-	Attempts       int       `json:"attempts"`
-	Depth          int       `json:"depth"`
-	Chain          []string  `json:"chain,omitempty"` // bot ids from root to this task, for cycle checks
-	IdempotencyKey string    `json:"idempotency_key,omitempty"`
-	WorkerID       string    `json:"worker_id,omitempty"`
-	Host           string    `json:"host,omitempty"`
-	Model          string    `json:"model,omitempty"`
-	Result         string    `json:"result,omitempty"`
-	Error          string    `json:"error,omitempty"`
-	Artifacts      []string  `json:"artifacts,omitempty"`
-	Usage          *Usage    `json:"usage,omitempty"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID              string    `json:"id"`
+	ParentID        string    `json:"parent_id,omitempty"`
+	RootID          string    `json:"root_id,omitempty"`
+	BotID           string    `json:"bot_id"`
+	GroupID         string    `json:"group_id,omitempty"`
+	Objective       string    `json:"objective"`
+	Acceptance      []string  `json:"acceptance,omitempty"`
+	Status          string    `json:"status"`
+	Priority        int       `json:"priority,omitempty"`
+	Attempts        int       `json:"attempts"`
+	Depth           int       `json:"depth"`
+	Chain           []string  `json:"chain,omitempty"` // bot ids from root to this task, for cycle checks
+	IdempotencyKey  string    `json:"idempotency_key,omitempty"`
+	WorkerID        string    `json:"worker_id,omitempty"`
+	Host            string    `json:"host,omitempty"`
+	Model           string    `json:"model,omitempty"`
+	Result          string    `json:"result,omitempty"`
+	Error           string    `json:"error,omitempty"`
+	Artifacts       []string  `json:"artifacts,omitempty"`
+	Usage           *Usage    `json:"usage,omitempty"`
+	Source          string    `json:"source,omitempty"` // run|delegate|mention|review|inbox|race|schedule|group
+	Repo            string    `json:"repo,omitempty"`
+	BaseCommit      string    `json:"base_commit,omitempty"`
+	Branch          string    `json:"branch,omitempty"`
+	Worktree        string    `json:"worktree,omitempty"`
+	WorktreeRemoved bool      `json:"worktree_removed,omitempty"`
+	RaceID          string    `json:"race_id,omitempty"`
+	RaceOutcome     string    `json:"race_outcome,omitempty"` // winner|loser
+	DurationMS      int64     `json:"duration_ms,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 type Message struct {
@@ -84,8 +93,37 @@ type Message struct {
 	Body          string    `json:"body"`
 	CorrelationID string    `json:"correlation_id,omitempty"`
 	DedupKey      string    `json:"dedup_key,omitempty"`
-	Status        string    `json:"status"` // queued|delivered|read
+	Status        string    `json:"status"`           // queued|delivered|read
+	Source        string    `json:"source,omitempty"` // mention|delegate|direct|approval
 	CreatedAt     time.Time `json:"created_at"`
+}
+
+// InboxItem is a durable "needs you" entry (v0.2): approvals, questions,
+// failed/blocked tasks waiting on a human decision.
+type InboxItem struct {
+	ID         string    `json:"id"`
+	Kind       string    `json:"kind"` // approval|question|failed|blocked
+	TaskID     string    `json:"task_id,omitempty"`
+	MessageID  string    `json:"message_id,omitempty"`
+	BotID      string    `json:"bot_id,omitempty"`
+	Title      string    `json:"title"`
+	Body       string    `json:"body,omitempty"`
+	Status     string    `json:"status"` // open|approved|rejected|answered
+	Answer     string    `json:"answer,omitempty"`
+	SourceKey  string    `json:"source_key,omitempty"` // dedup key
+	CreatedAt  time.Time `json:"created_at"`
+	ResolvedAt time.Time `json:"resolved_at,omitempty"`
+}
+
+// Race is one agent-race group (v0.2): same objective, parallel Bots.
+type Race struct {
+	ID        string    `json:"id"`
+	Objective string    `json:"objective"`
+	BotIDs    []string  `json:"bot_ids"`
+	TaskIDs   []string  `json:"task_ids"`
+	Winner    string    `json:"winner,omitempty"`
+	Status    string    `json:"status"` // running|completed|picked
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Worker struct {
@@ -159,16 +197,18 @@ type State struct {
 	Executions []*Execution `json:"executions"`
 	Memories   []*Memory    `json:"memories"`
 	Registries []*Registry  `json:"registries"`
+	Inbox      []*InboxItem `json:"inbox,omitempty"`
+	Races      []*Race      `json:"races,omitempty"`
 }
 
 // Task state machine (spec section 11). Terminal: Completed, Cancelled.
 var transitions = map[string][]string{
 	"Draft":                {"Queued", "Cancelled"},
-	"Queued":               {"Ready", "Running", "Paused", "Cancelled"},
-	"Ready":                {"Running", "Paused", "Cancelled"},
+	"Queued":               {"Ready", "Running", "Paused", "WaitingForHuman", "Cancelled"},
+	"Ready":                {"Running", "Paused", "WaitingForHuman", "Cancelled"},
 	"Running":              {"WaitingForAgent", "WaitingForHuman", "WaitingForDependency", "Verifying", "Paused", "Completed", "Failed", "Cancelled"},
 	"WaitingForAgent":      {"Running", "Failed", "Cancelled"},
-	"WaitingForHuman":      {"Running", "Cancelled"},
+	"WaitingForHuman":      {"Running", "Queued", "Failed", "Cancelled"},
 	"WaitingForDependency": {"Ready", "Running", "Cancelled", "Failed"},
 	"Paused":               {"Queued", "Cancelled"},
 	"Verifying":            {"Completed", "Failed", "Running"},
