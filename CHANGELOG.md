@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — Bot creation wizard + Bot home page
+
+- ✨ Create-Bot wizard (web + `bot new` CLI): describe the job in plain
+  Chinese (example chips) → rule-based draft (name, avatar emoji/color,
+  tone 專業/親切/簡潔/幽默， SOUL purpose, skills/tools, thinking,
+  group suggestion, patrol/trigger/schedule suggestions default OFF)
+  → 3-5 adaptive big-button interview questions (skippable defaults,
+  answers written into SOUL preferences) → preview card exactly as it
+  will appear + editable prompt/soul + test-drive via the async job
+  path (DEMO-labeled) → create. Duplicate ids get a suggested suffix
+  (409 + one-click), clone existing Bot and start-from-template
+  included. Pi refinement is NOT wired (rules-only, stated in draft).
+- 🏠 Bot home four zones (web landing + `home`/`status` CLI):
+  🔔 needs-you (inbox approvals/questions/stuck + memory candidates),
+  ▶️ running (live job progress + avatar), ⏳ waiting
+  (queued/waiting-human/blocked/interrupted), 🗓️ planned
+  (schedules/triggers/patrols with next run), plus 今日建議， recent
+  completions, roster strip （忙碌/閒置/需要你）, current project and
+  health/AI-source banner. Inline approve/reject/answer/view-stream/
+  cancel/retry/open-bot; 5s polling; mobile single-column.
+- Avatar/personality: emoji+color+tone persisted in bot.yaml metadata,
+  tone synced into SOUL.md, shown on cards/home/chat, editable in the
+  wizard and via 🎨 頭像 on Bot cards; share packs carry them too.
+- APIs (token-protected): /api/bot-wizard/{draft,templates,create,
+  clone,from-template,test-drive,appearance}, /api/home,
+  /api/home/action. Docs: docs/bot-wizard-home.zh-TW.md.
+
 ## Unreleased — Bot growth pack （記憶＋主動巡視＋教一次就會）
 
 - Bot memory: per-Bot SOUL.md + MEMORY.md (one fact per line) + memory/

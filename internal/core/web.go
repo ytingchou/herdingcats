@@ -188,6 +188,14 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		ws.jobsAPI(w, r, path)
 		return
 	}
+	if path == "home" || strings.HasPrefix(path, "home/") {
+		ws.homeAPI(w, r, path)
+		return
+	}
+	if strings.HasPrefix(path, "bot-wizard/") {
+		ws.wizardAPI(w, r, path)
+		return
+	}
 	if strings.HasPrefix(path, "growth/") || path == "skills" || strings.HasPrefix(path, "skills/") ||
 		(strings.HasPrefix(path, "bots/") && strings.Contains(path, "/growth")) {
 		ws.growthAPI(w, r, path)
@@ -243,11 +251,11 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	case path == "bots" && r.Method == "GET":
 		bots, _ := LoadBots(a.store.Home)
 		type row struct {
-			ID, Name, Role, Description, Emoji, Trust string
+			ID, Name, Role, Description, Emoji, Color, Tone, Trust string
 		}
 		var rows []row
 		for _, b := range bots {
-			rows = append(rows, row{b.ID, b.Name, b.Role, b.Description, botEmoji(b.ID), a.trustLevel(b.ID)})
+			rows = append(rows, row{b.ID, b.Name, b.Role, b.Description, botEmojiFor(b), botColorFor(b), b.Tone, a.trustLevel(b.ID)})
 		}
 		writeJSON(w, 200, rows)
 	case path == "groups" && r.Method == "GET":

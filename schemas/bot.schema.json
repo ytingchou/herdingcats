@@ -14,7 +14,10 @@
         "name": {"type": "string"},
         "version": {"type": "string"},
         "description": {"type": "string"},
-        "tags": {"type": "array", "items": {"type": "string"}}
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "emoji": {"type": "string", "description": "Avatar emoji shown on cards/home/chat"},
+        "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "Avatar background color"},
+        "tone": {"enum": ["專業", "親切", "簡潔", "幽默"], "description": "Personality/tone, also written into SOUL.md"}
       }
     },
     "spec": {

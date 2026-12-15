@@ -37,6 +37,15 @@ herdingcats ask "overdue Jira issues?"
 herdingcats ask "weekly report"
 ```
 
+## ✨ Create your own Bot
+
+Click "✨ 建立新 Bot" on the home page and describe the job in plain
+Chinese (e.g. "幫我盯 Airflow 失敗"), answer a few big-button
+questions (skippable), preview, test-drive, create — no code needed.
+The home four zones (🔔 needs you / ▶️ running / ⏳ waiting /
+🗓️ planned) show the whole team at a glance with inline actions.
+See [bot-wizard-home.zh-TW.md](bot-wizard-home.zh-TW.md).
+
 ## Good to know
 
 - `herdingcats health` — is everything OK? Does anything need me?

@@ -65,6 +65,7 @@ func ParseBotYAML(data []byte, dir string) (*Bot, error) {
 		ID: getStr(meta, "id"), Name: getStr(meta, "name"),
 		Version: getStr(meta, "version"), Description: getStr(meta, "description"),
 		Tags: getStrSlice(meta, "tags"), Dir: dir, Raw: raw,
+		Emoji: getStr(meta, "emoji"), Color: getStr(meta, "color"), Tone: getStr(meta, "tone"),
 	}
 	if b.ID == "" {
 		return nil, fmt.Errorf("metadata.id is required")
@@ -222,6 +223,13 @@ func FindGroup(home, id string) (*Group, error) {
 
 // WriteBotFiles creates a bot directory from fields (wizard/clone/create).
 func WriteBotFiles(dir, id, name, role, desc string, skills []string, soul, agents string) error {
+	return WriteBotFilesAppearance(dir, id, name, role, desc, skills, soul, agents, "", "", "", "medium", "")
+}
+
+// WriteBotFilesAppearance is WriteBotFiles plus avatar/personality:
+// emoji+color+tone persist in bot.yaml metadata; thinking/model are the
+// wizard's suggestions ("inherit" model = follow the user's AI setup).
+func WriteBotFilesAppearance(dir, id, name, role, desc string, skills []string, soul, agents, emoji, color, tone, thinking, model string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -232,21 +240,37 @@ func WriteBotFiles(dir, id, name, role, desc string, skills []string, soul, agen
 	if sk == "" {
 		sk = "    - general\n"
 	}
+	if thinking == "" {
+		thinking = "medium"
+	}
+	if model == "" {
+		model = "inherit"
+	}
+	appearance := ""
+	if emoji != "" {
+		appearance += fmt.Sprintf("  emoji: %q\n", emoji)
+	}
+	if color != "" {
+		appearance += fmt.Sprintf("  color: %q\n", color)
+	}
+	if tone != "" {
+		appearance += fmt.Sprintf("  tone: %q\n", tone)
+	}
 	yaml := fmt.Sprintf(`apiVersion: herdingcats/v1
 kind: Bot
 
 metadata:
   id: %s
-  name: %s
+  name: %q
   version: 1.0.0
   description: %q
-
+%s
 spec:
-  role: %s
+  role: %q
   runtime:
     type: pi
-    model: inherit
-    thinking: medium
+    model: %s
+    thinking: %s
   instructions:
     soul: SOUL.md
     rules: AGENTS.md
@@ -270,7 +294,7 @@ spec:
     gitCommit: ask
     gitPush: ask
     externalWrite: ask
-`, id, name, desc, role, sk)
+`, id, name, desc, appearance, role, model, thinking, sk)
 	if err := os.WriteFile(filepath.Join(dir, "bot.yaml"), []byte(yaml), 0o644); err != nil {
 		return err
 	}

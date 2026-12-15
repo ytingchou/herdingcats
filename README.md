@@ -62,6 +62,17 @@ delegate work to another Bot without you copy-pasting between terminals.
   registry; no code required
 - **Plain-file definitions** — `bot.yaml` + `SOUL.md` + `AGENTS.md` +
   skills/examples, with schema validation and useful error messages
+- **✨ Bot creation wizard** — describe the job in plain Chinese
+  ("幫我盯 Airflow 失敗") → answer 3-5 big-button questions (skippable)
+  → preview card + test-drive an example task → create; or start from a
+  template / clone an existing Bot, with duplicate-id suggestions.
+  Avatar emoji + color + tone （專業/親切/簡潔/幽默） persist in
+  `bot.yaml` and SOUL.md. CLI: `herdingcats bot new "<description>"`.
+  See [docs/bot-wizard-home.zh-TW.md](docs/bot-wizard-home.zh-TW.md)
+- **🏠 Bot home, four zones** — 🔔 needs you / ▶️ running / ⏳ waiting /
+  🗓️ planned on one screen, inline approve/answer/retry/cancel,
+  auto-refresh every 5s, plus roster strip, daily suggestions and
+  recent completions. CLI: `herdingcats home` / `status`
 
 ### 🐈 Multi-agent collaboration
 - **Bot-to-Bot delegation** — a Bot hands a child task to another Bot,

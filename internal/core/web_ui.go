@@ -56,6 +56,24 @@ input[type=text],input[type=password],input[type=url]{width:100%;font-size:21px;
 .dropzone{border:3px dashed var(--accent);border-radius:18px;padding:22px;text-align:center;background:#fff;margin:12px 0}
 .card .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.card .row button{padding:10px 16px;min-height:48px;font-size:18px}
 pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-radius:12px;overflow:auto}
+.avatar{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none}
+.zones{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.zone{background:#fff;border:2px solid var(--line);border-radius:18px;padding:16px}
+.zone h3{margin:0 0 10px;font-size:21px}
+.zone .cnt{background:var(--accent);color:#fff;border-radius:999px;padding:0 12px;font-size:17px}
+.homecard{display:flex;gap:12px;border-top:1px solid var(--line);padding:12px 0}
+.homebody{flex:1;min-width:0}.homebody .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.homebody .row button{padding:10px 16px;min-height:48px;font-size:18px}
+#rosterStrip{display:flex;gap:10px;overflow-x:auto;padding:8px 0}
+.roster{display:flex;gap:8px;align-items:center;background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:16px;padding:8px 14px;text-align:left;flex:none}
+.roster small{color:var(--muted)}
+#homeBanner{font-size:19px;margin:10px 0}
+.optgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 18px}
+.optbtn{background:#fff;color:var(--ink);border:3px solid var(--line);border-radius:16px;padding:16px;text-align:left;font-size:19px;min-height:64px}
+.optbtn.on{border-color:var(--accent);background:#fff1e2}
+.chip.onchip{border-color:var(--accent);background:#fff1e2;font-weight:700}
+.colorbtn{width:52px;height:52px;border-radius:50%;border:3px solid var(--line);padding:0;min-height:52px}
+@media(max-width:760px){.zones{grid-template-columns:1fr}.optgrid{grid-template-columns:1fr}}
 @media(max-width:640px){body{font-size:18px}h1{font-size:28px}textarea{font-size:20px}.bubble{max-width:95%}}
 </style>
 </head>
@@ -114,6 +132,17 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button onclick="sendAsk()">送出 ➤</button>
 <div class="hint">Enter 送出（中文選字時不會誤送），Shift+Enter 換行。可以拖放檔案或直接貼上圖片。</div>
 </div>
+<div id="homeBanner"></div>
+<h2>Bot 團隊狀態</h2>
+<div id="rosterStrip"><span class="hint">載入中…</span></div>
+<div class="zones">
+<div class="zone"><h3>🔔 需要你決定 <span class="cnt" id="cntNeeds">0</span></h3><div id="zoneNeeds"><div class="hint">載入中…</div></div></div>
+<div class="zone"><h3>▶️ 進行中 <span class="cnt" id="cntRunning">0</span></h3><div id="zoneRunning"><div class="hint">載入中…</div></div></div>
+<div class="zone"><h3>⏳ 等待中 <span class="cnt" id="cntWaiting">0</span></h3><div id="zoneWaiting"><div class="hint">載入中…</div></div></div>
+<div class="zone"><h3>🗓️ 已規劃 <span class="cnt" id="cntPlanned">0</span></h3><div id="zonePlanned"><div class="hint">載入中…</div></div></div>
+</div>
+<h2>✅ 最近完成</h2>
+<div id="recentDone"><div class="hint">載入中…</div></div>
 <h2>🌅 今日建議</h2>
 <div class="hint">Bot 團隊會主動巡視（只看不動），發現值得處理的事就列在這裡，你點頭才做。</div>
 <div id="briefingList"><div class="item">巡視中…</div></div>
@@ -122,6 +151,7 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <div class="hint">任務成功後按「存成技能」，下次同類的事一鍵重做，也可以分享給同事。</div>
 <div id="skillList"><div class="item">還沒有技能。</div></div>
 <h2>Bot 團隊（點一位直接聊）</h2>
+<button class="green" onclick="openWizard()" style="margin-bottom:14px">✨ 建立新 Bot（用中文描述就好）</button>
 <div class="cards" id="bots"></div>
 <h2>團隊群組</h2>
 <div class="cards" id="groups"></div>
@@ -258,17 +288,18 @@ function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&
 function show(v){['home','chat','inbox','tasks','projects','triggers','settings'].forEach(function(x){
  document.getElementById('view-'+x).style.display=(x===v?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
- if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 function loadHealth(){api('health').then(function(h){var el=document.getElementById('health');
  if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
  else{el.className='';el.textContent='✅ 一切正常，Bot 團隊待命中（'+h.bots+' 位）'}})}
 function loadBots(){api('bots').then(function(bots){botsCache=bots;
  document.getElementById('bots').innerHTML=bots.map(function(b){
-  return '<div class="card"><div class="emoji">'+b.Emoji+'</div><div class="name">'+esc(b.Name)+'</div><div class="job">'+esc(b.Description||b.Role)+'</div>'+
+  return '<div class="card">'+avatarHTML(b.Emoji,b.Color,56)+'<div class="name">'+esc(b.Name)+(b.Tone?' <small>· '+esc(b.Tone)+'</small>':'')+'</div><div class="job">'+esc(b.Description||b.Role)+'</div>'+
   '<div class="row"><button onclick="openChat(\''+b.ID+'\',\''+esc(b.Name)+'\')">💬 聊聊</button>'+
   '<button class="secondary" onclick="shareBots([\''+b.ID+'\'],\'\')">📤 分享</button>'+
   '<button class="secondary" onclick="openBotGrowth(\''+b.ID+'\')">🧠 個性與記憶</button>'+
+  '<button class="secondary" onclick="openAppearance(\''+b.ID+'\',\''+esc(b.Name)+'\',\''+b.Emoji+'\',\''+(b.Color||'#ffe3cc')+'\',\''+(b.Tone||'')+'\')">🎨 頭像</button>'+
   '<label style="align-self:center"><input type="checkbox" class="sharePick" value="'+b.ID+'"> 勾選</label></div></div>'}).join('')});
  api('groups').then(function(gs){document.getElementById('groups').innerHTML=(gs||[]).map(function(g){
   return '<div class="card"><div class="emoji">👥</div><div class="name">'+esc(g.name)+'</div><div class="job">'+esc((g.members||[]).join('、'))+'</div>'+
@@ -822,8 +853,195 @@ function shareSkillUI(id){api('bot-share/export',{method:'POST',body:JSON.string
  '<button class="secondary" onclick="closeModal()">關閉</button>';
  document.getElementById('shareModal').style.display='flex'})}
 
-loadHealth();loadBots();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();
+
+// ---- Bot 首頁四區 + 建立 Bot 精靈 ----
+var homeTimer=null;
+function avatarHTML(emoji,color,size){return '<span class="avatar" style="background:'+esc(color||'#ffe3cc')+';width:'+(size||44)+'px;height:'+(size||44)+'px;font-size:'+Math.round((size||44)*0.55)+'px">'+esc(emoji||'🤖')+'</span>'}
+function homeCard(c){
+ var acts='';
+ (c.actions||[]).forEach(function(act){
+  if(act==='approve'&&c.kind==='inbox')acts+='<button class="green" onclick="homeInbox(\''+c.id+'\',\'approve\')">✅ 核准</button>';
+  else if(act==='reject'&&c.kind==='inbox')acts+='<button class="secondary" onclick="homeInbox(\''+c.id+'\',\'reject\')">✖ 拒絕</button>';
+  else if(act==='answer'&&c.kind==='inbox')acts+='<button class="secondary" onclick="homeAnswer(\''+c.id+'\')">💬 回答</button>';
+  else if(act==='approve'&&c.kind==='candidate')acts+='<button class="green" onclick="candAct(\''+c.id+'\',\'approve\');setTimeout(loadHome,400)">✅ 記住</button>';
+  else if(act==='reject'&&c.kind==='candidate')acts+='<button class="secondary" onclick="candAct(\''+c.id+'\',\'reject\');setTimeout(loadHome,400)">✖ 不要記</button>';
+  else if(act==='view'&&c.job_id)acts+='<button onclick="homeViewJob(\''+c.job_id+'\')">👀 看進度</button>';
+  else if(act==='view'&&c.task_id)acts+='<button class="secondary" onclick="show(\'tasks\');taskDetail(\''+c.task_id+'\')">👀 看任務</button>';
+  else if(act==='cancel'&&c.job_id)acts+='<button class="secondary" onclick="homeJobAct(\''+c.job_id+'\',\'cancel\')">🛑 中止</button>';
+  else if(act==='cancel'&&c.task_id)acts+='<button class="secondary" onclick="homeTaskAct(\''+c.task_id+'\',\'cancel\')">🛑 取消</button>';
+  else if(act==='retry'&&c.job_id)acts+='<button class="green" onclick="homeJobAct(\''+c.job_id+'\',\'retry\')">🔁 重試</button>';
+  else if(act==='retry'&&c.task_id)acts+='<button class="green" onclick="homeTaskAct(\''+c.task_id+'\',\'retry\')">🔁 重試</button>';
+  else if(act==='open-bot'&&c.bot_id)acts+='<button class="secondary" onclick="openChat(\''+c.bot_id+'\',\''+esc(c.bot_name||c.bot_id)+'\')">💬 找它聊聊</button>';
+ });
+ var meta=[c.bot_name,c.status_zh,c.progress,c.next_run_zh].filter(Boolean).join(' · ');
+ return '<div class="homecard">'+avatarHTML(c.emoji,c.color,44)+'<div class="homebody"><b>'+esc(c.title)+'</b>'+
+  (meta?'<div class="hint">'+esc(meta)+'</div>':'')+
+  (c.body?'<div>'+esc(c.body)+'</div>':'')+
+  (acts?'<div class="row">'+acts+'</div>':'')+'</div></div>'}
+function renderZone(id,cards,empty){
+ document.getElementById(id).innerHTML=(cards&&cards.length)?cards.map(homeCard).join(''):'<div class="hint">'+empty+'</div>'}
+function loadHome(){api('home').then(function(h){
+ if(!h||h.error)return;
+ document.getElementById('homeBanner').textContent=(h.health&&h.health.banner)||'';
+ document.getElementById('cntNeeds').textContent=h.counts.needs_you;
+ document.getElementById('cntRunning').textContent=h.counts.running;
+ document.getElementById('cntWaiting').textContent=h.counts.waiting;
+ document.getElementById('cntPlanned').textContent=h.counts.planned;
+ renderZone('zoneNeeds',h.needs_you,'✅ 沒有需要你決定的事，安心喝杯茶。');
+ renderZone('zoneRunning',h.running,'目前沒有 Bot 在忙。在上面打一句話派工吧。');
+ renderZone('zoneWaiting',h.waiting,'沒有排隊或卡住的任務。');
+ renderZone('zonePlanned',h.planned,'還沒有排程、巡邏或觸發器。建立 Bot 時可以一起規劃（預設停用）。');
+ document.getElementById('recentDone').innerHTML=(h.recent_done&&h.recent_done.length)?h.recent_done.map(homeCard).join(''):'<div class="hint">還沒有完成的任務，第一件完成後會出現在這裡。</div>';
+ document.getElementById('rosterStrip').innerHTML=(h.bots||[]).map(function(b){
+  var dot=b.state==='busy'?'🟠 忙碌中':(b.state==='needs-you'?'🔴 需要你':'🟢 閒置');
+  return '<button class="roster" onclick="openChat(\''+b.id+'\',\''+esc(b.name)+'\')" title="'+esc(b.detail||'')+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
+ var tab=document.getElementById('tab-inbox');
+ if(tab)tab.textContent=h.counts.needs_you>0?('🔔 需要你（'+h.counts.needs_you+'）'):'🔔 需要你';
+}).catch(function(){})}
+function homeInbox(id,act){api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
+ toast(r.error?'❌ '+esc(r.error):'✅ 處理好了');loadHome();loadHealth();loadInbox()})}
+function homeAnswer(id){var t=prompt('你的回答：');if(!t)return;
+ api('inbox/'+id+'/answer',{method:'POST',body:JSON.stringify({answer:t})}).then(function(r){
+ toast(r.error?'❌ '+esc(r.error):'✅ 已回答，Bot 繼續工作');loadHome();loadHealth()})}
+function homeViewJob(id){show('chat');addBubble('👀 看這個工作的進度…','me');followJob({id:id},'')}
+function homeJobAct(id,act){api('jobs/'+id+'/action',{method:'POST',body:JSON.stringify({action:act})}).then(function(r){
+ if(r.error){toast('❌ '+esc(r.error));return}
+ if(act==='retry'&&r.job){show('chat');followJob(r.job,'')}
+ else toast('✅ 已送出');setTimeout(loadHome,600)})}
+function homeTaskAct(id,act){api('home/action',{method:'POST',body:JSON.stringify({kind:'task',id:id,action:act})}).then(function(r){
+ if(r.error){toast('❌ '+esc(r.error));return}
+ toast('✅ '+esc(r.message||'好了'));
+ if(r.job){show('chat');followJob(r.job,'')}
+ setTimeout(loadHome,600)})}
+
+// ---- 建立 Bot 精靈 ----
+var wizDraft=null,wizAnswers={},wizStep=1;
+function openWizard(){wizDraft=null;wizAnswers={};wizStep=1;
+ api('bot-wizard/templates').then(function(r){
+  var chips=(r.chips||[]).map(function(c){return '<button class="chip" onclick="wizChip(this)">'+esc(c)+'</button>'}).join('');
+  var tpl=(r.templates||[]).map(function(b){return '<button class="chip" onclick="wizFromTemplate(\''+b.ID+'\',\''+esc(b.Name)+'\')">'+esc(b.Emoji)+' '+esc(b.Name)+'</button>'}).join('');
+  var mine=(r.bots||[]).map(function(b){return '<button class="chip" onclick="wizFromTemplate(\''+b.ID+'\',\''+esc(b.Name)+'\')">'+esc(b.Emoji)+' '+esc(b.Name)+'（複製）</button>'}).join('');
+  openModal('<h2>✨ 建立新 Bot</h2><div class="hint">第 1 步，共 3 步：用中文描述工作就好，不用寫程式。</div>'+
+   '<label style="font-weight:700">想請這位 Bot 做什麼？</label>'+
+   '<textarea id="wizDesc" placeholder="例如：幫我盯 Airflow 有沒有失敗的 DAG，失敗先通知我"></textarea>'+
+   '<div class="chips">'+chips+'</div>'+
+   '<button class="green" style="width:100%" onclick="wizDraftGen()">下一步：回答幾個問題 ➤</button>'+
+   '<h3>或從範本 / 複製現有 Bot 開始</h3><div class="chips">'+tpl+mine+'</div>'+
+   '<button class="secondary" onclick="closeModal()">取消</button>');
+  var el=document.getElementById('wizDesc');el.focus();
+  imeSafeEnter(el,function(){wizDraftGen()});
+ })}
+function wizChip(btn){document.getElementById('wizDesc').value=btn.textContent;document.getElementById('wizDesc').focus()}
+function wizDraftGen(){var desc=document.getElementById('wizDesc').value.trim();
+ if(!desc){toast('先描述一下工作，例如「幫我盯 Airflow 失敗」');return}
+ api('bot-wizard/draft',{method:'POST',body:JSON.stringify({description:desc})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  wizDraft=r.draft;wizAnswers={};wizStep=2;wizRenderQuestions()})}
+function wizRenderQuestions(){var d=wizDraft;
+ var qs=d.questions.map(function(q){
+  var opts=q.options.map(function(o){
+   var sel=(wizAnswers[q.id]||q.default)===o.value;
+   return '<button class="optbtn'+(sel?' on':'')+'" onclick="wizPick(\''+q.id+'\',\''+o.value+'\',this)"><b>'+esc(o.label)+'</b>'+(o.desc?'<br><small>'+esc(o.desc)+'</small>':'')+'</button>'}).join('');
+  return '<div class="wizq"><div style="font-weight:700;font-size:21px">'+esc(q.question)+'</div>'+(q.why?'<div class="hint">'+esc(q.why)+'</div>':'')+'<div class="optgrid">'+opts+'</div></div>'}).join('');
+ openModal('<h2>'+esc(d.emoji)+' '+esc(d.name)+'（'+esc(d.intent_label)+'）</h2>'+
+  '<div class="hint">第 2 步，共 3 步：點大按鈕回答就好，全部可以跳過用預設。</div>'+
+  '<div class="item">'+esc(d.purpose)+'</div>'+qs+
+  '<div class="chips"><button class="green" onclick="wizPreview()">下一步：預覽 ➤</button>'+
+  '<button class="secondary" onclick="wizPreview()">⏭️ 全部跳過用預設</button>'+
+  '<button class="secondary" onclick="openWizard()">↩️ 重新描述</button></div>')}
+function wizPick(qid,val,btn){wizAnswers[qid]=val;
+ var grid=btn.parentNode;Array.prototype.forEach.call(grid.children,function(b){b.className='optbtn'});
+ btn.className='optbtn on'}
+function wizCollect(){var d=wizDraft;if(!d)return d;
+ var g=function(id){var el=document.getElementById(id);return el?el.value.trim():''};
+ if(document.getElementById('wizName')){d.name=g('wizName')||d.name;d.id=g('wizId')||d.id;
+  d.soul=document.getElementById('wizSoul').value;d.purpose=g('wizPurpose')||d.purpose}
+ d.answers=wizAnswers;return d}
+function wizPreview(){wizCollect();var d=wizDraft;wizStep=3;
+ var avatars=d.avatar_choices.map(function(e){return '<button class="chip'+(e===d.emoji?' onchip':'')+'" style="font-size:26px" onclick="wizSetEmoji(\''+e+'\',this)">'+e+'</button>'}).join('');
+ var colors=d.color_choices.map(function(c){return '<button class="colorbtn'+(c===d.color?' oncolor':'')+'" style="background:'+c+'" onclick="wizSetColor(\''+c+'\',this)" aria-label="顏色"></button>'}).join('');
+ var tones=d.tone_choices.map(function(t){return '<button class="chip'+(t===d.tone?' onchip':'')+'" onclick="wizSetTone(\''+t+'\',this)">'+t+'</button>'}).join('');
+ var auto='';
+ if(d.patrol)auto+='<div>🗓️ '+esc(d.patrol.description)+'</div>';
+ if(d.trigger)auto+='<div>🗓️ '+esc(d.trigger.description)+'</div>';
+ openModal('<h2>👀 預覽：它之後就長這樣</h2><div class="hint">第 3 步，共 3 步：可以改名字、頭像、個性，試跑看看再建立。</div>'+
+  '<div class="card" style="margin:12px 0"><span id="wizAvatar">'+avatarHTML(d.emoji,d.color,56)+'</span>'+
+  '<div class="name" id="wizCardName">'+esc(d.name)+'</div><div class="job">'+esc(d.purpose)+'</div>'+
+  '<div class="hint">語氣 '+esc(d.tone)+' · 思考深度 '+esc(d.thinking)+' · 技能 '+esc((d.skills||[]).join('、'))+(d.group_name?' · 適合加入 '+esc(d.group_name):'')+'</div>'+auto+'</div>'+
+  (d.duplicate?'<div class="warn">⚠️ 代號 '+esc(d.id)+' 已被使用，建議改用 <b>'+esc(d.suggested_id)+'</b>（下面已幫你填好，也可以自己改）。</div>':'')+
+  '<label>名字</label><input type="text" id="wizName" value="'+esc(d.name)+'" oninput="document.getElementById(\'wizCardName\').textContent=this.value">'+
+  '<label>代號（英文小寫，建立後用來 @ 它）</label><input type="text" id="wizId" value="'+esc(d.duplicate?d.suggested_id:d.id)+'">'+
+  '<label>職責一句話</label><input type="text" id="wizPurpose" value="'+esc(d.purpose)+'">'+
+  '<label>頭像</label><div class="chips">'+avatars+'</div>'+
+  '<label>頭像底色</label><div class="chips">'+colors+'</div>'+
+  '<label>說話風格</label><div class="chips">'+tones+'</div>'+
+  '<label>個性與職責（SOUL，可以直接改）</label><textarea id="wizSoul" style="min-height:150px;font-size:17px">'+esc(d.soul)+'</textarea>'+
+  '<label>範例任務（試跑用）</label><input type="text" id="wizExample" value="'+esc((d.examples||[])[0]||'')+'">'+
+  '<label style="font-weight:400"><input type="checkbox" id="wizAuto" checked> 一起建立建議的排程/巡邏（預設停用，你啟用才跑）</label>'+
+  '<div class="chips"><button onclick="wizTestDrive()">🧪 試跑範例任務</button>'+
+  '<button class="green" onclick="wizCreate(\'\')">✅ 建立這位 Bot</button>'+
+  '<button class="secondary" onclick="wizRenderQuestions()">↩️ 上一步</button></div>'+
+  '<div id="wizResult"></div>')}
+function wizSetEmoji(e,btn){wizDraft.emoji=e;document.getElementById('wizAvatar').innerHTML=avatarHTML(e,wizDraft.color,56)}
+function wizSetColor(c,btn){wizDraft.color=c;document.getElementById('wizAvatar').innerHTML=avatarHTML(wizDraft.emoji,c,56)}
+function wizSetTone(t,btn){wizDraft.tone=t;wizAnswers.tone=t;
+ Array.prototype.forEach.call(btn.parentNode.children,function(b){b.className='chip'});btn.className='chip onchip'}
+function wizTestDrive(){var d=wizCollect();var task=document.getElementById('wizExample').value.trim();
+ api('bot-wizard/test-drive',{method:'POST',body:JSON.stringify({draft:d,task:task})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  closeModal();show('chat');addBubble('🧪 試跑「'+d.name+'」：'+task,'me');
+  if(r.demo)addBubble('（練習模式 DEMO：示範流程，不花 token）','bot');
+  followJob(r.job,'')})}
+function wizCreate(mode){var d=wizCollect();
+ var auto=document.getElementById('wizAuto');
+ api('bot-wizard/create',{method:'POST',body:JSON.stringify({draft:d,mode:mode,with_automation:!!(auto&&auto.checked)})}).then(function(r){
+  if(r.duplicate){document.getElementById('wizResult').innerHTML='<div class="warn">⚠️ '+esc(r.error)+'</div>'+
+   '<div class="chips"><button class="green" onclick="wizUseSuggested(\''+r.suggested_id+'\')">用 '+esc(r.suggested_id)+' 建立</button></div>';return}
+  if(r.error){toast('❌ '+esc(r.error));return}
+  closeModal();loadBots();loadHome();loadHealth();
+  toast(esc(r.message)+((r.automation&&r.automation.length)?' '+esc(r.automation.join('；')):'')+
+   '<button onclick="openChat(\''+r.bot.id+'\',\''+esc(r.bot.name)+'\')">💬 跟它聊聊</button>')})}
+function wizUseSuggested(id){document.getElementById('wizId').value=id;wizCreate('')}
+function wizFromTemplate(srcId,srcName){
+ openModal('<h2>✨ 從「'+esc(srcName)+'」開始</h2><div class="hint">複製一位現有 Bot，改名字和頭像就是你的了。</div>'+
+  '<label>新名字</label><input type="text" id="cloneName" value="'+esc(srcName)+'（我的版）">'+
+  '<label>代號（英文小寫，留空自動產生）</label><input type="text" id="cloneId" placeholder="例如 my-reviewer">'+
+  '<label>頭像 emoji</label><input type="text" id="cloneEmoji" placeholder="🦊">'+
+  '<label>說話風格</label><div class="chips" id="cloneTones">'+
+  ['專業','親切','簡潔','幽默'].map(function(t){return '<button class="chip" onclick="wizCloneTone=\''+t+'\';Array.prototype.forEach.call(this.parentNode.children,function(b){b.className=\'chip\'});this.className=\'chip onchip\'">'+t+'</button>'}).join('')+'</div>'+
+  '<div class="chips"><button class="green" onclick="wizClone(\''+srcId+'\',\'\')">✅ 建立</button>'+
+  '<button class="secondary" onclick="openWizard()">↩️ 回精靈</button></div><div id="wizResult"></div>')}
+var wizCloneTone='';
+function wizClone(srcId,mode){
+ var body={source_id:srcId,new_id:document.getElementById('cloneId').value.trim(),
+  name:document.getElementById('cloneName').value.trim(),
+  emoji:document.getElementById('cloneEmoji').value.trim(),tone:wizCloneTone,mode:mode};
+ api('bot-wizard/clone',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  if(r.duplicate){document.getElementById('wizResult').innerHTML='<div class="warn">⚠️ '+esc(r.error)+'</div>'+
+   '<div class="chips"><button class="green" onclick="document.getElementById(\'cloneId\').value=\''+r.suggested_id+'\';wizClone(\''+srcId+'\',\'\')">用 '+esc(r.suggested_id)+' 建立</button></div>';return}
+  if(r.error){toast('❌ '+esc(r.error));return}
+  closeModal();loadBots();loadHome();toast(esc(r.message)+'<button onclick="openChat(\''+r.bot.id+'\',\''+esc(r.bot.name)+'\')">💬 跟它聊聊</button>')})}
+function openAppearance(id,name,emoji,color,tone){
+ var emojis=['🐱','🤖','🦊','🦉','🐰','🐢','🌟','🔍','📰','⏰','🧪','🎨'];
+ var colors=['#ffe3cc','#d9f2e3','#dbeafe','#f3e8ff','#ffe4e6','#fef3c7','#e0e7ff','#dcfce7'];
+ window._appSel={emoji:emoji,color:color,tone:tone||'親切'};
+ openModal('<h2>🎨 '+esc(name)+' 的頭像與個性</h2>'+
+  '<div id="appPreview">'+avatarHTML(emoji,color,64)+'</div>'+
+  '<label>頭像</label><div class="chips">'+emojis.map(function(e){return '<button class="chip" style="font-size:26px" onclick="appPick(\'emoji\',\''+e+'\')">'+e+'</button>'}).join('')+'</div>'+
+  '<label>底色</label><div class="chips">'+colors.map(function(c){return '<button class="colorbtn" style="background:'+c+'" onclick="appPick(\'color\',\''+c+'\')"></button>'}).join('')+'</div>'+
+  '<label>說話風格</label><div class="chips">'+['專業','親切','簡潔','幽默'].map(function(t){return '<button class="chip'+(t===window._appSel.tone?' onchip':'')+'" onclick="appPick(\'tone\',\''+t+'\')">'+t+'</button>'}).join('')+'</div>'+
+  '<div class="chips"><button class="green" onclick="saveAppearance(\''+id+'\')">💾 儲存</button>'+
+  '<button class="secondary" onclick="closeModal()">取消</button></div>')}
+function appPick(k,v){window._appSel[k]=v;
+ document.getElementById('appPreview').innerHTML=avatarHTML(window._appSel.emoji,window._appSel.color,64)}
+function saveAppearance(id){var s=window._appSel;
+ api('bot-wizard/appearance',{method:'POST',body:JSON.stringify({bot_id:id,emoji:s.emoji,color:s.color,tone:s.tone})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  closeModal();loadBots();loadHome();toast('🎨 頭像與個性已更新')})}
+
+loadHealth();loadBots();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadHome();
 setInterval(loadHealth,15000);
+setInterval(function(){if(document.getElementById('view-home').style.display!=='none')loadHome()},5000);
 </script>
 </body>
 </html>

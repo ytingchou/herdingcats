@@ -80,6 +80,17 @@ More: [docs/for-colleagues.md](docs/for-colleagues.md) · [繁體中文](QUICKST
 
 **Project binding + triggers**: bind a folder (`herdingcats project add <path>` or the web 📁 tab) and Bots work there automatically (worktree by default for code changes, conventions injected). Triggers (file/schedule/Jira/git/webhook) dispatch Bots automatically with cooldown, daily caps, dry-run and loop protection; they run while the web UI or `herdingcats watch` is open. See [docs/projects-triggers.zh-TW.md](docs/projects-triggers.zh-TW.md).
 
+## ✨ Create your own Bot + 🏠 home four zones
+
+- Click "✨ 建立新 Bot" (Create Bot) on the home page: describe the job
+  in plain Chinese (or tap an example), answer a few big-button
+  questions (skippable), preview the card, test-drive, done. Templates
+  and cloning work too. CLI: `herdingcats bot new "幫我盯 Airflow 失敗"`.
+- The home page shows four zones at a glance: 🔔 needs you (approve /
+  answer inline), ▶️ running, ⏳ waiting, 🗓️ planned (schedules /
+  patrols / triggers, disabled until you enable them), refreshed every
+  5 seconds. CLI: `herdingcats home`.
+
 ## Bots that learn
 
 - Home shows 今日建議 (daily suggestions): Bots look around read-only and propose; nothing runs until you approve.

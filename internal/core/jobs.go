@@ -712,7 +712,7 @@ func (a *app) resolveAskTarget(path string, req askRequest) (bot *Bot, groupID, 
 
 func jobView(j *Job) map[string]any {
 	return map[string]any{
-		"id": j.ID, "task_id": j.TaskID, "bot": j.BotID, "group": j.GroupID,
+		"id": j.ID, "task_id": j.TaskID, "bot": j.BotID, "bot_id": j.BotID, "group": j.GroupID,
 		"label": j.Label, "objective": j.Objective, "status": j.Status,
 		"partial_text": j.PartialText, "last_progress": j.LastProgress,
 		"stuck_level": j.StuckLevel, "parent_job_id": j.ParentJobID,

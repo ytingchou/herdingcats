@@ -5,6 +5,23 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Bot creation wizard + Bot home page: web 3-step wizard (zh-TW free-text
+  describe + example chips -> rule-based draft: name/avatar emoji+color/
+  tone 專業/親切/簡潔/幽默/SOUL/skills/tools/thinking/group/patrol+
+  trigger suggestions default OFF -> 3-5 adaptive big-button interview,
+  skippable defaults written into SOUL preferences -> preview card +
+  editable soul + test-drive via async job path, DEMO-labeled) with
+  duplicate-id 409+suggested suffix, clone + from-template; CLI
+  `bot new` interactive/--yes. Home four zones （需要你決定/進行中/
+  等待中/已規劃） web landing with 5s polling, inline approve/reject/
+  answer/view-stream/cancel/retry/open-bot, 今日建議， recent
+  completions, roster strip, project + AI-source banner, mobile
+  single-column; CLI `home`/`status` text zones (+--json). Avatar
+  emoji/color/tone persisted in bot.yaml metadata, tone synced to
+  SOUL.md, shown on cards/home, editable via wizard + 🎨 頭像， carried
+  in share packs. 80 tests pass; draft is rules-only (Pi refinement
+  NOT wired — no structured-draft runtime hook exists), live
+  Pi/Windows unverified.
 - Bot growth pack: per-Bot SOUL.md/MEMORY.md/memory topics visible+editable
   (web 個性與記憶 + CLI bot memory/soul/feedback), rules-based candidate
   extraction from completed tasks + feedback (pending confirmation default,
@@ -15,7 +32,7 @@ unverified by construction, never simulated.
   approve creates gated task, dismissal learning, daily schedule + quiet
   hours. Teach-once skills from successful tasks (draft/edit/approve,
   SKILL.md, attach, ask matching, run+inputs, stats, version history,
-  sanitized share/import). 71 tests pass; live Pi/Jira/Windows unverified.
+  sanitized share/import). (growth pack landed at 71 tests); live Pi/Jira/Windows unverified.
 - Project binding + triggers: project add/list/use/pin/note/default,
   web header selector + projects tab, git/stack/README/AGENTS detection,
   cwd + worktree-default + truncated/redacted conventions injection,
@@ -67,7 +84,7 @@ unverified by construction, never simulated.
   HERDINGCATS_BELL), agent race (parallel goroutines, per-racer
   worktrees, comparison table, pick winner/losers). Tested in
   internal/core/v02_test.go against temp Git repos + DEMO runtime.
-- CLI surface: init/doctor/version/status/tui; bot list/show/create
+- CLI surface: init/doctor/version/home/status/tui; bot new/list/show/create
   (wizard+flags+from-description)/clone/validate/export/import/remove/
   install; group list/show/create/chat; chat/run; delegate; message
   list/send; task list/show/cancel/retry/fork/logs; worker list; host
@@ -102,7 +119,7 @@ unverified by construction, never simulated.
 
 ## Partially implemented
 - TUI: line-command dashboard, not full Bubble Tea UI (stdlib constraint).
-- Bot creation from description: local template generation, not Pi-assisted.
+- Bot creation from description: rule-based wizard draft, not Pi-assisted (no structured-draft Pi hook; draft states this).
 - Group install from registry: manual copy + per-bot install.
 - Weekly report: HerdingCats tasks + Git evidence; Pi/OpenCode activity
   adapters not yet (formats must be discovered from installed versions).
@@ -122,7 +139,7 @@ unverified by construction, never simulated.
 ## Not implemented
 - SQLite storage (JSON store by decision D1), full Bubble Tea TUI,
   per-Bot concurrency enforcement, Jira writes, artifact manager UI,
-  web dashboard, OS service installation for daemon, sandbox isolation
+  OS service installation for daemon, sandbox isolation
   (not claimed), provider capability discovery beyond Pi detection.
 
 - v0.3 partials: trust propose-only is prompt-level + workflow gate, not

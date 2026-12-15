@@ -24,6 +24,9 @@ type Bot struct {
 	Version            string            `json:"version,omitempty"`
 	Description        string            `json:"description,omitempty"`
 	Role               string            `json:"role,omitempty"`
+	Emoji              string            `json:"emoji,omitempty"` // avatar, persisted in bot.yaml metadata
+	Color              string            `json:"color,omitempty"` // avatar background color (#rrggbb)
+	Tone               string            `json:"tone,omitempty"`  // 專業|親切|簡潔|幽默, also written into SOUL.md
 	Tags               []string          `json:"tags,omitempty"`
 	Model              string            `json:"model,omitempty"`
 	Models             []string          `json:"models,omitempty"` // cheap->expensive routing list

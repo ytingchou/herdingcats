@@ -13,13 +13,15 @@ import (
 
 func (a *app) cmdBot(args []string) error {
 	if len(args) == 0 {
-		return usageErr("bot list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback")
+		return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback")
 	}
 	pos, flags := parseArgs(args[1:])
 	if handled, err := a.cmdBotGrowth(args[0], pos, flags); handled {
 		return err
 	}
 	switch args[0] {
+	case "new":
+		return a.cmdBotNew(pos, flags)
 	case "list":
 		bots, errs := LoadBots(a.store.Home)
 		for _, e := range errs {
@@ -30,7 +32,7 @@ func (a *app) cmdBot(args []string) error {
 			return nil
 		}
 		for _, b := range bots {
-			a.printf("%-24s %-28s model=%s skills=%s", b.ID, b.Name, b.Model, strings.Join(b.Skills, ","))
+			a.printf("%s %-24s %-28s model=%s skills=%s", botEmojiFor(b), b.ID, b.Name, b.Model, strings.Join(b.Skills, ","))
 		}
 		a.printf("(%d bots)", len(bots))
 		return nil
@@ -46,7 +48,10 @@ func (a *app) cmdBot(args []string) error {
 			a.printJSON(b)
 			return nil
 		}
-		a.printf("%s (%s) v%s", b.Name, b.ID, b.Version)
+		a.printf("%s %s (%s) v%s", botEmojiFor(b), b.Name, b.ID, b.Version)
+		if b.Tone != "" || b.Color != "" {
+			a.printf("avatar: %s color=%s tone=%s", botEmojiFor(b), botColorFor(b), b.Tone)
+		}
 		a.printf("%s", b.Description)
 		a.printf("role=%s model=%s thinking=%s maxConcurrency=%d maxDelegationDepth=%d", b.Role, b.Model, b.Thinking, b.MaxConcurrency, b.MaxDelegationDepth)
 		a.printf("skills: %s", strings.Join(b.Skills, ", "))
@@ -172,7 +177,7 @@ func (a *app) cmdBot(args []string) error {
 		}
 		return a.botInstall(pos[0])
 	}
-	return usageErr("bot list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback")
+	return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback")
 }
 
 func zipDir(src, dest string) error {
@@ -377,6 +382,8 @@ func (a *app) cmdGroup(args []string) error {
 	}
 	pos, flags := parseArgs(args[1:])
 	switch args[0] {
+	case "new":
+		return a.cmdBotNew(pos, flags)
 	case "list":
 		groups, errs := LoadGroups(a.store.Home)
 		for _, e := range errs {

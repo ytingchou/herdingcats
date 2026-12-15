@@ -39,6 +39,7 @@ var boolFlags = map[string]bool{
 	"use-pi-default": true, "refresh": true,
 	"code": true, "all-custom": true, "create": true, "update": true, "stream": true, "no-stream": true,
 	"no-worktree": true, "no-project": true, "enable": true, "current": true, "pin": true, "include-memory": true,
+	"suffix": true, "automation": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -74,10 +75,12 @@ Getting started:
   setup --use-existing-pi [--provider X --model Y] | setup show | setup remove --yes
   doctor                   Check Git, Herdr, Pi, SSH capabilities (never fakes success)
   version                  Print version
-  status                   Bots, groups, tasks, workers summary
+  home                     首頁四區：需要你決定/進行中/等待中/已規劃（--json 亦可）
+  status                   同 home 四區 + Bots/任務摘要
   tui                      Terminal dashboard (keyboard, non-fullscreen safe)
 
 Bots:
+  bot new ["用中文描述工作"] [--yes] [--suffix] [--automation]  建立 Bot 精靈（訪談+預覽）
   bot list|show <id>|create|clone <src> <dst>|validate <id|path>
   bot export <id> <dest.zip|dir>|import <path>|remove <id> --yes|install <registry>/<bot>
   bot share <id>[,<id>...] [--out file] [--code] [--author "name"] [--yes]
@@ -297,7 +300,7 @@ func (a *app) dispatch(cmd string, args []string) error {
 	case "quickstart":
 		return a.cmdQuickstart(args)
 	case "home":
-		return a.cmdHome()
+		return a.cmdHomeDashboard()
 	case "open":
 		return a.cmdOpen(args)
 	case "host":
@@ -371,7 +374,8 @@ func (a *app) cmdStatus() error {
 			"tasks": len(a.store.State.Tasks), "tasks_by_status": byStatus,
 			"workers": len(a.store.State.Workers), "hosts": len(a.store.State.Hosts),
 			"schedules": len(a.store.State.Schedules), "messages": len(a.store.State.Messages),
-			"inbox_open": a.openInboxCount(), "races": len(a.store.State.Races)})
+			"inbox_open": a.openInboxCount(), "races": len(a.store.State.Races),
+			"dashboard": a.buildHome()})
 		return nil
 	}
 	a.printf("Home: %s", a.store.Home)
@@ -380,6 +384,7 @@ func (a *app) cmdStatus() error {
 	if n := a.openInboxCount(); n > 0 {
 		a.printf("Inbox: %d item(s) need you — herdingcats inbox list", n)
 	}
+	a.printHomeZones(a.buildHome())
 	return nil
 }
 

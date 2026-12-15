@@ -68,6 +68,9 @@ type SharedBot struct {
 	Version            string            `json:"version,omitempty"`
 	Description        string            `json:"description,omitempty"`
 	Role               string            `json:"role,omitempty"`
+	Emoji              string            `json:"emoji,omitempty"`
+	Color              string            `json:"color,omitempty"`
+	Tone               string            `json:"tone,omitempty"`
 	Tags               []string          `json:"tags,omitempty"`
 	Model              SharedModel       `json:"model,omitempty"`
 	Skills             []string          `json:"skills,omitempty"`
@@ -521,7 +524,7 @@ func (a *app) buildSharePackOpts(botIDs []string, groupID, author string, includ
 			Memory: sharedMemory,
 			ID:     b.ID, Name: s.clean(b.ID+".name", b.Name),
 			Version: b.Version, Description: s.clean(b.ID+".description", b.Description),
-			Role: s.clean(b.ID+".role", b.Role), Tags: s.cleanSlice(b.ID+".tags", b.Tags),
+			Role: s.clean(b.ID+".role", b.Role), Emoji: b.Emoji, Color: b.Color, Tone: b.Tone, Tags: s.cleanSlice(b.ID+".tags", b.Tags),
 			Model:              SharedModel{Provider: provider, Model: model, Models: models, Thinking: thinking},
 			Skills:             s.cleanSlice(b.ID+".skills", b.Skills),
 			Capabilities:       s.cleanSlice(b.ID+".capabilities", b.Capabilities),
@@ -1075,6 +1078,15 @@ func writeSharedBot(dir string, sb SharedBot, targetID string, preserveRaw map[s
 		y.WriteString("  version: " + yamlQuote(sb.Version) + "\n")
 	}
 	y.WriteString("  description: " + yamlQuote(sb.Description) + "\n")
+	if sb.Emoji != "" {
+		y.WriteString("  emoji: " + yamlQuote(sb.Emoji) + "\n")
+	}
+	if sb.Color != "" {
+		y.WriteString("  color: " + yamlQuote(sb.Color) + "\n")
+	}
+	if sb.Tone != "" {
+		y.WriteString("  tone: " + yamlQuote(sb.Tone) + "\n")
+	}
 	if len(sb.Tags) > 0 {
 		y.WriteString("  tags:\n")
 		for _, t := range sb.Tags {

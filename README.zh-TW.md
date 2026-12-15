@@ -56,6 +56,16 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
   從 Git registry 安裝；不用寫程式
 - **純檔案定義** — `bot.yaml` + `SOUL.md` + `AGENTS.md` + skills／範例，
   含 schema 驗證與清楚的錯誤訊息
+- **✨ 建立 Bot 精靈** — 用中文描述工作（「幫我盯 Airflow 失敗」）→
+  回答 3–5 個大按鈕問題（可跳過）→ 預覽卡片、試跑範例任務 → 建立；
+  也能從範本／複製現有 Bot 開始，代號重複會建議新代號。頭像 emoji＋
+  底色＋語氣（專業／親切／簡潔／幽默）存在 `bot.yaml` 並寫進 SOUL。
+  CLI：`herdingcats bot new "用中文描述工作"`。詳見
+  [docs/bot-wizard-home.zh-TW.md](docs/bot-wizard-home.zh-TW.md)
+- **🏠 Bot 首頁四區** — 🔔 需要你決定／▶️ 進行中／⏳ 等待中／
+  🗓️ 已規劃，一眼看完、卡片上直接核准／回答／重試／取消，
+  每 5 秒自動更新；另有團隊狀態列、今日建議、最近完成。
+  CLI：`herdingcats home`／`status`
 
 ### 🐈 多代理協作
 - **Bot 間委派** — Bot 把子任務交給另一個 Bot，對方需要時才啟動；

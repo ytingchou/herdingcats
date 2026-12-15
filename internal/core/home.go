@@ -1,0 +1,553 @@
+package core
+
+// Bot home page （首頁四區）: one screen that answers "what needs me, what's
+// running, what's waiting, what's planned" — aggregated from inbox, jobs,
+// tasks, memory candidates, suggestions, schedules, triggers and patrols.
+// The web UI polls /api/home every 5s; CLI `home`/`status` print the same
+// four zones as text. Inline actions reuse existing APIs (inbox, jobs,
+// growth) plus /api/home/action for task cancel/retry.
+
+import (
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+)
+
+type HomeCard struct {
+	Kind       string    `json:"kind"` // inbox|stuck|candidate|suggestion|job|task|schedule|trigger|patrol
+	ID         string    `json:"id"`
+	Title      string    `json:"title"`
+	Body       string    `json:"body,omitempty"`
+	BotID      string    `json:"bot_id,omitempty"`
+	BotName    string    `json:"bot_name,omitempty"`
+	Emoji      string    `json:"emoji,omitempty"`
+	Color      string    `json:"color,omitempty"`
+	Status     string    `json:"status,omitempty"`
+	StatusZh   string    `json:"status_zh,omitempty"`
+	TaskID     string    `json:"task_id,omitempty"`
+	JobID      string    `json:"job_id,omitempty"`
+	Progress   string    `json:"progress,omitempty"`
+	NextRun    time.Time `json:"next_run,omitempty"`
+	NextRunZh  string    `json:"next_run_zh,omitempty"`
+	Enabled    bool      `json:"enabled,omitempty"`
+	Actions    []string  `json:"actions,omitempty"` // approve|reject|answer|view|cancel|retry|open-bot|dismiss|snooze
+	UpdatedAt  time.Time `json:"updated_at,omitempty"`
+	ElapsedSec int       `json:"elapsed_seconds,omitempty"`
+}
+
+type HomeBot struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Emoji   string `json:"emoji"`
+	Color   string `json:"color"`
+	Tone    string `json:"tone,omitempty"`
+	State   string `json:"state"` // busy|idle|needs-you
+	StateZh string `json:"state_zh"`
+	Detail  string `json:"detail,omitempty"`
+}
+
+type HomeData struct {
+	NeedsYou    []HomeCard     `json:"needs_you"` // 🔔 需要你決定
+	Running     []HomeCard     `json:"running"`   // ▶️ 進行中
+	Waiting     []HomeCard     `json:"waiting"`   // ⏳ 等待中
+	Planned     []HomeCard     `json:"planned"`   // 🗓️ 已規劃
+	Counts      map[string]int `json:"counts"`
+	Suggestions []HomeCard     `json:"suggestions"` // 🌅 今日建議 (also in needs-you? no: separate)
+	RecentDone  []HomeCard     `json:"recent_done"`
+	Bots        []HomeBot      `json:"bots"`
+	Project     string         `json:"project,omitempty"`
+	ProjectID   string         `json:"project_id,omitempty"`
+	Health      map[string]any `json:"health"`
+	GeneratedAt time.Time      `json:"generated_at"`
+}
+
+func nextRunZh(t time.Time, enabled bool) string {
+	if !enabled {
+		return "已停用（啟用後才跑）"
+	}
+	if t.IsZero() {
+		return "下次時間未定"
+	}
+	loc, _ := LoadTZ("Asia/Taipei")
+	if loc != nil {
+		t = t.In(loc)
+	}
+	return "下次：" + t.Format("01/02 15:04")
+}
+
+// buildHome aggregates the four zones. Caller holds a.mu (or single-threaded
+// CLI). lookAround is NOT called here (it writes suggestions + scans git);
+// 今日建議 shows already-known open suggestions — the briefing endpoint
+// refreshes them. This keeps 5s polling cheap and side-effect-light.
+func (a *app) buildHome() *HomeData {
+	a.syncInbox()
+	bots, _ := LoadBots(a.store.Home)
+	botByID := map[string]*Bot{}
+	for _, b := range bots {
+		botByID[b.ID] = b
+	}
+	card := func(c HomeCard) HomeCard {
+		if b := botByID[c.BotID]; b != nil {
+			c.BotName = b.Name
+			c.Emoji = botEmojiFor(b)
+			c.Color = botColorFor(b)
+		} else if c.Emoji == "" {
+			c.Emoji = "🤖"
+			c.Color = "#ffe3cc"
+		}
+		return c
+	}
+	h := &HomeData{GeneratedAt: time.Now(), Counts: map[string]int{}}
+	needsBot := map[string]bool{}
+	busyBot := map[string]string{}
+
+	// 🔔 需要你決定： inbox approvals/questions/stuck/failed + memory candidates.
+	// Suggestions live in their own 今日建議 strip (not double-counted here),
+	// but a suggestion count is surfaced in health.
+	for _, it := range a.store.State.Inbox {
+		if it.Status != "open" {
+			continue
+		}
+		actions := []string{"approve", "reject", "answer"}
+		if it.Kind == "stuck" {
+			actions = []string{"view", "answer", "reject"}
+		}
+		h.NeedsYou = append(h.NeedsYou, card(HomeCard{
+			Kind: "inbox", ID: it.ID, Title: inboxTitleZh(it), Body: truncate(it.Body, 300),
+			BotID: it.BotID, TaskID: it.TaskID, Status: it.Kind, StatusZh: inboxKindZh(it.Kind),
+			Actions: actions, UpdatedAt: it.CreatedAt,
+		}))
+		if it.BotID != "" {
+			needsBot[it.BotID] = true
+		}
+	}
+	for _, c := range a.pendingCandidates("") {
+		h.NeedsYou = append(h.NeedsYou, card(HomeCard{
+			Kind: "candidate", ID: c.ID, Title: "🧠 Bot 想記住這件事",
+			Body: c.Fact, BotID: c.BotID, TaskID: c.TaskID, Status: "pending",
+			StatusZh: "待確認記憶", Actions: []string{"approve", "reject"}, UpdatedAt: c.CreatedAt,
+		}))
+		if c.BotID != "" {
+			needsBot[c.BotID] = true
+		}
+	}
+	sort.SliceStable(h.NeedsYou, func(i, j int) bool { return h.NeedsYou[i].UpdatedAt.After(h.NeedsYou[j].UpdatedAt) })
+
+	// ▶️ 進行中： running jobs first (live progress), then running tasks
+	// without a job. ⏳ 等待中： queued/waiting/blocked tasks + interrupted jobs.
+	jobTaskIDs := map[string]bool{}
+	for _, j := range a.store.State.Jobs {
+		switch j.Status {
+		case "running":
+			jobTaskIDs[j.TaskID] = true
+			h.Running = append(h.Running, card(HomeCard{
+				Kind: "job", ID: j.ID, JobID: j.ID, TaskID: j.TaskID,
+				Title: truncateRunes(j.Objective, 60), BotID: j.BotID,
+				Status: j.Status, StatusZh: "工作中", Progress: j.LastProgress,
+				Actions: []string{"view", "cancel"}, UpdatedAt: j.UpdatedAt,
+				ElapsedSec: int(time.Since(j.StartedAt).Seconds()),
+			}))
+			busyBot[j.BotID] = truncateRunes(j.Objective, 40)
+		case "interrupted", "error":
+			h.Waiting = append(h.Waiting, card(HomeCard{
+				Kind: "job", ID: j.ID, JobID: j.ID, TaskID: j.TaskID,
+				Title: truncateRunes(j.Objective, 60), BotID: j.BotID,
+				Body: j.Error, Status: j.Status,
+				StatusZh: map[string]string{"interrupted": "被中斷", "error": "出錯了"}[j.Status],
+				Actions:  []string{"view", "retry"}, UpdatedAt: j.UpdatedAt,
+			}))
+		}
+	}
+	for _, t := range a.store.State.Tasks {
+		switch t.Status {
+		case "Running", "Verifying":
+			if jobTaskIDs[t.ID] {
+				continue
+			}
+			h.Running = append(h.Running, card(HomeCard{
+				Kind: "task", ID: t.ID, TaskID: t.ID, Title: truncateRunes(t.Objective, 60),
+				BotID: t.BotID, Status: t.Status, StatusZh: statusZh(t.Status),
+				Actions: []string{"view", "cancel"}, UpdatedAt: t.UpdatedAt,
+			}))
+			busyBot[t.BotID] = truncateRunes(t.Objective, 40)
+		case "Queued", "Ready", "Paused", "WaitingForDependency", "WaitingForAgent":
+			h.Waiting = append(h.Waiting, card(HomeCard{
+				Kind: "task", ID: t.ID, TaskID: t.ID, Title: truncateRunes(t.Objective, 60),
+				BotID: t.BotID, Status: t.Status, StatusZh: waitingZh(t.Status),
+				Actions: []string{"view", "cancel"}, UpdatedAt: t.UpdatedAt,
+			}))
+		case "WaitingForHuman":
+			// Already in 🔔 via inbox sync; also list under ⏳ only if no
+			// open inbox item points at it (avoid double cards).
+			found := false
+			for _, c := range h.NeedsYou {
+				if c.TaskID == t.ID {
+					found = true
+				}
+			}
+			if !found {
+				h.Waiting = append(h.Waiting, card(HomeCard{
+					Kind: "task", ID: t.ID, TaskID: t.ID, Title: truncateRunes(t.Objective, 60),
+					BotID: t.BotID, Status: t.Status, StatusZh: "等你核准",
+					Actions: []string{"view"}, UpdatedAt: t.UpdatedAt,
+				}))
+			}
+		case "Failed":
+			// Failed tasks surface in 🔔 via inbox; keep a retry card in
+			// ⏳ only when inbox item already resolved.
+			found := false
+			for _, c := range h.NeedsYou {
+				if c.TaskID == t.ID {
+					found = true
+				}
+			}
+			if !found {
+				h.Waiting = append(h.Waiting, card(HomeCard{
+					Kind: "task", ID: t.ID, TaskID: t.ID, Title: truncateRunes(t.Objective, 60),
+					BotID: t.BotID, Body: truncate(t.Error, 200), Status: t.Status,
+					StatusZh: "失敗，可重試", Actions: []string{"view", "retry"}, UpdatedAt: t.UpdatedAt,
+				}))
+			}
+		}
+	}
+	sort.SliceStable(h.Waiting, func(i, j int) bool { return h.Waiting[i].UpdatedAt.After(h.Waiting[j].UpdatedAt) })
+
+	// 🗓️ 已規劃： schedules + triggers + patrols (enabled first, by next run).
+	for _, s := range a.store.State.Schedules {
+		h.Planned = append(h.Planned, card(HomeCard{
+			Kind: "schedule", ID: s.ID, Title: s.Name, Body: truncateRunes(s.Prompt, 80),
+			BotID: s.BotID, Status: s.Cron, Enabled: s.Enabled,
+			NextRun: s.NextRun, NextRunZh: nextRunZh(s.NextRun, s.Enabled),
+			Actions: []string{"open-bot"}, UpdatedAt: s.CreatedAt,
+		}))
+	}
+	for _, tr := range a.store.State.Triggers {
+		h.Planned = append(h.Planned, card(HomeCard{
+			Kind: "trigger", ID: tr.ID, Title: tr.Name,
+			Body:  firstNonEmpty(tr.LastError, truncateRunes(tr.Prompt, 80)),
+			BotID: tr.BotID, Status: tr.Type, Enabled: tr.Enabled,
+			NextRun: tr.NextRun, NextRunZh: triggerNextZh(tr),
+			Actions: []string{"open-bot"}, UpdatedAt: tr.CreatedAt,
+		}))
+	}
+	for _, p := range a.store.State.Patrols {
+		h.Planned = append(h.Planned, card(HomeCard{
+			Kind: "patrol", ID: p.ID, Title: p.Name, Body: "巡邏：" + p.Check,
+			BotID: p.BotID, Status: p.Check, Enabled: p.Enabled,
+			NextRun: p.NextRun, NextRunZh: nextRunZh(p.NextRun, p.Enabled),
+			Actions: []string{"open-bot"}, UpdatedAt: p.CreatedAt,
+		}))
+	}
+	sort.SliceStable(h.Planned, func(i, j int) bool {
+		if h.Planned[i].Enabled != h.Planned[j].Enabled {
+			return h.Planned[i].Enabled
+		}
+		return h.Planned[i].NextRun.Before(h.Planned[j].NextRun)
+	})
+
+	// 🌅 今日建議 (open suggestions, priority order, top 5)
+	var sugg []*Suggestion
+	for _, s := range a.store.State.Suggestions {
+		if s.Status == "open" {
+			sugg = append(sugg, s)
+		}
+	}
+	sort.SliceStable(sugg, func(i, j int) bool { return sugg[i].Priority > sugg[j].Priority })
+	for _, s := range sugg {
+		if len(h.Suggestions) >= 5 {
+			break
+		}
+		h.Suggestions = append(h.Suggestions, card(HomeCard{
+			Kind: "suggestion", ID: s.ID, Title: s.Title, Body: s.Why,
+			BotID: s.BotID, Status: s.Kind, StatusZh: "今日建議",
+			Actions: []string{"approve", "snooze", "dismiss"}, UpdatedAt: s.CreatedAt,
+		}))
+	}
+
+	// Recent completions (newest 5 completed tasks)
+	var done []*Task
+	for _, t := range a.store.State.Tasks {
+		if t.Status == "Completed" {
+			done = append(done, t)
+		}
+	}
+	sort.SliceStable(done, func(i, j int) bool { return done[i].UpdatedAt.After(done[j].UpdatedAt) })
+	for _, t := range done {
+		if len(h.RecentDone) >= 5 {
+			break
+		}
+		h.RecentDone = append(h.RecentDone, card(HomeCard{
+			Kind: "task", ID: t.ID, TaskID: t.ID, Title: truncateRunes(t.Objective, 60),
+			BotID: t.BotID, Status: t.Status, StatusZh: "完成",
+			Actions: []string{"view", "open-bot"}, UpdatedAt: t.UpdatedAt,
+		}))
+	}
+
+	// Bot roster strip
+	for _, b := range bots {
+		hb := HomeBot{ID: b.ID, Name: b.Name, Emoji: botEmojiFor(b), Color: botColorFor(b),
+			Tone: b.Tone, State: "idle", StateZh: "閒置"}
+		if detail, busy := busyBot[b.ID]; busy {
+			hb.State, hb.StateZh, hb.Detail = "busy", "忙碌中", detail
+		}
+		if needsBot[b.ID] {
+			hb.State, hb.StateZh = "needs-you", "需要你"
+		}
+		h.Bots = append(h.Bots, hb)
+	}
+
+	if p := a.currentProject(); p != nil {
+		h.Project, h.ProjectID = p.Name, p.ID
+	}
+	failed := 0
+	for _, t := range a.store.State.Tasks {
+		if t.Status == "Failed" {
+			failed++
+		}
+	}
+	demo := !(PiCapability().Installed && a.aiConfigured())
+	h.Health = map[string]any{
+		"ok": len(h.NeedsYou) == 0 && failed == 0, "failed": failed,
+		"pi": PiCapability().Installed, "herdr": HerdrCapability().Installed,
+		"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(), "demo": demo,
+		"bots":   len(bots),
+		"banner": homeBanner(demo, a.aiSource(), len(h.NeedsYou)),
+	}
+	h.Counts = map[string]int{
+		"needs_you": len(h.NeedsYou), "running": len(h.Running),
+		"waiting": len(h.Waiting), "planned": len(h.Planned),
+		"suggestions": len(sugg), "recent_done": len(h.RecentDone), "bots": len(bots),
+	}
+	// nil slices -> empty arrays in JSON
+	if h.NeedsYou == nil {
+		h.NeedsYou = []HomeCard{}
+	}
+	if h.Running == nil {
+		h.Running = []HomeCard{}
+	}
+	if h.Waiting == nil {
+		h.Waiting = []HomeCard{}
+	}
+	if h.Planned == nil {
+		h.Planned = []HomeCard{}
+	}
+	if h.Suggestions == nil {
+		h.Suggestions = []HomeCard{}
+	}
+	if h.RecentDone == nil {
+		h.RecentDone = []HomeCard{}
+	}
+	if h.Bots == nil {
+		h.Bots = []HomeBot{}
+	}
+	return h
+}
+
+func homeBanner(demo bool, source string, needs int) string {
+	if needs > 0 {
+		return fmt.Sprintf("🔔 有 %d 件事需要你決定", needs)
+	}
+	if demo {
+		return "ℹ️ 練習模式（DEMO）：Bot 會示範流程，還不會真的改檔案。到「設定」連上 AI 就能啟用真的 Bot。"
+	}
+	switch source {
+	case "existing-pi":
+		return "✅ 已連上你現有的 Pi 設定，Bot 團隊待命中"
+	case "litellm":
+		return "✅ 已連上公司 AI（LiteLLM），Bot 團隊待命中"
+	}
+	return "✅ Bot 團隊待命中"
+}
+
+func inboxKindZh(kind string) string {
+	switch kind {
+	case "approval":
+		return "等你核准"
+	case "question":
+		return "Bot 在問你"
+	case "stuck":
+		return "可能卡住了"
+	case "failed":
+		return "任務失敗"
+	case "budget":
+		return "預算守門"
+	case "blocked":
+		return "被擋住了"
+	}
+	return kind
+}
+
+func inboxTitleZh(it *InboxItem) string {
+	// Stored titles are partly English (legacy); prefix kind in zh-TW.
+	return inboxKindZh(it.Kind) + "：" + truncateRunes(it.Title, 60)
+}
+
+func waitingZh(status string) string {
+	switch status {
+	case "Queued", "Ready":
+		return "排隊中"
+	case "Paused":
+		return "已暫停"
+	case "WaitingForDependency":
+		return "等其他任務"
+	case "WaitingForAgent":
+		return "等其他 Bot"
+	}
+	return statusZh(status)
+}
+
+func triggerNextZh(tr *Trigger) string {
+	if !tr.Enabled {
+		return "已停用（啟用後才跑）"
+	}
+	if tr.Type == "schedule" && !tr.NextRun.IsZero() {
+		return nextRunZh(tr.NextRun, true)
+	}
+	return "條件發生就跑（" + tr.Type + "）"
+}
+
+// ---------- Web API ----------
+
+func (ws *webServer) homeAPI(w http.ResponseWriter, r *http.Request, path string) {
+	a := ws.app
+	rest := strings.Trim(strings.TrimPrefix(path, "home"), "/")
+	switch {
+	case rest == "" && r.Method == "GET":
+		a.mu.Lock()
+		h := a.buildHome()
+		a.mu.Unlock()
+		writeJSON(w, 200, h)
+	case rest == "action" && r.Method == "POST":
+		// Inline card actions that don't already have an endpoint:
+		// task cancel / retry. Inbox, candidate, suggestion and job
+		// actions reuse /api/inbox, /api/growth/*, /api/jobs/*/action.
+		var body struct {
+			Kind   string `json:"kind"` // task|job
+			ID     string `json:"id"`
+			Action string `json:"action"` // cancel|retry
+		}
+		decodeBody(r, &body)
+		if body.Kind == "job" {
+			next, err := a.jobAction(body.ID, body.Action, "", "")
+			if err != nil {
+				writeJSON(w, 400, map[string]any{"error": err.Error()})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "job": jobView(next)})
+			return
+		}
+		a.mu.Lock()
+		t := a.store.FindTask(body.ID)
+		if t == nil {
+			a.mu.Unlock()
+			writeJSON(w, 404, map[string]any{"error": "找不到這個任務"})
+			return
+		}
+		switch body.Action {
+		case "cancel":
+			if err := a.store.Transition(t, "Cancelled"); err != nil {
+				a.mu.Unlock()
+				writeJSON(w, 400, map[string]any{"error": "這個任務現在不能取消（" + statusZh(t.Status) + "）"})
+				return
+			}
+			a.store.Audit("task.cancel.home", t.ID)
+			a.store.Save()
+			a.mu.Unlock()
+			writeJSON(w, 200, map[string]any{"ok": true, "message": "已取消這個任務"})
+		case "retry":
+			if t.Status != "Failed" && t.Status != "Cancelled" {
+				a.mu.Unlock()
+				writeJSON(w, 400, map[string]any{"error": "只有失敗或已取消的任務能重試"})
+				return
+			}
+			bot, err := FindBot(a.store.Home, t.BotID)
+			if err != nil {
+				a.mu.Unlock()
+				writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
+				return
+			}
+			objective, groupID := t.Objective, t.GroupID
+			a.mu.Unlock()
+			job, err := a.startJob(bot, objective, groupID, bot.Name,
+				execOptions{source: "home-retry", route: "cheap-first", useCurrentProject: true}, "")
+			if err != nil {
+				writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "job": jobView(job), "message": "🔁 已重新派工"})
+		default:
+			a.mu.Unlock()
+			writeJSON(w, 400, map[string]any{"error": "不認識的動作：" + body.Action})
+		}
+	default:
+		writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})
+	}
+}
+
+// ---------- CLI: home / status four zones ----------
+
+func (a *app) printHomeZones(h *HomeData) {
+	zone := func(title, empty string, cards []HomeCard) {
+		a.printf("")
+		a.printf("%s（%d）", title, len(cards))
+		if len(cards) == 0 {
+			a.printf("  %s", empty)
+			return
+		}
+		for _, c := range cards {
+			line := fmt.Sprintf("  %s %s", c.Emoji, c.Title)
+			if c.BotName != "" {
+				line += " — " + c.BotName
+			}
+			if c.StatusZh != "" {
+				line += " [" + c.StatusZh + "]"
+			}
+			if c.Progress != "" {
+				line += " " + c.Progress
+			}
+			if c.NextRunZh != "" {
+				line += " · " + c.NextRunZh
+			}
+			a.printf("%s", line)
+		}
+	}
+	if banner, _ := h.Health["banner"].(string); banner != "" {
+		a.printf("%s", banner)
+	}
+	if h.Project != "" {
+		a.printf("📁 目前專案：%s", h.Project)
+	}
+	zone("🔔 需要你決定", "✅ 沒有需要你決定的事，安心。", h.NeedsYou)
+	zone("▶️ 進行中", "目前沒有 Bot 在忙。派工：herdingcats ask \"你想做的事\"", h.Running)
+	zone("⏳ 等待中", "沒有排隊或卡住的任務。", h.Waiting)
+	zone("🗓️ 已規劃", "還沒有排程/巡邏/觸發器。建立 Bot 時可以一起規劃（預設停用）。", h.Planned)
+	if len(h.Suggestions) > 0 {
+		zone("🌅 今日建議", "", h.Suggestions)
+	}
+	if len(h.RecentDone) > 0 {
+		zone("✅ 最近完成", "", h.RecentDone)
+	}
+	a.printf("")
+	var roster []string
+	for _, b := range h.Bots {
+		roster = append(roster, fmt.Sprintf("%s %s（%s）", b.Emoji, b.Name, b.StateZh))
+	}
+	a.printf("Bot 團隊：%s", strings.Join(roster, "、"))
+	a.printf("建立新 Bot：herdingcats bot new \"用中文描述工作\"　·　網頁首頁：herdingcats open")
+}
+
+// cmdHomeDashboard is `herdingcats home`: the four-zone text dashboard.
+// (Bare `herdingcats` keeps the friendly interactive home screen.)
+func (a *app) cmdHomeDashboard() error {
+	a.ensureDefaults()
+	h := a.buildHome()
+	if a.json {
+		a.printJSON(h)
+		return nil
+	}
+	a.printf("🐱 HerdingCats 首頁")
+	a.printHomeZones(h)
+	return nil
+}

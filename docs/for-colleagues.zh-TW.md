@@ -37,6 +37,14 @@ herdingcats ask "產生週報"
 
 綁定專案資料夾後不用每次交代路徑；觸發器讓 Bot 在檔案變更、Jira 新票、Git 新 commit 或排程時間自動做事。詳見 [projects-triggers.zh-TW.md](projects-triggers.zh-TW.md)。
 
+## ✨ 建立自己的 Bot
+
+首頁按「✨ 建立新 Bot」，用中文說你想請它做什麼（例如「幫我盯
+Airflow 失敗」「每週五整理週報」），回答幾個大按鈕問題（可跳過），
+預覽、試跑、建立——不用寫程式。首頁四區（🔔 需要你決定／▶️ 進行中／
+⏳ 等待中／🗓️ 已規劃）讓你一眼看完團隊狀態，卡片上直接處理。
+詳見 [bot-wizard-home.zh-TW.md](bot-wizard-home.zh-TW.md)。
+
 ## 好用的小事
 
 - `herdingcats health` — 一切正常嗎？有沒有需要我處理的？
