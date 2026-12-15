@@ -641,8 +641,8 @@ func (a *app) cmdQuickstart(args []string) error {
 	_, flags := parseArgs(args)
 	a.ensureDefaults()
 	a.printf("🐱 %s", pick("HerdingCats 快速上手（開箱即用）", "HerdingCats quick start (out of the box)"))
-	a.printf("1️⃣ %s", pick("雙擊資料夾裡的 start.bat（Windows）或桌面「HerdingCats 貓咪團隊」；Linux/macOS 執行 ./start.sh",
-		"Double-click start.bat (Windows) or the desktop shortcut; on Linux/macOS run ./start.sh"))
+	a.printf("1️⃣ %s", pick("雙擊 start.bat（Windows）或 HerdingCats.desktop（Linux），或桌面「HerdingCats 貓咪團隊」；macOS 執行 sh start.sh",
+		"Double-click start.bat (Windows) or HerdingCats.desktop (Linux), or the desktop shortcut; macOS: sh start.sh"))
 	a.printf("2️⃣ %s", pick("瀏覽器會打開貓咪團隊介面：先點你的工作（前端/Java/Python/資料/PM/全團隊）",
 		"The browser opens the Bot team UI: pick your job preset first"))
 	a.printf("3️⃣ %s", pick("點一個範例，或用中文打你想請 Bot 幫忙的事，按送出。需要你核准時點按鈕就好。",

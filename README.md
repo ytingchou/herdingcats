@@ -24,7 +24,7 @@ Your own AI Bot team — local-first, Git-native, built on
 ## 🚀 Start in 3 steps (no Bot management)
 
 ```sh
-# 1. double-click start.bat in the folder (Windows; Linux/macOS: ./start.sh)
+# 1. double-click start.bat (Windows) or HerdingCats.desktop (Linux); macOS: sh start.sh
 #    first run assembles automatically, then it just opens the browser UI
 # 2. pick your job (Frontend/Java/Python/Data/PM/Full team) — setup is automatic
 # 3. type what you want in Chinese or English — e.g. 幫我修登入逾時的 bug

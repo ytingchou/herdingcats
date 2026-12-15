@@ -34,14 +34,51 @@ func newToken() string {
 }
 
 func openBrowser(url string) error {
+	var name string
+	var args []string
 	switch runtime.GOOS {
 	case "windows":
-		return exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", url}
 	case "darwin":
-		return exec.Command("open", url).Start()
+		name, args = "open", []string{url}
 	default:
-		return exec.Command("xdg-open", url).Start()
+		name, args = "xdg-open", []string{url}
 	}
+	if _, err := exec.LookPath(name); err != nil {
+		return fmt.Errorf("找不到 %s：這台電腦可能沒有圖形介面或瀏覽器", name)
+	}
+	return exec.Command(name, args...).Start()
+}
+
+// shouldOpenBrowser: --no-browser flag or HERDINGCATS_NO_BROWSER=1
+// (headless / SSH Linux) means print the URL only.
+func shouldOpenBrowser(flags map[string]string) bool {
+	if flags["no-browser"] == "true" {
+		return false
+	}
+	return os.Getenv("HERDINGCATS_NO_BROWSER") != "1"
+}
+
+func isSSHSession() bool {
+	return os.Getenv("SSH_CONNECTION") != "" || os.Getenv("SSH_TTY") != ""
+}
+
+// copyToClipboard best-effort via wl-copy/xclip/xsel/pbcopy; false if none.
+func copyToClipboard(text string) bool {
+	for _, c := range [][]string{
+		{"wl-copy"}, {"xclip", "-selection", "clipboard"}, {"xsel", "--clipboard", "--input"}, {"pbcopy"},
+	} {
+		path, err := exec.LookPath(c[0])
+		if err != nil {
+			continue
+		}
+		cmd := exec.Command(path, c[1:]...)
+		cmd.Stdin = strings.NewReader(text)
+		if cmd.Run() == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *app) cmdOpen(args []string) error {
@@ -69,12 +106,24 @@ func (a *app) cmdOpen(args []string) error {
 	url := fmt.Sprintf("http://%s:%d/?token=%s", displayHost, actualPort, token)
 	ws := &webServer{app: a, token: token}
 	srv := &http.Server{Handler: ws.handler(), ReadHeaderTimeout: 10 * time.Second}
-	a.printf("🐱 HerdingCats 網頁介面：%s", url)
+	a.printf("🐱 HerdingCats 網頁介面已準備好：")
+	a.printf("   👉 %s", url)
 	a.printf("（只在本機開啟，關閉這個視窗或按 Ctrl+C 就停止）")
-	if flags["no-browser"] != "true" {
+	if isSSHSession() {
+		a.printf("💡 你是透過 SSH 連進來的：瀏覽器在你自己的電腦上，所以請先在自己電腦開一個新終端機執行：")
+		a.printf("   ssh -L %d:127.0.0.1:%d <你的帳號>@<這台主機>", actualPort, actualPort)
+		a.printf("   然後把上面的連結貼到自己電腦的瀏覽器（連結不要分享給別人）。")
+	}
+	if shouldOpenBrowser(flags) {
 		if err := openBrowser(url); err != nil {
-			a.printf("自動開瀏覽器失敗，請手動複製上面的連結到瀏覽器。")
+			if copyToClipboard(url) {
+				a.printf("自動開瀏覽器失敗（%v）。連結已複製到剪貼簿，貼到瀏覽器就好。", err)
+			} else {
+				a.printf("自動開瀏覽器失敗（%v）。請手動複製上面的連結到瀏覽器。", err)
+			}
 		}
+	} else {
+		a.printf("（HERDINGCATS_NO_BROWSER / --no-browser：只印連結，不自動開瀏覽器）")
 	}
 	return srv.Serve(ln)
 }

@@ -2,7 +2,14 @@
 
 You don't need to manage Bots. You just ask.
 
-## Easiest: double-click (Windows)
+## Easiest: double-click (Windows and Linux alike)
+
+Windows: double-click `start.bat`. Linux: double-click
+`HerdingCats.desktop` (first time may need right-click → "Allow
+Launching"; or run `sh start.sh`, no execute permission needed).
+First run assembles automatically; if Go is missing it asks in plain
+language before installing (winget on Windows,
+apt/dnf/pacman/zypper/brew on Linux).
 
 Install creates a **HerdingCats 貓咪團隊** desktop shortcut.
 Double-click it and a Traditional-Chinese web UI opens in your browser:

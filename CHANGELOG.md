@@ -2,6 +2,17 @@
 
 ## Unreleased — colleague quick start (out of the box)
 
+- Windows+Linux parity: repo-root `HerdingCats.desktop` double-click
+  launcher (no exec-bit dependency, `sh start.sh` fallback); start/install
+  scripts detect arch (amd64/arm64) and offer Go install via
+  apt/dnf/pacman/zypper/brew with zh-TW prompt (never silent sudo);
+  install.sh creates app-menu + desktop shortcuts; `herdingcats open`
+  honors `HERDINGCATS_NO_BROWSER=1`, prints URL prominently, copies it
+  via wl-copy/xclip when browser launch fails, and shows an SSH
+  port-forward hint on SSH sessions. QUICKSTART restructured with equal
+  Windows/Linux sections incl. SmartScreen/antivirus/execution-policy/
+  ARM64 notes.
+
 - `start.bat` / `start.sh`: one double-click from repo folder to the
   Chinese web UI; builds once if Go present, asks before winget-installing
   Go on Windows, plain zh-TW messages, window never vanishes on error.

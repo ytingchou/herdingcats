@@ -24,7 +24,7 @@
 ## 🚀 三步驟開始（不用管 Bot）
 
 ```sh
-# 1. 雙擊資料夾裡的 start.bat（Windows；Linux/macOS: ./start.sh）
+# 1. 雙擊資料夾裡的 start.bat（Windows）或 HerdingCats.desktop（Linux）；macOS: sh start.sh
 #    第一次會自動組裝，之後雙擊就開瀏覽器介面，不用終端機
 # 2. 點你的工作（前端/Java/Python/資料/PM/全團隊），團隊自動設定
 # 3. 用中文打你想請 Bot 幫忙的事，例如：幫我修登入逾時的 bug

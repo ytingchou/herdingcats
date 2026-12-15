@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=HerdingCats 貓咪團隊
+Name[en]=HerdingCats
+Comment=你的 AI Bot 團隊（在瀏覽器開啟，用中文打字就好）
+Comment[en]=Your AI Bot team (opens in your browser)
+Exec=sh -c "cd \"$(dirname \"%k\")\" && exec sh ./start.sh"
+Terminal=true
+Categories=Utility;

@@ -7,6 +7,10 @@ echo   🐱 HerdingCats 貓咪團隊
 echo   正在準備你的 AI Bot 團隊，請稍等一下…
 echo.
 
+rem 架構檢查：一般電腦是 AMD64；ARM64（少數筆電）需要 arm64 版
+echo   這台電腦架構：%PROCESSOR_ARCHITECTURE%
+if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" echo   你是 ARM64 電腦：組裝會自動產生 arm64 版；若同事給你現成 exe，請確認是 herdingcats-windows-arm64.exe。
+
 rem 1) 已經有現成的程式就直接開
 if exist "%~dp0herdingcats.exe" goto run
 if exist "%~dp0herdingcats-windows-amd64.exe" (

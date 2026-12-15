@@ -2,7 +2,12 @@
 
 你不用管 Bot，直接問就好。
 
-## 最簡單：雙擊就好（Windows）
+## 最簡單：雙擊就好（Windows / Linux 一樣）
+
+Windows 雙擊資料夾裡的 `start.bat`、Linux 雙擊 `HerdingCats.desktop`
+（第一次可能要右鍵「允許啟動 / Allow Launching」；也可以在終端機打
+`sh start.sh`，不需要執行權限）。第一次會自動組裝，缺 Go 會先用中文
+問你要不要自動安裝（Windows winget、Linux apt/dnf/pacman/zypper/brew）。
 
 安裝後桌面會有「HerdingCats 貓咪團隊」捷徑，**雙擊**就會在瀏覽器打開
 繁體中文介面：一個大輸入框，用中文打你想請 Bot 幫忙的事就好。
