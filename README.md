@@ -89,6 +89,20 @@ layouts (guide README installed alongside), and an invalid file falls
 back to classic instead of blanking the page.
 See [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md).
 
+**Gallery + sandboxed mods**: the sidebar "🛍️ Gallery" bundles an offline
+catalog of 34 entries (10 layouts, 10 mods, 14 themes — office/board/chat
+channels/mission/pasture layouts, agent-cards/CI/Git/notes mods,
+catppuccin/tokyo-night-style palettes), one-click install with zero
+network or GitHub, built for offline company VMs. Mods run in a sandboxed
+iframe (no network/filesystem/exec) behind a permission bridge you approve
+at install. Export a pack, commit it to private GitLab/Azure, colleagues
+import by private URL after a permission audit. See
+[docs/mods-gallery.zh-TW.md](docs/mods-gallery.zh-TW.md).
+
+![Offline Gallery catalog, demo data](docs/screenshots/gallery.svg)
+
+![Sandboxed mod panels, demo data](docs/screenshots/mod-panel.svg)
+
 ![Layout switcher + office-first layout, demo data](docs/screenshots/layout-switcher.svg)
 
 ![Office Bot card, demo data](docs/screenshots/office-card.svg)

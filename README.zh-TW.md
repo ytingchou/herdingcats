@@ -82,6 +82,18 @@
 可直接核准），拖 Bot 換座位會存起來。詳見
 [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md)。
 
+**Gallery＋沙箱 mod**：左側邊欄「🛍️ Gallery」內建離線目錄 34 個
+（版面×10、mod×10、主題×14，含辦公室/看板/聊天頻道/任務控制/牧場、
+Bot 卡片/CI 儀表/Git 面板/筆記、catppuccin/tokyo-night 等色系），
+一鍵安裝不用連外網/GitHub，公司 VM 離線也能用。Mod 跑在沙箱 iframe
+（不能連網/讀檔/執行程式），只能用你核准的權限橋；匯出 pack commit
+到公司私有 GitLab/Azure，同事貼私有網址匯入（先審查權限再安裝）。
+詳見 [docs/mods-gallery.zh-TW.md](docs/mods-gallery.zh-TW.md)。
+
+![Gallery 離線目錄（示範資料）](docs/screenshots/gallery.svg)
+
+![沙箱 mod 面板（示範資料）](docs/screenshots/mod-panel.svg)
+
 ![版面選單與 office-first 版面（示範資料）](docs/screenshots/layout-switcher.svg)
 
 ![辦公室 Bot 卡片（示範資料）](docs/screenshots/office-card.svg)

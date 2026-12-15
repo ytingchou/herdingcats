@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.9.0 — sandboxed mods + offline gallery — sandboxed Mod API + built-in offline Gallery
+
+- Mod API: mods/<name>/{mod.json,main.js} sandboxed iframe panels
+  (allow-scripts only, CSP connect-src 'none', no network/fs/exec),
+  declared permissions (read:bots/tasks/inbox/cost/meetings/artifacts/
+  skills, action:approve/chat/meeting, storage) enforced server-side
+  on the window.hc.call bridge, install-time permission consent,
+  enable/disable/remove, hot-reload etag, layout block mod:<name>,
+  CLI mod list/check/enable/disable/remove/install.
+- Built-in offline Gallery (34 original inspired-by entries bundled in
+  the binary, zero network/GitHub): 10 layouts (office/board/chat/
+  mission/pasture/retro98/starship/cyber-city/cafe/newspaper), 10 mods
+  (agent-cards/CI/Git/image-viewer/spec-board/usage/skill-share/
+  meeting-minutes/clock/notes), 14 themes (catppuccin/tokyo-night/
+  gruvbox/solarized/kanagawa/rose-pine/vesper + light variants).
+  Browse/search/preview/one-click install/uninstall in Web + CLI.
+- Private GitLab/Azure sharing: export herdingcats-pack JSON, import
+  from private URL/local folder/zip/pack with permission + JS audit
+  and explicit confirmation for risky packs; zip traversal and cloud
+  metadata URLs refused. Docs: docs/mods-gallery.zh-TW.md.
+
 ## v0.8.0 — layout files + office completion — layout files + office completion
 
 - Layout files: agent-editable window-tree JSON in

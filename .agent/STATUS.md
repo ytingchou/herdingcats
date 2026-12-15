@@ -5,6 +5,23 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Mod API + built-in offline Gallery (2026-12-16): sandboxed JS mods
+  (mods/<name>/{mod.json,main.js}, iframe allow-scripts only + CSP
+  connect-src 'none', window.hc.call bridge validated by host and
+  re-checked server-side against declared permissions
+  read:bots/tasks/inbox/cost/meetings/artifacts/skills,
+  action:approve/chat/meeting, storage; undeclared = 403), install-time
+  permission consent, enable/disable/remove, hot-reload etag, layout
+  block mod:<name>, CLI mod list/check/enable/disable/remove/install.
+  Offline Gallery catalog bundled in binary (34 original inspired-by
+  entries: 10 layouts, 10 mods, 14 themes incl. light variants),
+  one-click install/uninstall zero network/GitHub. Private GitLab/Azure
+  sharing: herdingcats-pack export, import from private URL/local
+  folder/zip/pack with permission+JS audit and explicit confirmation
+  for risky packs; zip traversal + cloud metadata URLs refused.
+  Playwright screenshots gallery/mod-panel (+svg); full vet+test,
+  windows/linux cross-compile, node --check, zero double backslash.
+  Live Pi/Windows/private-Git unverified (httptest stand-in).
 - Layout files + office completion (2026-12-16): agent-editable
   window-tree JSON in HERDINGCATS_HOME/layouts/<name>.json
   (row/column/stack/block, weight/min_w/min_h, floating drawer, plain-text

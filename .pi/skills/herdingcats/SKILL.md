@@ -316,3 +316,37 @@ Full CLI reference: `herdingcats --help`. Docs in repo `docs/` (zh-TW):
   idle screensaver. Scene variants cafe|starship|cyberpunk|retro|
   holiday (plus existing) have their own room names + decor
   （艦橋/Ready Room, neon signs, CRT scanlines, tree lights).
+
+## Mods + built-in offline Gallery (no GitHub/external needed)
+
+- Company VMs may be offline except private GitLab/Azure: the Gallery
+  catalog is bundled in the binary (34 original inspired-by entries:
+  10 layouts, 10 mods, 14 themes). Install with zero network:
+  `herdingcats gallery list [--kind layout|mod|theme]`,
+  `gallery install <id>` (e.g. `mod-agent-cards`, `layout-office`,
+  `theme-catppuccin`), `gallery uninstall <id>`. Web: sidebar 🛍️ Gallery.
+- A mod is `HERDINGCATS_HOME/mods/<name>/{mod.json,main.js}`. It runs in a
+  sandboxed iframe (`sandbox="allow-scripts"`, no same-origin, CSP
+  `connect-src 'none'`): no network, filesystem, exec, cookies, or parent
+  access. Only exit is `window.hc.call(method, params)`, validated by the
+  host and re-checked server-side against manifest permissions:
+  `read:bots|tasks|inbox|cost|meetings|artifacts|skills`,
+  `action:approve|chat|meeting`, `storage` (per-mod key/value).
+  Bridge methods: bots, tasks, inbox, cost, meetings, artifacts, skills,
+  approve {id,action}, chat {bot,text}, meeting {topic},
+  storage.get/set/delete/list. Undeclared permission = 403, always.
+- Manage: `herdingcats mod list|check [name]|enable|disable|remove <name>`,
+  `mod install <folder|.zip|.json|private-url> [--yes]`. Hot-reload on
+  main.js edit (etag poll). Mount in a layout block: `"mod:<name>"`.
+- Private sharing: `herdingcats gallery export <mod|layout|theme> <name>`
+  prints a `herdingcats-pack` JSON; commit it to private GitLab/Azure.
+  `gallery import <folder|.zip|.json|private-url> [--yes]` audits first
+  (declared permissions + JS warnings for fetch/eval/parent access);
+  risky packs need explicit confirmation. Zip import refuses path
+  traversal; cloud metadata URLs are refused. Never require GitHub.
+- API: `GET /api/gallery`, `POST /api/gallery/install|uninstall|import|export`,
+  `GET /api/mods`, `GET /api/mods/<name>/code|check`,
+  `POST /api/mods/<name>/call|enable|disable|remove`.
+- Writing a mod: declare only needed permissions, render into `#app`,
+  use `hc.call` for data/actions, storage for notes/prefs. Audit is
+  heuristic; the sandbox + CSP + server permission check is the boundary.
