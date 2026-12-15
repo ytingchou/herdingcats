@@ -219,6 +219,47 @@ type State struct {
 	AISource    string               `json:"ai_source,omitempty"`    // existing-pi|litellm
 	ExistingPi  *ExistingPiSelection `json:"existing_pi,omitempty"`  // selection only, no credentials
 	PiDetection *PiDetection         `json:"pi_detection,omitempty"` // credential-free cache
+	Jobs        []*Job               `json:"jobs,omitempty"`         // async streaming jobs (web/CLI)
+	Patience    string               `json:"patience,omitempty"`     // fast|normal|patient (stuck notices)
+}
+
+// Job is one async streaming execution (web chat/ask/group, switch-bot,
+// cheap rerun). Persisted so page reload can reattach; on server restart a
+// still-"running" job is honestly marked interrupted (never faked as done).
+type Job struct {
+	ID           string     `json:"id"`
+	TaskID       string     `json:"task_id,omitempty"`
+	BotID        string     `json:"bot_id"`
+	GroupID      string     `json:"group_id,omitempty"`
+	Label        string     `json:"label,omitempty"`
+	Objective    string     `json:"objective"`
+	Status       string     `json:"status"` // running|done|error|cancelled|interrupted
+	PartialText  string     `json:"partial_text,omitempty"`
+	LastProgress string     `json:"last_progress,omitempty"`
+	StuckLevel   string     `json:"stuck_level,omitempty"` // idle|long-tool|long-total
+	ParentJobID  string     `json:"parent_job_id,omitempty"`
+	Model        string     `json:"model,omitempty"`
+	Error        string     `json:"error,omitempty"`
+	Mentions     int        `json:"mentions,omitempty"`
+	NextSeq      int64      `json:"next_seq,omitempty"`
+	Events       []JobEvent `json:"events,omitempty"` // summary events (no text deltas; PartialText carries text)
+	StartedAt    time.Time  `json:"started_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+	FinishedAt   time.Time  `json:"finished_at,omitempty"`
+}
+
+// JobEvent is one SSE event. Type: status|text|tool|notice|heartbeat|done|error.
+type JobEvent struct {
+	Seq    int64     `json:"seq"`
+	JobID  string    `json:"job_id"`
+	Type   string    `json:"type"`
+	Text   string    `json:"text,omitempty"`
+	Label  string    `json:"label,omitempty"` // plain zh-TW progress
+	Tool   string    `json:"tool,omitempty"`
+	Phase  string    `json:"phase,omitempty"` // start|update|end
+	Status string    `json:"status,omitempty"`
+	Level  string    `json:"level,omitempty"` // stuck level for notices
+	At     time.Time `json:"at"`
 }
 
 type Evidence struct {

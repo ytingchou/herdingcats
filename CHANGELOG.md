@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased — streaming replies + stuck detection
+
+- Web chat/ask/group are async jobs: `POST /api/jobs` +
+  `GET /api/jobs/<id>/events` (SSE, token auth, Last-Event-ID replay,
+  5s heartbeat) streaming text deltas, plain zh-TW tool progress
+  （正在讀檔案/修改/跑指令/搜尋…), status, stuck notices, done/error.
+  Frontend: live typing bubble, elapsed timer, stop button, auto-scroll
+  that respects scroll-up, EventSource reconnect, page-reload reattach.
+  Old sync `/api/ask|chat|group` endpoints keep working.
+- Pi RPC events parsed defensively (`assistantMessageEvent` text_delta,
+  thinking, tool lifecycle names → zh-TW labels); DEMO runtime streams
+  word-by-word, clearly labeled. CLI `ask/chat/run --stream` prints
+  deltas live (default on a tty, `--no-stream` to disable) with the
+  same stuck notices.
+- Stuck watchdog: no events 45s → 可能卡住了， one tool >3min →
+  long-tool, total >15min → escalate (patience fast 20s/90s/8m,
+  patient 120s/6m/30m; web Settings + `herdingcats patience`).
+  Notices appear in chat + inbox. One-click actions: keep waiting,
+  nudge （輕推， Pi RPC `steer` / queued note in DEMO), switch Bot
+  (carries original request + partial output + progress, linked job),
+  fast/cheap-model rerun, cancel. Never auto-kills.
+- Jobs persist in state (partial text + summary events); server restart
+  marks still-running jobs interrupted honestly, with retry/cheap
+  rerun offered. Cancel transitions the task to Cancelled.
+
 ## Unreleased — per-Bot quick sharing (sanitized)
 
 - Share one/many Bots or a Group (with member Bots) as a single

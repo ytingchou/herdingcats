@@ -31,6 +31,11 @@ button.secondary{background:#efe6db;color:var(--ink)}button.green{background:var
 .bubble{max-width:85%;padding:14px 18px;border-radius:18px;margin:10px 0;white-space:pre-wrap;word-break:break-word}
 .me{background:#ffe3cc;margin-left:auto}.bot{background:#fff;border:2px solid var(--line)}
 .progress{color:var(--muted);font-size:19px;padding:10px 0}
+.jobbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0}
+.jobbar button{padding:10px 18px;min-height:48px;font-size:18px}
+.stuck{background:#fff1d6;border:2px solid #e8b13c;border-radius:16px;padding:16px;margin:12px 0}
+.stuck button{margin:6px 6px 0 0;padding:10px 18px;min-height:48px;font-size:18px}
+.stuck select{font-size:18px;padding:10px;border-radius:10px;border:2px solid var(--line)}
 .item{background:#fff;border:2px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
 .item button{margin:6px 6px 0 0}
 .hint{color:var(--muted);font-size:16px}
@@ -123,7 +128,7 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <section id="view-chat" style="display:none">
 <h2 id="chatTitle">對話</h2>
 <div id="messages"></div>
-<div class="progress" id="progress"></div>
+<div class="progress" id="progress"></div><div id="jobBar"></div><div id="stuckArea"></div>
 <div class="askbox">
 <textarea id="chatText" placeholder="繼續問，或 @ 某位 Bot 交棒…"></textarea>
 <div class="hint">Enter 送出（選字中不會誤送），Shift+Enter 換行，輸入 @ 可以選 Bot。</div>
@@ -188,6 +193,13 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button onclick="testMessage()">💬 送一則測試訊息</button>
 <div id="testMsgResult" style="margin-top:12px"></div></div>
 </div>
+<div class="item"><b>⏳ 耐心程度（Bot 卡住時多快提醒你）</b>
+<div class="hint" id="patienceHint">Bot 太久沒消息時會提醒你，並給你一鍵選項（繼續等、輕推、換 Bot 接手、快速模型重跑、中止）。不會自己把 Bot 殺掉。</div>
+<div class="chips">
+<button class="chip" onclick="setPatience('fast')">🐇 快速提醒</button>
+<button class="chip" onclick="setPatience('normal')">⚖️ 一般</button>
+<button class="chip" onclick="setPatience('patient')">🐢 耐心</button>
+</div><div id="patienceResult"></div></div>
 <div class="item"><b>移除設定</b><div class="hint">移除公司 AI 連線與金鑰（會先自動備份 Pi 設定檔）。</div>
 <button class="secondary" onclick="removeSetup()">移除公司 AI 連線</button></div>
 </section>
@@ -203,7 +215,7 @@ function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&
 function show(v){['home','chat','inbox','tasks','settings'].forEach(function(x){
  document.getElementById('view-'+x).style.display=(x===v?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
- if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='settings')loadSetup(); loadHealth()}
+ if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 function loadHealth(){api('health').then(function(h){var el=document.getElementById('health');
  if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
@@ -222,23 +234,103 @@ function openChat(id,name){currentBot=id;currentGroup='';document.getElementById
 function openGroup(id,name){currentGroup=id;currentBot='';document.getElementById('chatTitle').textContent='👥 '+name;show('chat');document.getElementById('chatText').focus()}
 function addBubble(text,who){var d=document.createElement('div');d.className='bubble '+who;d.textContent=text;
  document.getElementById('messages').appendChild(d);d.scrollIntoView()}
-var progressTimer=null;
-function startProgress(){var steps=['🤔 思考中…','⚙️ 工作中…','🔍 檢查結果中…'];var i=0;
- var el=document.getElementById('progress');el.textContent=steps[0];
- progressTimer=setInterval(function(){i=Math.min(i+1,steps.length-1);el.textContent=steps[i]},2500)}
-function stopProgress(msg){clearInterval(progressTimer);document.getElementById('progress').textContent=msg||''}
-function doSend(text){show('chat');addBubble(text,'me');startProgress();
+var currentJob=null,currentES=null,elapsedTimer=null,jobStartedAt=0,lastSeq=0,userScrolledUp=false;
+window.addEventListener('scroll',function(){
+ userScrolledUp=(window.innerHeight+window.scrollY)<(document.body.scrollHeight-240)});
+function maybeScroll(el){if(!userScrolledUp&&el)el.scrollIntoView({block:'end'})}
+function fmtElapsed(sec){if(sec<60)return sec+' 秒';return Math.floor(sec/60)+' 分 '+(sec%60)+' 秒'}
+function setProgress(msg){document.getElementById('progress').textContent=msg||''}
+function showJobBar(job){
+ var bar=document.getElementById('jobBar');
+ bar.innerHTML='<div class="jobbar"><span id="elapsed">⏱️ 0 秒</span>'+
+ '<button class="secondary" onclick="jobAct(\'steer\')">👉 輕推一下</button>'+
+ '<button class="secondary" onclick="jobAct(\'cancel\')">🛑 中止</button></div>';
+ jobStartedAt=Date.now();
+ clearInterval(elapsedTimer);
+ elapsedTimer=setInterval(function(){
+  var el=document.getElementById('elapsed');
+  if(el)el.textContent='⏱️ '+fmtElapsed(Math.floor((Date.now()-jobStartedAt)/1000))},1000)}
+function hideJobBar(){clearInterval(elapsedTimer);document.getElementById('jobBar').innerHTML=''}
+function stuckBanner(job,ev){
+ var area=document.getElementById('stuckArea');
+ var opts=botsCache.filter(function(b){return b.ID!==job.bot}).map(function(b){
+  return '<option value="'+b.ID+'">'+esc(b.Name)+'</option>'}).join('');
+ area.innerHTML='<div class="stuck"><b>'+esc(ev.label)+'</b><div>'+
+ '<button class="green" onclick="jobAct(\'wait\')">👌 繼續等</button>'+
+ '<button onclick="jobAct(\'steer\')">👉 輕推一下</button>'+
+ '<select id="switchBot">'+opts+'</select>'+
+ '<button onclick="jobAct(\'switch\')">🔀 換 Bot 接手</button>'+
+ '<button onclick="jobAct(\'cheap\')">⚡ 換快速模型重跑</button>'+
+ '<button class="secondary" onclick="jobAct(\'cancel\')">🛑 中止</button></div></div>';
+ maybeScroll(area)}
+function jobAct(action){
+ if(!currentJob)return;
+ var body={action:action};
+ if(action==='switch'){var sel=document.getElementById('switchBot');body.bot=sel?sel.value:''}
+ api('jobs/'+currentJob.id+'/action',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  if(r.error){addBubble('⚠️ '+r.error,'bot');return}
+  document.getElementById('stuckArea').innerHTML='';
+  if((action==='switch'||action==='cheap'||action==='retry')&&r.job){
+   addBubble('🔀 已交給 '+(r.job.label||r.job.bot)+' 接手，之前的進度有帶過去。','bot');
+   followJob(r.job,'')}
+  loadHealth()})}
+function followJob(job,prefixText){
+ currentJob=job;lastSeq=0;
+ if(currentES){currentES.close();currentES=null}
+ var bubble=document.createElement('div');bubble.className='bubble bot';
+ bubble.textContent=prefixText||'';
+ document.getElementById('messages').appendChild(bubble);
+ maybeScroll(bubble);showJobBar(job);setProgress('🤔 思考中…');
+ var url='/api/jobs/'+job.id+'/events?token='+encodeURIComponent(token);
+ var es=new EventSource(url);currentES=es;
+ function onEv(e){
+  var ev;try{ev=JSON.parse(e.data)}catch(x){return}
+  if(ev.seq)lastSeq=ev.seq;
+  if(ev.type==='text'){bubble.textContent+=ev.text;maybeScroll(bubble)}
+  else if(ev.type==='tool'||ev.type==='status'){if(ev.label)setProgress(ev.label)}
+  else if(ev.type==='notice'){stuckBanner(currentJob,ev);setProgress(ev.label)}
+  else if(ev.type==='done'||ev.type==='error'){
+   es.close();currentES=null;hideJobBar();
+   document.getElementById('stuckArea').innerHTML='';
+   if(ev.type==='error')bubble.textContent+='\n❌ '+(ev.text||'出錯了');
+   if(ev.status==='cancelled')setProgress('🛑 已中止');
+   else if(ev.label&&ev.label.indexOf('需要你')>=0)setProgress('🔔 需要你核准（看「需要你」）');
+   else setProgress(ev.type==='error'?'❌ 出錯了':'✅ 完成');
+   api('jobs/'+job.id).then(function(r){
+    if(r.job&&r.job.mentions)addBubble('已自動交棒給 '+r.job.mentions+' 位 Bot。','bot');
+    if(r.job&&(r.job.status==='interrupted'||r.job.status==='error')){
+     document.getElementById('stuckArea').innerHTML='<div class="stuck"><b>這個工作沒有完成。</b><div>'+
+     '<button class="green" onclick="jobAct(\'retry\')">🔁 重新試一次</button>'+
+     '<button onclick="jobAct(\'cheap\')">⚡ 換快速模型重跑</button></div></div>'}
+    loadHealth()})}}
+ ['text','tool','status','notice','done','error','heartbeat'].forEach(function(t){
+  es.addEventListener(t,onEv)});
+ es.onerror=function(){/* EventSource auto-reconnects with Last-Event-ID */}}
+function doSend(text){show('chat');addBubble(text,'me');setProgress('🤔 思考中…');
  var body={text:text,bot:currentBot,group:currentGroup,attachments:attachments};attachments=[];
  document.getElementById('attachArea').innerHTML='';
- var path=currentGroup?'group':(currentBot?'chat':'ask');
- api(path,{method:'POST',body:JSON.stringify(body)}).then(function(r){
-  stopProgress(r.status_zh==='需要你核准'?'🔔 需要你核准（看「需要你」）':'✅ 完成');
-  if(r.error&&!r.task){addBubble('出錯了：'+r.error,'bot');return}
-  if(r.routed_to)addBubble('（交給 '+r.routed_to+'）','bot');
-  addBubble((r.task&&r.task.result)||'（沒有回覆內容）','bot');
-  if(r.mentions)addBubble('已自動交棒給 '+r.mentions+' 位 Bot。','bot');
-  loadHealth();
- }).catch(function(e){stopProgress('');addBubble('連線出問題，請確認 HerdingCats 視窗還開著。','bot')})}
+ api('jobs',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  if(r.error||!r.job){setProgress('');addBubble('出錯了：'+(r.error||'未知錯誤'),'bot');return}
+  var prefix=r.routed_to?('（交給 '+r.routed_to+'）\n'):'';
+  followJob(r.job,prefix);
+ }).catch(function(e){setProgress('');addBubble('連線出問題，請確認 HerdingCats 視窗還開著。','bot')})}
+function setPatience(v){api('settings/patience',{method:'POST',body:JSON.stringify({patience:v})}).then(function(r){
+ document.getElementById('patienceResult').innerHTML=r.error?esc(r.error):'✅ 耐心程度：'+esc(r.label)})}
+function loadPatience(){api('settings/patience').then(function(r){
+ var el=document.getElementById('patienceHint');
+ if(el&&r.label)el.textContent='目前：'+r.label+'（沒消息 '+r.idle_seconds+' 秒提醒、單一步驟超過 '+Math.round(r.tool_seconds/60)+' 分鐘提醒、總共超過 '+Math.round(r.total_seconds/60)+' 分鐘升級）。不會自己把 Bot 殺掉。'})}
+function reattachJobs(){api('jobs').then(function(jobs){
+ var running=(jobs||[]).filter(function(j){return j.status==='running'});
+ var interrupted=(jobs||[]).filter(function(j){return j.status==='interrupted'});
+ if(running.length){var j=running[running.length-1];
+  show('chat');addBubble('（接回進行中的工作：'+j.objective+'）','bot');
+  followJob(j,j.partial_text||'')}
+ else if(interrupted.length){var j2=interrupted[interrupted.length-1];
+  show('chat');currentJob=j2;
+  addBubble('⚠️ 上次的工作被中斷了（伺服器重新啟動）：'+j2.objective+(j2.partial_text?'\n已產出：'+j2.partial_text:''),'bot');
+  document.getElementById('stuckArea').innerHTML='<div class="stuck"><b>要重新試一次嗎？</b><div>'+
+  '<button class="green" onclick="jobAct(\'retry\')">🔁 重新試一次</button>'+
+  '<button onclick="jobAct(\'cheap\')">⚡ 換快速模型重跑</button></div></div>'}})}
 function sendAsk(){var el=document.getElementById('askText');var t=el.value.trim();if(!t)return;el.value='';currentBot='';currentGroup='';doSend(t)}
 function sendChat(){var el=document.getElementById('chatText');var t=el.value.trim();if(!t)return;el.value='';doSend(t)}
 function loadInbox(){api('inbox').then(function(items){var open=(items||[]).filter(function(i){return i.status==='open'});
@@ -533,7 +625,7 @@ importDrop.addEventListener('drop',function(e){e.preventDefault();importDrop.sty
 document.getElementById('shareModal').addEventListener('click',function(e){
  if(e.target===this)closeModal()});
 
-loadHealth();loadBots();loadWelcome();
+loadHealth();loadBots();loadWelcome();reattachJobs();
 setInterval(loadHealth,15000);
 </script>
 </body>

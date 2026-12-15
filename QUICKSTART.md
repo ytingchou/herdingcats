@@ -45,6 +45,15 @@ First run shows a welcome card:
 > the window into your browser. On an SSH Linux host, the window shows
 > how to forward the link to your own computer's browser.
 
+### Watch progress live — and get help if a Bot gets stuck
+Replies **stream in word by word** with plain progress ("📖 reading files…",
+"⚙️ running a command…") and an elapsed timer. Hit **🛑 Stop** anytime;
+refreshing the page reattaches to the running job.
+If a Bot goes quiet too long, a banner offers one-click actions:
+**keep waiting / 👉 nudge it / 🔀 switch Bot (context carries over) /
+⚡ rerun on the fast model / stop**. It never kills a Bot on its own.
+Tune how soon it reminds you in Settings → patience (fast / normal / patient).
+
 ### 3️⃣ Approve with one click when asked
 When a Bot needs approval or an answer, "🔔 需要你" appears — click ✅ / ✖ / 💬.
 Everything else (patrols, budget guardrail, retries, memory) is automatic.

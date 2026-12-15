@@ -250,8 +250,16 @@ func (a *app) cmdAsk(args []string) error {
 				"You're in a Git repo, so I'll work in an isolated worktree; your checkout stays untouched."))
 		}
 	}
-	a.printf("⏳ %s", pick("工作中…", "Working…"))
+	sink, stopStream := a.cliStream(flags)
+	opts.sink = sink
+	if sink == nil {
+		a.printf("⏳ %s", pick("工作中…", "Working…"))
+	}
 	t, runErr := a.executeTaskOpts(bot, question, nil, rule.group, opts)
+	stopStream()
+	if sink != nil {
+		a.printf("")
+	}
 	if t == nil {
 		return runErr
 	}
@@ -262,6 +270,9 @@ func (a *app) cmdAsk(args []string) error {
 	a.printf("")
 	a.printf("✅ %s [%s]", pick("完成", "Done"), t.Status)
 	summary := t.Result
+	if sink != nil {
+		summary = "" // already streamed live
+	}
 	if lines := strings.Split(summary, "\n"); len(lines) > 12 {
 		summary = strings.Join(lines[:12], "\n") + "\n…"
 	}

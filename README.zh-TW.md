@@ -81,6 +81,12 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 - **巡邏 Bot**（v0.3）— 定時檢查失敗任務／stale worktree／Jira 逾期，沒事不吵你
 - **本機網頁介面**（v0.3）— `herdingcats open`／雙擊桌面捷徑：繁中瀏覽器介面、loopback+token、中文選字不誤送、@ 選 Bot、拖放貼上附件、inbox 與任務頁，免 Electron
 - **易用層**（v0.3）— 裸打 `herdingcats` 首頁、`ask` 自動派工、preset、health、團隊包分享、tour
+- **串流回覆 + 卡住偵測** — 網頁對話逐字串流（SSE）、白話工具進度
+  （正在讀檔案/跑指令…）、計時、中止按鈕、重整接回；Bot 太久沒消息
+  跳提醒，一鍵繼續等/輕推（Pi steer）/換 Bot 接手（帶上下文）/
+  快速模型重跑/中止，永不自動殺掉。耐心程度可調
+  （`herdingcats patience fast|normal|patient`）。CLI
+  `ask/chat/run --stream` 同步支援（tty 預設開）
 
 ### ⚙️ 執行層：Herdr + Pi
 - **互動 Worker** — Pi TUI 跑在 Herdr workspace/pane 裡，你隨時可以

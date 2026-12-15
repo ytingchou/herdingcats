@@ -104,6 +104,7 @@ func (a *app) cmdOpen(args []string) error {
 		displayHost = "127.0.0.1"
 	}
 	url := fmt.Sprintf("http://%s:%d/?token=%s", displayHost, actualPort, token)
+	a.markInterruptedJobs()
 	ws := &webServer{app: a, token: token}
 	srv := &http.Server{Handler: ws.handler(), ReadHeaderTimeout: 10 * time.Second}
 	a.printf("🐱 HerdingCats 網頁介面已準備好：")
@@ -175,8 +176,17 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	a := ws.app
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
-	ws.mu.Lock()
-	defer ws.mu.Unlock()
+	// Async jobs + SSE manage their own locking (never hold a.mu while streaming).
+	if path == "jobs" || strings.HasPrefix(path, "jobs/") {
+		ws.jobsAPI(w, r, path)
+		return
+	}
+	// Sync ask/chat/group execute tasks, which lock a.mu in segments.
+	syncExec := (path == "ask" || path == "chat" || path == "group") && r.Method == "POST"
+	if !syncExec {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
 	switch {
 	case path == "health" && r.Method == "GET":
 		a.syncInbox()
@@ -201,7 +211,8 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(),
 			"existing_pi_configured": detectPiFiles().Configured,
 			"demo":                   !(PiCapability().Installed && a.aiConfigured()),
-			"litellm":                func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }()})
+			"litellm":                func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }(),
+			"patience":               firstNonEmpty(a.store.State.Patience, "normal")})
 	case path == "bots" && r.Method == "GET":
 		bots, _ := LoadBots(a.store.Home)
 		type row struct {
@@ -315,6 +326,28 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			"status_zh": statusZh(t.Status), "mentions": len(mentions.Created),
 			"error": errString(runErr)})
 
+	case path == "settings/patience" && r.Method == "GET":
+		th := a.patienceThresholds()
+		writeJSON(w, 200, map[string]any{"patience": firstNonEmpty(a.store.State.Patience, "normal"),
+			"label":        patienceLabel(a.store.State.Patience),
+			"idle_seconds": int(th.Idle.Seconds()), "tool_seconds": int(th.LongTool.Seconds()),
+			"total_seconds": int(th.LongTotal.Seconds())})
+	case path == "settings/patience" && r.Method == "POST":
+		var body struct {
+			Patience string `json:"patience"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+		switch body.Patience {
+		case "fast", "normal", "patient":
+			a.store.State.Patience = body.Patience
+			if err := a.store.Save(); err != nil {
+				writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "patience": body.Patience, "label": patienceLabel(body.Patience)})
+		default:
+			writeJSON(w, 400, map[string]any{"error": "耐心程度只能是 fast（快速提醒）/ normal（一般）/ patient（耐心）"})
+		}
 	case path == "welcome" && r.Method == "GET":
 		type prow struct{ Name, Label, Desc string }
 		labels := map[string]string{"frontend-dev": "🖥️ 前端", "java-dev": "☕ Java", "python-dev": "🐍 Python", "data": "🌬️ 資料", "pm": "📋 PM", "full-team": "👥 全團隊"}

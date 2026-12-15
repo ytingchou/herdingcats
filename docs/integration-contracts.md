@@ -44,6 +44,21 @@ agent-name validation; fake-Herdr fixture tests.
 - Extension API (default-export factory + `registerTool`) likewise must be
   verified live; the bridge throws loudly if unrecognized.
 
+## Pi RPC streaming events (defensive parsing, live-unverified)
+
+- Text deltas: `{type:"message_update", assistantMessageEvent:
+  {type:"text_delta", delta:"…"}}` and top-level `{delta:"…"}` shapes
+  are recognized; thinking deltas map to a 思考中 status.
+- Tool lifecycle: event types containing `tool` with start/call,
+  update, or end/result/complete; tool name from `toolName` /
+  `tool_name` / `name` / `tool.name`, mapped to plain zh-TW progress
+  labels. Unknown event shapes are ignored, never fatal.
+- `steer` is a verified RPC command name; the exact payload shape
+  (`{"type":"steer","message":"…"}`) is assumed like `prompt` and must
+  be confirmed live. Cancel kills the Pi process (context cancel).
+- All of the above must be re-verified against the installed Pi;
+  fake-Pi fixture tests encode the assumed contract.
+
 ## Pi models.json + LiteLLM (documented, live-unverified)
 
 - Pi reads global `~/.pi/agent/models.json`;

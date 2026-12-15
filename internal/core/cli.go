@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -20,6 +21,11 @@ type app struct {
 	out   io.Writer
 	errw  io.Writer
 	json  bool
+	// mu guards store state when async jobs run beside web requests.
+	// Runtime execution itself runs unlocked; only store segments lock.
+	mu     reentrantMutex
+	jobMu  sync.Mutex
+	jobRTs map[string]*jobRuntime
 }
 
 var boolFlags = map[string]bool{
@@ -29,7 +35,7 @@ var boolFlags = map[string]bool{
 	"no-open": true, "no-browser": true, "lan": true, "test-only": true,
 	"insecure": true, "online": true, "use-existing-pi": true,
 	"use-pi-default": true, "refresh": true,
-	"code": true, "all-custom": true, "create": true, "update": true,
+	"code": true, "all-custom": true, "create": true, "update": true, "stream": true, "no-stream": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -76,8 +82,9 @@ Bots:
   bot import <file.herdingcats-bot.json|HC-BOT-1:...> [--create|--update]
   bot restore-backup <id>                     Roll back last import update
   group share <id> [--out file] [--code] [--yes] | group restore-backup <id>
-  chat <bot> [message]     Direct conversation (demo runtime if Pi absent, labeled)
-  run <bot> "<task>"       Run one task headlessly
+  chat <bot> [message] [--stream]  Direct conversation, replies stream live on a tty
+  run <bot> "<task>" [--stream]    Run one task headlessly (live deltas with --stream)
+  patience [fast|normal|patient]   Stuck-notice patience （快速提醒/一般/耐心）
   run <bot> --worktree --repo <path> "<task>"   Run in an isolated Git worktree
   race --bots a,b[,c] [--worktree --repo <path>] "<objective>"   Agent race
   race list|show <race-id>|pick <race-id> <bot-id> [--yes]
@@ -104,7 +111,7 @@ Tasks & workers:
 
 Easy mode (no Bot management needed):
   herdingcats                              Friendly home screen (auto-init)
-  ask "<anything>"                         Auto-route to the right Bot/Group
+  ask "<anything>" [--stream]              Auto-route to the right Bot/Group
   preset list|use <name>                   One-command setup by job
   health                                   One-screen plain-language status
   share [dest] | import-pack <path>        Team pack for colleagues
@@ -253,6 +260,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdPreset(args)
 	case "health":
 		return a.cmdHealth(args)
+	case "patience":
+		return a.cmdPatience(args)
 	case "share":
 		return a.cmdShare(args)
 	case "import-pack":
@@ -358,6 +367,9 @@ type execOptions struct {
 	evidenceCmd   string
 	waiveEvidence string
 	route         string
+	sink          func(StreamEvent)
+	control       *jobControl
+	modelOverride string
 }
 
 // runRuntime executes one Bot objective via Pi RPC (cwd = worktree when set)
@@ -368,12 +380,16 @@ func (a *app) runRuntime(bot *Bot, objective, workDir string, forceDemo bool) (s
 }
 
 func (a *app) runRuntimeModel(bot *Bot, objective, workDir string, forceDemo bool, model string) (result string, usage *Usage, mode string, runErr error) {
+	return a.runRuntimeStream(bot, objective, workDir, forceDemo, model, nil, nil)
+}
+
+func (a *app) runRuntimeStream(bot *Bot, objective, workDir string, forceDemo bool, model string, sink func(StreamEvent), ctrl *jobControl) (result string, usage *Usage, mode string, runErr error) {
 	pi := PiCapability()
 	usePi := pi.Installed && !forceDemo && os.Getenv("HERDINGCATS_DEMO") != "1"
 	if usePi {
 		provider, piModel := a.piProviderModel(model)
 		res, err := RunPiRPC(BotInstructions(bot)+"\n\n## Task\n\n"+objective,
-			PiOptions{Provider: provider, Model: piModel, Name: "herdingcats-" + bot.ID, WorkDir: workDir})
+			PiOptions{Provider: provider, Model: piModel, Name: "herdingcats-" + bot.ID, WorkDir: workDir, Sink: sink, Control: ctrl})
 		if res != nil {
 			return res.Text, res.Usage, "pi-rpc", err
 		}
@@ -386,7 +402,8 @@ func (a *app) runRuntimeModel(bot *Bot, objective, workDir string, forceDemo boo
 			}
 		}
 	}
-	return RunDemo(bot, objective), demoUsage(), "demo", nil
+	demoText, demoErr := RunDemoStream(bot, objective, sink, ctrl)
+	return demoText, demoUsage(), "demo", demoErr
 }
 
 // prepareTask creates a Queued task (validating the repo first when a
@@ -507,11 +524,13 @@ func (a *app) executeTask(bot *Bot, objective string, parent *Task, groupID stri
 // executeTaskOpts creates and runs a task. Pi RPC when Pi is installed (and
 // demo not forced, cwd = task worktree); otherwise the labeled demo runtime.
 func (a *app) executeTaskOpts(bot *Bot, objective string, parent *Task, groupID string, opts execOptions) (*Task, error) {
+	a.mu.Lock()
 	t, err := a.prepareTask(bot, objective, parent, groupID, opts)
+	a.mu.Unlock()
 	if err != nil {
 		return t, err
 	}
-	if err := a.runTaskSync(bot, t, opts.forceDemo); err != nil {
+	if err := a.runTaskOpts(bot, t, opts); err != nil {
 		return t, err
 	}
 	return t, nil
@@ -520,6 +539,15 @@ func (a *app) executeTaskOpts(bot *Bot, objective string, parent *Task, groupID 
 // runTaskSync runs an existing Queued (or already Running, e.g. resumed
 // from WaitingForHuman) task in place.
 func (a *app) runTaskSync(bot *Bot, t *Task, forceDemo bool) error {
+	return a.runTaskOpts(bot, t, execOptions{forceDemo: forceDemo})
+}
+
+// runTaskOpts is runTaskSync with streaming sink / cancel-steer control /
+// model override. Store mutations lock a.mu in short segments so async
+// web jobs can run beside other requests; runtime runs unlocked.
+func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
+	forceDemo := opts.forceDemo
+	a.mu.Lock()
 	if err := a.checkBudgetBeforeRun(bot, t); err != nil {
 		if t.Status == "Queued" || t.Status == "Ready" {
 			a.store.Transition(t, "WaitingForHuman")
@@ -529,11 +557,13 @@ func (a *app) runTaskSync(bot *Bot, t *Task, forceDemo bool) error {
 			Title: "Budget guardrail refused task for " + bot.ID, Body: err.Error(),
 			SourceKey: "budget:" + t.ID})
 		a.store.Save()
+		a.mu.Unlock()
 		return err
 	}
 	_, _, mode, _ := a.runtimeMode(forceDemo)
 	w, err := a.startWorker(bot, t, mode)
 	if err != nil {
+		a.mu.Unlock()
 		return err
 	}
 	started := time.Now()
@@ -543,7 +573,9 @@ func (a *app) runTaskSync(bot *Bot, t *Task, forceDemo bool) error {
 			"propose the change with evidence for human approval.\n\n" + objective
 	}
 	models := []string{bot.Model}
-	if t.Route == "cheap-first" {
+	if opts.modelOverride != "" {
+		models = []string{opts.modelOverride}
+	} else if t.Route == "cheap-first" {
 		source, selProvider, selModel, cheapProvider, cheapModel, _, useDefault := a.effectiveSelection()
 		if source != "" && cheapModel != "" && !useDefault {
 			encode := func(provider, model string) string {
@@ -565,32 +597,53 @@ func (a *app) runTaskSync(bot *Bot, t *Task, forceDemo bool) error {
 			models = bot.Models
 		}
 	}
-	var result string
-	var usage *Usage
-	var runErr error
-	for i, model := range models {
-		result, usage, _, runErr = a.runRuntimeModel(bot, objective, t.Worktree, forceDemo, model)
+	worktree := t.Worktree
+	a.mu.Unlock()
+	cancelled := func() bool { return opts.control != nil && opts.control.cancelled.Load() }
+	record := func(model string, runErr error) {
 		status := "completed"
 		if runErr != nil {
 			status = "failed"
 		}
+		a.mu.Lock()
 		t.ModelAttempts = append(t.ModelAttempts, ModelAttempt{Model: model, Status: status, Error: errString(runErr)})
 		t.Model = model
-		if runErr == nil || i == len(models)-1 {
+		a.mu.Unlock()
+	}
+	var result string
+	var usage *Usage
+	var runErr error
+	for i, model := range models {
+		result, usage, _, runErr = a.runRuntimeStream(bot, objective, worktree, forceDemo, model, opts.sink, opts.control)
+		record(model, runErr)
+		if runErr == nil || cancelled() || i == len(models)-1 {
 			break
 		}
 		a.store.Audit("route.fallback", fmt.Sprintf("%s model %s failed, trying %s", t.ID, model, models[i+1]))
 	}
-	// auto-retry once (no-management default) on runtime failure, unless routing already tried
-	if runErr != nil && len(models) == 1 && os.Getenv("HERDINGCATS_NO_AUTO_RETRY") != "1" {
+	// auto-retry once (no-management default) on runtime failure, unless routing already tried or user cancelled
+	if runErr != nil && !cancelled() && len(models) == 1 && os.Getenv("HERDINGCATS_NO_AUTO_RETRY") != "1" {
+		a.mu.Lock()
 		t.Attempts++
+		a.mu.Unlock()
 		a.store.Audit("task.auto_retry", t.ID)
-		result, usage, _, runErr = a.runRuntimeModel(bot, objective, t.Worktree, forceDemo, models[0])
-		st := "completed"
-		if runErr != nil {
-			st = "failed"
+		result, usage, _, runErr = a.runRuntimeStream(bot, objective, worktree, forceDemo, models[0], opts.sink, opts.control)
+		record(models[0], runErr)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if cancelled() {
+		t.DurationMS = time.Since(started).Milliseconds()
+		if w != nil {
+			w.Status = "stopped"
 		}
-		t.ModelAttempts = append(t.ModelAttempts, ModelAttempt{Model: models[0], Status: st, Error: errString(runErr)})
+		t.Error = errCancelled.Error()
+		if t.Status == "Running" {
+			a.store.Transition(t, "Cancelled")
+		}
+		a.store.Audit("task.cancelled", t.ID)
+		a.store.Save()
+		return errCancelled
 	}
 	return a.applyResult(bot, t, w, result, usage, runErr, started)
 }
@@ -614,8 +667,10 @@ func (a *app) cmdRun(args []string) error {
 	if err != nil {
 		return err
 	}
+	sink, stopStream := a.cliStream(flags)
 	t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, flags["group"],
-		execOptions{forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true", repo: flags["repo"], source: "run", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"]})
+		execOptions{forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true", repo: flags["repo"], source: "run", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink})
+	stopStream()
 	if a.json {
 		a.printJSON(t)
 		if err == nil && t != nil {
@@ -628,7 +683,11 @@ func (a *app) cmdRun(args []string) error {
 		if t.Worktree != "" {
 			a.printf("[worktree %s branch %s base %s]", t.Worktree, t.Branch, shortSHA(t.BaseCommit))
 		}
-		a.printf("%s", t.Result)
+		if sink == nil {
+			a.printf("%s", t.Result)
+		} else {
+			a.printf("")
+		}
 		if err == nil {
 			a.reportMentions(a.processResultMentions(bot, t, flags["demo"] == "true"))
 		}
@@ -646,7 +705,9 @@ func (a *app) cmdChat(args []string) error {
 		return err
 	}
 	if len(pos) >= 2 {
-		t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"]})
+		sink, stopStream := a.cliStream(flags)
+		t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink})
+		stopStream()
 		if a.json {
 			a.printJSON(t)
 			if err == nil && t != nil {
@@ -654,7 +715,7 @@ func (a *app) cmdChat(args []string) error {
 			}
 			return err
 		}
-		if t != nil {
+		if t != nil && sink == nil {
 			a.printf("%s: %s", bot.Name, t.Result)
 			if err == nil {
 				a.reportMentions(a.processResultMentions(bot, t, flags["demo"] == "true"))
@@ -683,12 +744,19 @@ func (a *app) cmdChat(args []string) error {
 		if line == "" {
 			continue
 		}
-		t, err := a.executeTaskOpts(bot, line, nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"]})
+		sink, stopStream := a.cliStream(flags)
+		fmt.Fprintf(a.out, "%s> ", bot.ID)
+		t, err := a.executeTaskOpts(bot, line, nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink})
+		stopStream()
 		if err != nil {
 			a.printf("error: %v", err)
 			continue
 		}
-		a.printf("%s> %s", bot.ID, t.Result)
+		if sink == nil {
+			a.printf("%s", t.Result)
+		} else {
+			a.printf("")
+		}
 		a.reportMentions(a.processResultMentions(bot, t, flags["demo"] == "true"))
 	}
 	return nil

@@ -119,6 +119,13 @@ delegate work to another Bot without you copy-pasting between terminals.
   models, extensions, and skills are inherited; HerdingCats never asks
   you to duplicate credentials, and Bot definitions containing credential
   literals are rejected
+- **Streaming replies + stuck detection** — web chat streams word by
+  word (SSE) with plain-language tool progress, elapsed timer, stop
+  button, and reload reattach; a quiet Bot triggers a stuck banner with
+  one-click keep-waiting / nudge (Pi steer) / switch Bot with context /
+  fast-model rerun / stop — never an auto-kill. Patience level is
+  configurable (`herdingcats patience fast|normal|patient`); CLI
+  `ask/chat/run --stream` streams too (default on a tty)
 - **Company LiteLLM setup wizard** — first run guides you through URL +
   API key + model selection (web UI or `herdingcats setup`); the key is
   stored only in Pi's own `models.json` (0600, backed up), never in

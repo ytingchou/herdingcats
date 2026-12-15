@@ -8,7 +8,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -146,6 +149,128 @@ in demo mode so you can evaluate the workflow without consuming tokens.`,
 		bot.Name, bot.ID, bot.Role, objective)
 }
 
+// StreamEvent is one live progress/text update from a runtime execution.
+type StreamEvent struct {
+	Type  string // text|tool|status
+	Text  string
+	Label string // plain zh-TW progress label
+	Tool  string
+	Phase string // start|update|end
+}
+
+// jobControl lets the UI cancel or steer a running execution.
+// Cancel kills the Pi process / stops demo streaming; Steer sends a Pi
+// RPC steer command when supported, else records a queued note.
+type jobControl struct {
+	cancel    context.CancelFunc
+	cancelled atomic.Bool
+	steerCh   chan string
+	mu        sync.Mutex
+	notes     []string
+}
+
+func newJobControl() *jobControl { return &jobControl{steerCh: make(chan string, 8)} }
+
+func (c *jobControl) Cancel() {
+	if c == nil {
+		return
+	}
+	c.cancelled.Store(true)
+	if c.cancel != nil {
+		c.cancel()
+	}
+}
+
+func (c *jobControl) Steer(msg string) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	c.notes = append(c.notes, msg)
+	c.mu.Unlock()
+	select {
+	case c.steerCh <- msg:
+	default:
+	}
+}
+
+func (c *jobControl) Notes() []string {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]string{}, c.notes...)
+}
+
+var errCancelled = fmt.Errorf("已中止（使用者取消）")
+
+// RunDemoStream streams the labeled demo reply word-by-word so colleagues
+// see live typing instead of a frozen screen. Delay is small and
+// configurable (HERDINGCATS_DEMO_STREAM_MS, 0 in tests).
+func RunDemoStream(bot *Bot, objective string, sink func(StreamEvent), ctrl *jobControl) (string, error) {
+	full := RunDemo(bot, objective)
+	if sink == nil {
+		return full, nil
+	}
+	delay := 10 * time.Millisecond
+	if v := os.Getenv("HERDINGCATS_DEMO_STREAM_MS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			delay = time.Duration(n) * time.Millisecond
+		}
+	}
+	sink(StreamEvent{Type: "status", Label: "🤔 思考中…（練習模式 DEMO）"})
+	for _, chunk := range chunkWords(full) {
+		if ctrl != nil && ctrl.cancelled.Load() {
+			return "", errCancelled
+		}
+		sink(StreamEvent{Type: "text", Text: chunk})
+		if delay > 0 {
+			time.Sleep(delay)
+		}
+	}
+	return full, nil
+}
+
+// chunkWords splits after whitespace so streamed text reassembles exactly.
+func chunkWords(s string) []string {
+	var out []string
+	start := 0
+	for i, r := range s {
+		if r == ' ' || r == '\n' || r == '。' || r == '，' {
+			end := i + len(string(r))
+			out = append(out, s[start:end])
+			start = end
+		}
+	}
+	if start < len(s) {
+		out = append(out, s[start:])
+	}
+	return out
+}
+
+// toolLabelZh maps a Pi tool name to plain zh-TW progress for colleagues.
+func toolLabelZh(tool string) string {
+	t := strings.ToLower(tool)
+	switch {
+	case strings.Contains(t, "read") || strings.Contains(t, "cat") || strings.Contains(t, "view") || strings.Contains(t, "open"):
+		return "📖 正在讀檔案…"
+	case strings.Contains(t, "edit") || strings.Contains(t, "write") || strings.Contains(t, "patch") || strings.Contains(t, "create"):
+		return "✏️ 正在修改檔案…"
+	case strings.Contains(t, "bash") || strings.Contains(t, "shell") || strings.Contains(t, "exec") || strings.Contains(t, "command") || strings.Contains(t, "run"):
+		return "⚙️ 正在跑指令…"
+	case strings.Contains(t, "grep") || strings.Contains(t, "search") || strings.Contains(t, "find") || strings.Contains(t, "glob"):
+		return "🔍 正在搜尋…"
+	case strings.Contains(t, "test"):
+		return "🧪 正在跑測試…"
+	case strings.Contains(t, "web") || strings.Contains(t, "fetch") || strings.Contains(t, "http"):
+		return "🌐 正在查網路…"
+	case tool != "":
+		return "🛠️ 正在使用工具（" + tool + "）…"
+	}
+	return "🛠️ 工作中…"
+}
+
 // --- Pi RPC runtime (headless) ---
 // Verified contract (docs/integration-contracts.md, live-unverified here):
 //   pi --mode rpc [--provider X] [--model pattern] [--name N] [--no-session]
@@ -162,6 +287,8 @@ type PiOptions struct {
 	NoSession bool
 	Timeout   time.Duration
 	WorkDir   string
+	Sink      func(StreamEvent) // live text/tool/status updates (optional)
+	Control   *jobControl       // cancel/steer (optional)
 }
 
 type PiResult struct {
@@ -199,6 +326,12 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
+	if opts.Control != nil {
+		opts.Control.cancel = cancel
+		if opts.Control.cancelled.Load() {
+			cancel()
+		}
+	}
 	cmd := exec.CommandContext(ctx, bin, args...)
 	if opts.WorkDir != "" {
 		cmd.Dir = opts.WorkDir
@@ -211,18 +344,49 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	// If ctx is cancelled (user stop / timeout), close the read pipe after
+	// a short grace so a grandchild holding stdout cannot block us forever.
+	go func() {
+		<-ctx.Done()
+		time.Sleep(500 * time.Millisecond)
+		stdout.Close()
+	}()
 	start := time.Now()
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("starting pi: %w", err)
 	}
+	var sendMu sync.Mutex
 	send := func(v map[string]any) {
 		data, _ := json.Marshal(v)
+		sendMu.Lock()
 		stdin.Write(append(data, '\n'))
+		sendMu.Unlock()
 	}
 	send(map[string]any{"id": "herdingcats-1", "type": "prompt", "message": prompt})
+	steerDone := make(chan struct{})
+	defer close(steerDone)
+	if opts.Control != nil {
+		go func() {
+			for {
+				select {
+				case msg := <-opts.Control.steerCh:
+					// Verified RPC command name: steer (live-unverified shape).
+					send(map[string]any{"type": "steer", "message": msg})
+				case <-steerDone:
+					return
+				}
+			}
+		}()
+	}
 
 	res := &PiResult{Usage: &Usage{Source: "unavailable"}}
 	var text strings.Builder
+	sawDelta := false
+	emit := func(ev StreamEvent) {
+		if opts.Sink != nil {
+			opts.Sink(ev)
+		}
+	}
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
 	done := false
@@ -236,6 +400,18 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 			continue // tolerate non-JSON noise lines rather than crashing
 		}
 		res.Events++
+		// Live streaming: text deltas + tool progress, parsed defensively
+		// (event shapes documented, live-unverified — see integration-contracts).
+		if d := extractDelta(ev); d != "" {
+			sawDelta = true
+			emit(StreamEvent{Type: "text", Text: d})
+		}
+		if isThinkingEvent(ev) {
+			emit(StreamEvent{Type: "status", Label: "🤔 思考中…"})
+		}
+		if tool, phase, ok := extractToolEvent(ev); ok {
+			emit(StreamEvent{Type: "tool", Tool: tool, Phase: phase, Label: toolLabelZh(tool)})
+		}
 		switch ev["type"] {
 		case "extension_ui_request":
 			// Blocking UI requests cannot be answered headlessly; cancel
@@ -261,8 +437,15 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 			break
 		}
 	}
+	if !sawDelta && text.Len() > 0 {
+		emit(StreamEvent{Type: "text", Text: text.String()})
+	}
 	stdin.Close() // orderly shutdown per contract
 	waitErr := cmd.Wait()
+	if opts.Control != nil && opts.Control.cancelled.Load() {
+		res.Text = strings.TrimSpace(text.String())
+		return res, errCancelled
+	}
 	if ctx.Err() == context.DeadlineExceeded {
 		return res, fmt.Errorf("pi RPC timed out after %s", timeout)
 	}
@@ -275,6 +458,64 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 		return res, fmt.Errorf("pi exited with error: %w", waitErr)
 	}
 	return res, nil
+}
+
+// extractDelta returns a text delta from documented streaming shapes:
+// {delta:"…"} or {assistantMessageEvent:{type:"text_delta",delta:"…"}}.
+func extractDelta(ev map[string]any) string {
+	if ame, ok := ev["assistantMessageEvent"].(map[string]any); ok {
+		if t, _ := ame["type"].(string); t == "text_delta" || t == "" {
+			if d, ok := ame["delta"].(string); ok {
+				return d
+			}
+		}
+		return ""
+	}
+	if ev["type"] == "message_update" || ev["type"] == "text_delta" {
+		if d, ok := ev["delta"].(string); ok {
+			return d
+		}
+	}
+	return ""
+}
+
+func isThinkingEvent(ev map[string]any) bool {
+	if ame, ok := ev["assistantMessageEvent"].(map[string]any); ok {
+		t, _ := ame["type"].(string)
+		return strings.Contains(t, "thinking")
+	}
+	t, _ := ev["type"].(string)
+	return strings.Contains(t, "thinking")
+}
+
+// extractToolEvent defensively recognizes tool lifecycle events:
+// type containing "tool" with start/update/end, tool name in
+// toolName/tool_name/name/tool.name. Unknown shapes are ignored.
+func extractToolEvent(ev map[string]any) (tool, phase string, ok bool) {
+	t, _ := ev["type"].(string)
+	if !strings.Contains(t, "tool") {
+		return "", "", false
+	}
+	for _, k := range []string{"toolName", "tool_name", "name"} {
+		if v, isStr := ev[k].(string); isStr && v != "" {
+			tool = v
+			break
+		}
+	}
+	if tool == "" {
+		if tm, isMap := ev["tool"].(map[string]any); isMap {
+			tool, _ = tm["name"].(string)
+		}
+	}
+	switch {
+	case strings.Contains(t, "start") || strings.Contains(t, "call"):
+		phase = "start"
+	case strings.Contains(t, "end") || strings.Contains(t, "result") || strings.Contains(t, "complete"):
+		phase = "end"
+	default:
+		phase = "update"
+	}
+	return tool, phase, true
 }
 
 // collectText extracts assistant text deltas from streaming events.

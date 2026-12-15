@@ -55,6 +55,12 @@ herdingcats ask "weekly report"
   then create new or update existing (backed up first, rollback ready).
   Share yours the same way: **Share** on the Bot card — a sanitization
   preview removes keys/passwords/personal data before anything leaves.
+- Replies stream live (word by word, plain progress, elapsed timer),
+  stop anytime; if a Bot goes quiet too long you get a stuck banner
+  with one-click keep-waiting / nudge / switch Bot (context carries) /
+  fast-model rerun / stop — never an auto-kill. Patience level in web
+  Settings or `herdingcats patience fast|normal|patient`. CLI
+  `ask/chat/run --stream` streams too (default on a tty).
 - `herdingcats tour` — 2-minute guided tour.
 
 Defaults are already on: patrol checks, budget guardrail, auto-retry,

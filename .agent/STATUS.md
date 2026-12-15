@@ -5,6 +5,13 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Streaming replies + stuck detection: async web jobs + SSE
+  (replay/heartbeat/token), defensive Pi delta/tool parsing, DEMO
+  word-by-word streaming, CLI --stream (tty default), watchdog
+  (idle/long-tool/long-total, patience fast/normal/patient) with
+  inbox+chat notices and wait/steer/switch-bot/cheap-rerun/cancel
+  actions, job persistence + interrupted-on-restart marking.
+  Fake-Pi + httptest SSE tested; live Pi event shapes unverified.
 - Existing-Pi reuse: detection (pi --list-models cached, settings
   defaults, models.json names/host only, auth.json provider names only,
   env key names only), wizard two-option choice (web + CLI), grouped
