@@ -75,8 +75,23 @@ game-board layouts plus named style packs — one prompt like
 palettes, no third-party assets). The office is a Gather-Town-like
 top-down map: 17 Bots walk around, type at their desks when busy,
 lounge when idle, raise a hand when they need you, and gather in the
-meeting room to speak; drag to pan, scroll to zoom.
+meeting room to speak; drag to pan, scroll to zoom. Idle Bots nap, sip
+coffee, read and small-talk in the lounge; click a Bot for its card
+(approve/reject/answer needs-you inline), drag a Bot to another desk to
+swap seats (persisted).
 See [docs/customization.zh-TW.md](docs/customization.zh-TW.md).
+
+The main-area arrangement is a **layout file**:
+`~/.herdingcats/layouts/*.json` window trees (built-in classic /
+office-first / board / chat-focus / retro98), switched from the 🧩 menu
+or `Ctrl+Shift+L`, hot-reloaded on save — a coding agent can write new
+layouts (guide README installed alongside), and an invalid file falls
+back to classic instead of blanking the page.
+See [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md).
+
+![Layout switcher + office-first layout, demo data](docs/screenshots/layout-switcher.svg)
+
+![Office Bot card, demo data](docs/screenshots/office-card.svg)
 
 ![Bot office top-down map, demo data](docs/screenshots/office-gather.svg)
 

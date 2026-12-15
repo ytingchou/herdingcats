@@ -74,6 +74,18 @@
 圍桌發言，可拖曳平移/滾輪縮放。主題可存檔、匯出 mod 包分享。
 詳見 [docs/customization.zh-TW.md](docs/customization.zh-TW.md)。
 
+主畫面排版另外是**版面檔案**：`~/.herdingcats/layouts/*.json` 窗格樹
+（內建 classic／office-first／board／chat-focus／retro98），右上角
+「🧩 版面」或 `Ctrl+Shift+L` 切換，改檔存檔 hot-reload，coding agent
+也能直接寫新版面（同資料夾附 README 指南），寫壞自動退回經典不白畫面。
+辦公室閒置 Bot 會打瞌睡、喝咖啡、看書、閒聊；點 Bot 開卡片（需要你
+可直接核准），拖 Bot 換座位會存起來。詳見
+[docs/layouts.zh-TW.md](docs/layouts.zh-TW.md)。
+
+![版面選單與 office-first 版面（示範資料）](docs/screenshots/layout-switcher.svg)
+
+![辦公室 Bot 卡片（示範資料）](docs/screenshots/office-card.svg)
+
 ![Bot 辦公室俯視地圖（示範資料）](docs/screenshots/office-gather.svg)
 
 ![預設畫廊](docs/screenshots/preset-gallery.svg)

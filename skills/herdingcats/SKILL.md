@@ -275,9 +275,44 @@ Full CLI reference: `herdingcats --help`. Docs in repo `docs/` (zh-TW):
   `herdingcats-theme-mod`, all values validated/clamped on import.
 - Office scene is a Gather-Town-like top-down canvas map (rooms, desks,
   meeting room, lounge, pantry; bots walk between them, pan/zoom, click
-  bot = chat, click meeting room = live meeting). It renders from
+  bot = card panel (needs-you inline), drag bot = swap seats,
+  click meeting room = live meeting). It renders from
   `GET /api/home` bots state + `meeting`
   (bot ids at the meeting table: live autonomous meeting first, else
   active team run) + `meeting_goal`; live meetings also carry
   `meeting_id`, `meeting_speaker`, `meeting_speech`, `meeting_phase`
   for the speaker bubble.
+
+## Layout files + office completion
+
+- Layouts are agent-editable JSON window trees in
+  `HERDINGCATS_HOME/layouts/<name>.json` (guide: `layouts/README.md`,
+  installed on init, user edits never overwritten). Node types
+  row|column|stack|block with weight/min_w/min_h; a block with
+  `floating:true` (or top-level `floating`) is a drawer. Blocks:
+  sidebar, office, home-zones, chat, team-board, inbox, tasks,
+  artifacts, cost, cat-helper, text (plain text only — HTML/script is
+  rejected by validation and rendered via textContent).
+- Built-ins: classic (current UI), office-first, board, chat-focus,
+  retro98. Switch via header 🧩 menu, Ctrl+Shift+L, theme prompt
+  「使用 office-first layout」/「切換版面 board」, or API:
+  `GET /api/layouts`, `GET /api/layouts/active` (tree + etag/version +
+  error; poll for hot-reload), `POST /api/layouts/switch {name}`,
+  `POST /api/layouts/export {name}`, `POST /api/layouts/import
+  {name?, layout|content}` (validated + clamped), `POST
+  /api/layouts/reset` (escape hatch to classic). Invalid active file
+  falls back to classic with problems listed — never a blank page.
+  Active layout persists in state.
+- Office canvas: idle Bots nap (Zzz)/coffee/read/small-talk in the
+  lounge (deterministic zh-TW lines, not AI speech); click a Bot for a
+  card (status, current task, context %, model or honest unknown,
+  needs-you approve/reject/answer via existing inbox/growth APIs, open
+  chat); drag Bot/desk to another desk to swap seats, persisted via
+  `POST /api/office/desk-order {order:[bot-ids]}` (also in
+  `GET /api/home` as `desk_order`, per-bot card fields
+  task_title/model/context_pct/context_known/needs_*/helper_for).
+  Delegated child-task Bots stand by the parent Bot desk (real
+  parent_id data). Desk monitors show task snippet / APPROVE? /
+  idle screensaver. Scene variants cafe|starship|cyberpunk|retro|
+  holiday (plus existing) have their own room names + decor
+  （艦橋/Ready Room, neon signs, CRT scanlines, tree lights).

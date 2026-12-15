@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.8.0 — layout files + office completion — layout files + office completion
+
+- Layout files: agent-editable window-tree JSON in
+  `HERDINGCATS_HOME/layouts/<name>.json` (row/column/stack/block,
+  weight/min_w/min_h, floating drawer; blocks sidebar/office/home-zones/
+  chat/team-board/inbox/tasks/artifacts/cost/cat-helper/text-plain-text).
+  Built-ins classic/office-first/board/chat-focus/retro98 installed on
+  init without overwriting edits, plus an agent guide `layouts/README.md`.
+  API list/switch/active(etag)/export/import(validate+clamp, no HTML
+  injection)/reset; invalid active file falls back to classic with the
+  problems surfaced (never a blank page); hot-reload polling re-renders
+  in place. Header 🧩 menu + Ctrl+Shift+L + theme prompt
+  「使用 office-first layout」/「切換版面 board」. Docs: docs/layouts.zh-TW.md.
+- Office completion: lounge social (nap Zzz/coffee/read/deterministic
+  zh-TW small talk), click-Bot card (status/task/context %/model-or-
+  unknown/needs-you approve-reject-answer inline/open chat), drag
+  Bot/desk to swap seats persisted as `desk_order`
+  (`POST /api/office/desk-order`), per-variant decor + room names
+  (cafe/starship 艦橋-Ready Room/cyberpunk neon/retro CRT scanlines/
+  holiday tree lights), desk monitors (task snippet / APPROVE? / idle
+  screensaver), delegated helpers stand by the parent Bot desk.
+
 ## v0.7.0 — skill mining, MCP, meetings, office mod
 
 - Autonomous Bot meetings + live viewing: persisted phased meetings
@@ -24,7 +46,7 @@
   with door gaps, furniture, Bot characters that walk between places
   (busy -> desk typing + screen glow, idle -> lounge wander, needs-you
   -> raised hand, meeting -> walk in, sit around table, speaker bubble
-  + ring), pan/zoom/fit, click bot = chat, click meeting room = live
+  + ring), pan/zoom/fit, click bot = card, drag bot = swap seats, click meeting room = live
   meeting, DPR-crisp, reduced-motion static, tab-hidden pause.
 - Named style packs via prompt + gallery: 使用 Muse 風格 (warm paper),
   使用 Grok Bot 風格 (dark high-contrast), 使用 Orca 風格 (team-board

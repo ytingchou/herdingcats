@@ -5,6 +5,22 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Layout files + office completion (2026-12-16): agent-editable
+  window-tree JSON in HERDINGCATS_HOME/layouts/<name>.json
+  (row/column/stack/block, weight/min_w/min_h, floating drawer, plain-text
+  blocks only), built-ins classic/office-first/board/chat-focus/retro98
+  installed on init without overwriting edits + layouts/README.md agent
+  guide, API list/switch/active-etag/export/import(validate+clamp)/
+  reset, invalid active falls back to classic with problems surfaced,
+  hot-reload polling, header menu + Ctrl+Shift+L + theme-prompt switch,
+  active persisted. Office: lounge social (nap/coffee/read/small talk),
+  click-Bot card with inline needs-you actions, drag-to-swap seats
+  persisted (desk_order), cafe/starship/cyberpunk/retro/holiday decor +
+  room names, desk monitors (snippet/APPROVE?/screensaver), delegated
+  helpers by parent desk. Playwright screenshots layout-switcher/
+  office-card/office-lounge (+svg embeds); full go vet+test, windows/
+  linux amd64 cross-compile, node --check, zero double backslash.
+  Live Pi/Windows unverified (same as below).
 - Artifacts + Bot Evaluation + Cost Center + Chief of Staff: versioned
   artifact library (auto-capture on completion, kind detection, preview/
   copy/download/diff/restore/handoff-to-Bot as new version, web 📦 tab +
