@@ -1,4 +1,4 @@
-// Package templates embeds the 16 built-in Bot templates and 6 Bot Groups.
+// Package templates embeds the 17 built-in Bot templates and 6 Bot Groups.
 package templates
 
 import "embed"

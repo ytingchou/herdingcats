@@ -156,6 +156,31 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
  .zones{grid-template-columns:1fr}.optgrid{grid-template-columns:1fr}
  .bubble{max-width:94%}
 }
+
+/* ---------- Cat helper ---------- */
+#catBtn{position:fixed;right:22px;bottom:22px;z-index:90;width:62px;height:62px;border-radius:50%;font-size:32px;padding:0;background:var(--surface);border:1.5px solid var(--accent);box-shadow:var(--shadow-lg);animation:catBounce 2.6s ease-in-out infinite}
+#catBtn:hover{filter:none;transform:scale(1.07)}
+@keyframes catBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+#catBadge{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:var(--red);color:#fff;font-size:12.5px;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 6px}
+#catPanel{position:fixed;right:22px;bottom:96px;z-index:91;width:min(400px,calc(100vw - 28px));height:min(560px,calc(100dvh - 130px));background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-lg);display:none;flex-direction:column;overflow:hidden}
+#catPanel.open{display:flex;animation:catIn .22s ease}
+@keyframes catIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+#catHead{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface2)}
+#catHead .face{font-size:30px}
+#catHead b{font-size:16.5px;display:block}
+#catHead small{color:var(--muted);font-size:12.5px;display:block}
+#catHead button{margin-left:auto;background:transparent;color:var(--muted);min-height:36px;padding:4px 10px;font-size:18px}
+#catMsgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px}
+.catMsg{max-width:88%;padding:10px 13px;border-radius:15px;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.catMsg.cat{background:var(--surface2);border:1px solid var(--line);border-bottom-left-radius:5px;align-self:flex-start}
+.catMsg.me{background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:5px;align-self:flex-end}
+.catMsg.typing{color:var(--muted)}
+#catChips{display:flex;flex-wrap:wrap;gap:7px;padding:0 14px 10px}
+#catChips button{background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:999px;font-size:13.5px;font-weight:500;padding:7px 13px;min-height:36px}
+#catChips button:hover{border-color:var(--accent)}
+#catForm{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+#catInput{flex:1;font-size:15.5px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-family:inherit;min-width:0}
+@media(max-width:640px){#catBtn{right:16px;bottom:16px;width:56px;height:56px;font-size:28px}#catPanel{right:14px;bottom:84px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -477,6 +502,16 @@ pre{white-space:pre-wrap;background:#241e17;color:#ffe9d6;padding:14px;border-ra
 <button class="green" onclick="closeHelp()" style="margin-top:16px">知道了</button>
 </div></div>
 <div class="modal" id="shareModal"><div class="modalbox" id="shareModalBox"></div></div>
+
+<button id="catBtn" aria-label="貓咪小幫手：問使用問題" title="貓咪小幫手，問我任何使用問題喵" onclick="toggleCat()">🐱<span id="catBadge"></span></button>
+<div id="catPanel" role="dialog" aria-label="貓咪小幫手">
+<div id="catHead"><span class="face">🐱</span><div><b>貓咪小幫手</b><small id="catSub">樂於助人，隨叫隨到喵</small></div>
+<button aria-label="關閉貓咪小幫手" onclick="toggleCat(false)">✕</button></div>
+<div id="catMsgs"></div>
+<div id="catChips"></div>
+<div id="catForm"><input id="catInput" placeholder="問我任何使用問題喵…" aria-label="問貓咪小幫手">
+<button onclick="catSend()">送出</button></div>
+</div>
 <div id="toast"></div>
 <script>
 var token=new URLSearchParams(location.search).get('token')||'';
@@ -492,6 +527,7 @@ function show(v){['home','chat','team','goals','inbox','tasks','projects','trigg
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 var healthPending=false,homePending=false;
 function loadHealth(){if(healthPending)return;healthPending=true;api('health').then(function(h){var el=document.getElementById('health');
+ var cb=document.getElementById('catBadge');if(cb){cb.style.display=h.inbox_open>0?'flex':'none';cb.textContent=h.inbox_open}
  if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
  else{el.className='';el.textContent='✅ 一切正常，Bot 團隊待命中（'+h.bots+' 位）'}}).catch(function(){}).then(function(){healthPending=false})}
 function loadBots(){api('bots').then(function(bots){botsCache=bots;
@@ -1521,7 +1557,7 @@ document.addEventListener('keydown',function(e){
  var tag=(e.target&&e.target.tagName)||'';
  var typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.isComposing;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette();return}
- if(e.key==='Escape'){closePalette();closeHelp();closeInspector();closeSidebar();closeModal();return}
+ if(e.key==='Escape'){closePalette();closeHelp();toggleCat(false);closeInspector();closeSidebar();closeModal();return}
  if(typing)return;
  if(e.key==='?'){e.preventDefault();openHelp();return}
  if(pendingG){pendingG=false;
@@ -1533,6 +1569,49 @@ document.addEventListener('keydown',function(e){
   else if(e.key==='k'){e.preventDefault();triageSelect(triageIdx-1)}
   else if(e.key==='a'){e.preventDefault();triageAct('approve')}
   else if(e.key==='r'){e.preventDefault();triageAct('reject')}}});
+
+/* ---------- Cat helper ---------- */
+var catOpened=false,catBusy=false;
+var catPageNames={home:'首頁',chat:'對話',team:'團隊協作',goals:'目標',inbox:'需要你',tasks:'任務',projects:'專案',triggers:'觸發器',artifacts:'成果庫',cost:'成本中心',settings:'設定'};
+function catBubble(text,who){var d=document.createElement('div');d.className='catMsg '+who;d.textContent=text;
+ var box=document.getElementById('catMsgs');box.appendChild(d);box.scrollTop=box.scrollHeight;return d}
+function toggleCat(force){var panel=document.getElementById('catPanel');
+ var open=(typeof force==='boolean')?force:!panel.classList.contains('open');
+ panel.classList.toggle('open',open);
+ if(open){document.getElementById('catInput').focus();if(!catOpened){catOpened=true;catGreet()}}}
+function catGreet(){api('health').then(function(h){
+ var page=catPageNames[currentView]||'首頁';
+ var msg='喵！我是貓咪小幫手 🐱 你現在在「'+page+'」頁面。\n';
+ if(h.demo||!h.ai_configured)msg+='我發現 AI 還沒連上，先用內建常見問題陪你；到「設定」連上 AI 後我會更聰明喵。';
+ else msg+='AI 已連線，有什麼使用問題儘管問我喵！';
+ if(h.inbox_open>0)msg+='\n另外提醒：有 '+h.inbox_open+' 件事在「需要你」等你決定喵。';
+ catBubble(msg,'cat');
+ document.getElementById('catSub').textContent=(h.ai_configured&&!h.demo)?'AI 已連線，隨叫隨到喵':'練習模式中，先用常見問題陪你喵';
+}).catch(function(){catBubble('喵！我是貓咪小幫手 🐱 使用問題都可以問我！','cat')});
+ var chips=['怎麼開始？','連不上 AI','怎麼分享 Bot？','Bot 卡住了','快捷鍵'];
+ var box=document.getElementById('catChips');box.innerHTML='';
+ chips.forEach(function(c){var b=document.createElement('button');b.textContent=c;
+  b.addEventListener('click',function(){catAsk(c)});box.appendChild(b)})}
+function catSend(){var el=document.getElementById('catInput');var t=el.value.trim();if(!t||catBusy)return;el.value='';catAsk(t)}
+function catAsk(text){if(catBusy)return;catBubble(text,'me');catBusy=true;
+ var typing=catBubble('🐱 思考中…','cat typing');
+ api('help',{method:'POST',body:JSON.stringify({text:text,page:catPageNames[currentView]||currentView})}).then(function(r){
+  if(r.error){typing.textContent='喵嗚，出錯了：'+r.error;catBusy=false;return}
+  if(r.source==='faq'||!r.job){typing.className='catMsg cat';typing.textContent=r.answer||'喵？';catBusy=false;
+   document.getElementById('catMsgs').scrollTop=1e9;return}
+  typing.className='catMsg cat';typing.textContent='';
+  var es=new EventSource('/api/jobs/'+r.job.id+'/events?token='+encodeURIComponent(token));
+  function onEv(e){var ev;try{ev=JSON.parse(e.data)}catch(x){return}
+   if(ev.type==='text'){typing.textContent+=ev.text;document.getElementById('catMsgs').scrollTop=1e9}
+   else if(ev.type==='done'||ev.type==='error'){es.close();catBusy=false;
+    if(ev.type==='error')typing.textContent+='\n❌ '+(ev.text||'出錯了喵');
+    if(!typing.textContent)typing.textContent='喵，完成了！還有問題嗎？';
+    document.getElementById('catMsgs').scrollTop=1e9}}
+  ['text','done','error'].forEach(function(t){es.addEventListener(t,onEv)});
+  es.onerror=function(){};
+ }).catch(function(){typing.textContent='喵嗚，連線出問題，請確認 HerdingCats 視窗還開著。';catBusy=false})}
+document.getElementById('catInput').addEventListener('keydown',function(e){
+ if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();catSend()}});
 
 </script>
 </body>

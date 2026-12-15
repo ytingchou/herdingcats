@@ -49,7 +49,7 @@ herdingcats review <task-id>
 
 ### A4. 成果庫 / 評測 / 成本 / 統籌
 ```sh
-herdingcats bot list | tail -1        # 應為 (16 bots)
+herdingcats bot list | tail -1        # 應為 (17 bots)
 herdingcats ask --chief "幫我看今天有哪些事情需要處理"
 herdingcats artifact list             # 剛完成的任務應自動進成果庫
 herdingcats bot eval run jira-pm      # 起始案例；真 Pi 下應多數通過

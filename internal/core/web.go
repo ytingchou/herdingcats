@@ -202,6 +202,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		ws.jobsAPI(w, r, path)
 		return
 	}
+	if path == "help" {
+		ws.helpAPI(w, r)
+		return
+	}
 	if path == "team" || strings.HasPrefix(path, "team/") {
 		ws.teamAPI(w, r, path)
 		return
@@ -638,7 +642,7 @@ func botEmoji(id string) string {
 		"frontend-engineer": "🖥️", "python-engineer": "🐍", "java-engineer": "☕",
 		"airflow-engineer": "🌬️", "jira-pm": "📋", "weekly-reporter": "📰",
 		"code-reviewer": "🔍", "verification-engineer": "✅", "automation": "⏰",
-		"chief-of-staff": "🧭", "incident-doctor": "🐛", "meeting-assistant": "📋", "pr-reviewer": "🔄",
+		"chief-of-staff": "🧭", "incident-doctor": "🐛", "meeting-assistant": "📋", "pr-reviewer": "🔄", "cat-helper": "🐱",
 	}
 	if e, ok := m[id]; ok {
 		return e

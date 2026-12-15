@@ -1,0 +1,109 @@
+package core
+
+// 貓咪小幫手 (cat-helper): floating help panel backend.
+//
+// POST /api/help {text, page}:
+//   - Rule-based FAQ match answers instantly, even before AI is set up
+//     (source "faq") — the helper must help during setup, not after it.
+//   - No FAQ match + AI configured: stream via the existing async job
+//     API to the cat-helper Bot (source "ai", job included).
+//   - No FAQ match + no AI: honest fallback listing what it can answer
+//     offline and how to connect AI (source "faq").
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+)
+
+type faqEntry struct {
+	keys   []string
+	answer string
+}
+
+var helperFAQ = []faqEntry{
+	{[]string{"怎麼開始", "如何開始", "第一次", "上手", "入門", "getting started", "start"},
+		"喵，歡迎來到 HerdingCats！三步驟就上手：\n1. 首頁選你的工作（前端/Java/Python/資料/PM/全團隊），團隊自動設定好\n2. 到「設定」連 AI：有現成 Pi 設定選「使用現有的 Pi 設定」一鍵完成，或填公司 LiteLLM 網址＋API Key\n3. 回首頁用中文打一句話，例如「幫我修登入逾時的 bug」，系統會自動派給適合的 Bot\n還沒連 AI 也沒關係，先用練習模式（DEMO）熟悉流程，不花 token 喵。"},
+	{[]string{"連不上", "連線失敗", "ai 連", "litellm", "api key", "apikey", "金鑰", "設定 ai", "模型"},
+		"別擔心，連線問題很常見喵。請依序檢查：\n1. 「設定」頁二選一：已有 Pi 設定就選「使用現有的 Pi 設定（推薦）」，不用填任何金鑰\n2. 用公司 LiteLLM：確認網址正確（通常以 /v1 結尾）、API Key 貼在密碼欄位，點「測試連線」看能不能撈到模型清單\n3. 選好模型後點「測試訊息」，收到回覆就是通了\n4. 公司網路擋住時，確認你在公司網路/VPN 內再試\nAPI Key 只存在 Pi 自己的設定裡，不會進 HerdingCats、也不會出現在分享檔，放心喵。"},
+	{[]string{"分享", "share", "匯入", "import", "分享碼"},
+		"分享 Bot 給同事這樣做喵：\n1. 在 Bot 卡片點「📤 分享」（可勾選多隻或分享整個群組）\n2. 先看去敏預覽：系統會列出移除了什麼（金鑰、私人欄位），確認後才匯出\n3. 把檔案給同事，或複製 HC-BOT-1: 開頭的分享碼貼給他\n4. 同事匯入時會先預覽差異，選「建立新 Bot」或「更新現有」（自動備份、可還原）\n預設不帶記憶、信任重置為 supervised，所以同事拿到的是乾淨的 Bot 喵。"},
+	{[]string{"卡住", "沒反應", "stuck", "等很久", "不動"},
+		"Bot 卡住先別急喵，畫面會分級提醒你，而且永遠不會自己把 Bot 殺掉。你可以選：\n1. 繼續等（模型思考中或工具跑比較久）\n2. 輕推一下（送一則提醒訊息）\n3. 換一隻 Bot 接手\n4. 換快速模型重跑\n5. 中止這件工作\n如果整個畫面都沒反應，先重新整理頁面；進行中的工作會自動接回來喵。"},
+	{[]string{"快捷鍵", "shortcut", "鍵盤", "cmd+k", "ctrl+k"},
+		"好用的快捷鍵喵：\n• ⌘K / Ctrl+K：命令面板，搜尋 Bot、專案、技能、任務\n• ?：快捷鍵說明\n• Esc：關閉面板\n• g 再按 h/c/i/t：跳首頁/對話/需要你/團隊\n• 需要你頁面：j/k 上下選、a 核准、r 拒絕\n• Enter 送出（注音選字時不會誤送）、Shift+Enter 換行"},
+	{[]string{"核准", "approve", "需要你", "收件匣", "inbox"},
+		"「需要你」是所有要你決定的事的收件匣喵：核准、拒絕或打字回答都可以。\n點核准會立刻反應，Bot 在背景繼續執行，不用等它跑完。\n鍵盤更快：j/k 選一件、a 核准、r 拒絕。\n為什麼要核准？因為這隻 Bot 的信任等級是 supervised，重要動作先問你；信任它之後可以在 Bot 設定調高信任等級喵。"},
+	{[]string{"建立 bot", "新 bot", "create bot", "自己的 bot", "客製"},
+		"建立自己的 Bot 很簡單喵：點右上角「✨ 新 Bot」，用中文描述你想要的 Bot（例如「幫我整理會議記錄的 Bot」），回答幾個訪談問題，預覽試跑滿意後就建立完成。\n之後還可以教它技能、編輯它的 SOUL.md（個性）和 MEMORY.md（記憶），越用越懂你喵。"},
+	{[]string{"觸發器", "trigger", "自動", "排程", "jira"},
+		"觸發器讓 Bot 自動開工喵：支援檔案變更、排程、Jira、Git、webhook 五種。\n在「觸發器」頁建立，預設是停用的，先 dry-run 試跑確認沒問題再啟用；有冷卻時間和每日上限，不會暴走。\n注意：觸發器需要 Web 介面開著才會跑（目前沒有背景常駐服務），這點我誠實告訴你喵。"},
+	{[]string{"demo", "練習模式", "示範"},
+		"練習模式（DEMO）是還沒連上 AI 時的示範流程喵：Bot 的回覆是示範內容，不花 token、不是真的 AI 在回答。\n到「設定」連上 AI（沿用 Pi 設定或 LiteLLM）之後，DEMO 標示就會消失，變成真的喵。"},
+	{[]string{"更新", "update", "新版", "sync", "升級", "tag"},
+		"更新 HerdingCats 喵：公司 sync 新版 tag（例如 v0.6.0）後，重新雙擊 start.bat / HerdingCats.desktop 開啟就好。\n你的 Bot、記憶和設定都在 ~/.herdingcats，不會被更新覆蓋；新版內建 Bot 會自動補進來喵。"},
+	{[]string{"專案", "project", "綁定", "資料夾"},
+		"綁定專案喵：左側邊欄「綁定專案」選你的工作資料夾，系統自動偵測 git 和技術棧，之後 Bot 會在正確的目錄工作、改 code 用 git worktree 隔離，不會弄亂你正在用的分支。\n每個專案可以設預設 Bot/群組喵。"},
+	{[]string{"信任", "trust", "權限", "supervised"},
+		"信任階梯喵：supervised（重要動作先問你核准）、trusted（可自動執行）、propose-only（只提案不動手）。\n新匯入的 Bot 一律從 supervised 開始，合作順利再調高。\n提醒：這是流程把關，不是 sandbox 隔離，Bot 還是在你的電腦上執行喵。"},
+	{[]string{"成本", "cost", "額度", "用量", "token"},
+		"成本中心喵：左側「成本中心」看每週額度、用量和各 Bot 花費，超額會警告，也能開智慧路由（簡單問題用快速模型省錢）。\n查不到的用量會老實顯示查不到，不會編數字喵。"},
+	{[]string{"你是誰", "你好", "哈囉", "hello", "hi", "喵"},
+		"喵！我是貓咪小幫手，HerdingCats 的駐點小幫手 🐱\n上手、連 AI、分享 Bot、Bot 卡住、快捷鍵……使用這個程式的任何問題都可以問我。\n還沒連 AI 時我先用內建常見問題回答；連上 AI 後我會更聰明喵！"},
+}
+
+// matchHelperFAQ returns the FAQ answer for text, or "".
+func matchHelperFAQ(text string) string {
+	t := strings.ToLower(strings.TrimSpace(text))
+	if t == "" {
+		return ""
+	}
+	for _, e := range helperFAQ {
+		for _, k := range e.keys {
+			if strings.Contains(t, strings.ToLower(k)) {
+				return e.answer
+			}
+		}
+	}
+	return ""
+}
+
+func (ws *webServer) helpAPI(w http.ResponseWriter, r *http.Request) {
+	a := ws.app
+	if r.Method != "POST" {
+		writeJSON(w, 405, map[string]any{"error": "POST only"})
+		return
+	}
+	var req struct {
+		Text string `json:"text"`
+		Page string `json:"page"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil || strings.TrimSpace(req.Text) == "" {
+		writeJSON(w, 400, map[string]any{"error": "請輸入想問貓咪小幫手的問題"})
+		return
+	}
+	if ans := matchHelperFAQ(req.Text); ans != "" {
+		writeJSON(w, 200, map[string]any{"source": "faq", "answer": ans})
+		return
+	}
+	if !a.aiConfigured() {
+		writeJSON(w, 200, map[string]any{"source": "faq", "answer": "喵，這題我需要連上 AI 才能好好回答你。\n先到「設定」連 AI：「使用現有的 Pi 設定」一鍵完成，或填公司 LiteLLM 網址＋API Key。\n在那之前，這些我可以立刻回答：怎麼開始、連不上 AI、怎麼分享 Bot、Bot 卡住了、快捷鍵——點下面的建議問題試試喵！"})
+		return
+	}
+	bot, err := FindBot(a.store.Home, "cat-helper")
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"error": "找不到貓咪小幫手 Bot，請重新開啟程式讓它自動安裝"})
+		return
+	}
+	objective := req.Text
+	if req.Page != "" {
+		objective = "[使用者目前在 Web 介面的「" + req.Page + "」頁面]\n" + objective
+	}
+	job, err := a.startJob(bot, objective, "", "貓咪小幫手", execOptions{source: "web-help", route: "cheap-first"}, "")
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"source": "ai", "job": a.jobView(job)})
+}

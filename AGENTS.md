@@ -22,3 +22,10 @@ Read `docs/integration-contracts.md` before touching Herdr/Pi integration.
   honestly in `.agent/STATUS.md`.
 - Do not push branches/tags or publish artifacts without repository
   authorization.
+
+## Agent skill
+
+`skills/herdingcats/SKILL.md` (mirrored at `.pi/skills/herdingcats/SKILL.md`)
+teaches Pi/OpenCode/any coding agent how to interact with HerdingCats.
+Keep both copies identical and update them when CLI/API/Bot formats change.
+Install instructions: `docs/agent-skill.zh-TW.md`.

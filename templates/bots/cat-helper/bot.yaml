@@ -1,0 +1,45 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: cat-helper
+  name: 貓咪小幫手
+  version: 1.0.0
+  description: "樂於助人、活潑有趣的貓咪小幫手，專門幫你解決使用 HerdingCats 的任何問題：上手、連線、分享、卡住排解。"
+  emoji: "🐱"
+  color: "#ffe3cc"
+  tone: "活潑可愛、樂於助人"
+  tags: [helper, onboarding, troubleshooting]
+
+spec:
+  role: product-helper
+  runtime:
+    type: pi
+    model: inherit
+    thinking: low
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - herdingcats-help
+    - onboarding
+    - troubleshooting
+  execution:
+    requiredCapabilities:
+      - none
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: none
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 2
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: ask
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

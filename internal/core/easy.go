@@ -340,7 +340,7 @@ var presets = []preset{
 	{"python-dev", "Python 後端：Python + 架構 + review + 驗證", "Python backend", []string{"python-engineer", "architect", "code-reviewer", "verification-engineer"}, "python-fullstack-team", "", "", ""},
 	{"data", "資料工程：Airflow + Python + 架構 + 驗證，含每日巡邏", "Data engineering", []string{"airflow-engineer", "python-engineer", "architect", "verification-engineer"}, "data-engineering-team", "", "", ""},
 	{"pm", "專案管理：Jira + 週報 + 自動化 + 助理，週五自動週報", "Project management", []string{"jira-pm", "weekly-reporter", "automation", "assistant"}, "project-management-team", "weekly-reporter", "0 9 * * 5", "Summarize my engineering work this week"},
-	{"full-team", "完整工程團隊（16 Bot 全開）", "Full engineering team", []string{"chief-of-staff", "assistant", "architect", "uiux-designer", "frontend-engineer", "python-engineer", "java-engineer", "airflow-engineer", "jira-pm", "weekly-reporter", "code-reviewer", "verification-engineer", "automation", "incident-doctor", "meeting-assistant", "pr-reviewer"}, "engineering-team", "weekly-reporter", "0 9 * * 5", "Summarize my engineering work this week"},
+	{"full-team", "完整工程團隊（17 Bot 全開）", "Full engineering team", []string{"chief-of-staff", "assistant", "architect", "uiux-designer", "frontend-engineer", "python-engineer", "java-engineer", "airflow-engineer", "jira-pm", "weekly-reporter", "code-reviewer", "verification-engineer", "automation", "incident-doctor", "meeting-assistant", "pr-reviewer", "cat-helper"}, "engineering-team", "weekly-reporter", "0 9 * * 5", "Summarize my engineering work this week"},
 }
 
 func (a *app) cmdPreset(args []string) error {

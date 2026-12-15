@@ -37,6 +37,11 @@ light/dark follows the system or a manual toggle.
 - **Chat**: streaming replies, plain-language tool progress, attachments, IME-safe
 - **Team**: shared task board with parallel division of labor, @bot interjections
 - **Artifacts / Cost**: versioned outputs, weekly quota and usage
+- **🐱 Cat Helper**: floating cat button, ask any usage question; built-in FAQ answers even before AI is connected
+
+![Cat Helper panel, demo data](docs/screenshots/cat-helper.svg)
+
+A project skill for coding agents lives at `skills/herdingcats/SKILL.md` (`.pi/skills/` for Pi); see [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md).
 
 ## 🚀 Start in 3 steps (no Bot management)
 
@@ -261,7 +266,7 @@ git clone https://github.com/ytingchou/herdingcats.git
 cd herdingcats
 ./install.sh              # Windows: .\install.ps1
 
-herdingcats init          # installs 16 Bots + 6 Groups into ~/.herdingcats
+herdingcats init          # installs 17 Bots + 6 Groups into ~/.herdingcats
 herdingcats doctor        # capability-check Git / Herdr / Pi / SSH
 herdingcats bot list
 herdingcats chat assistant "Hello, help me plan my week"

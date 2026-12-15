@@ -35,6 +35,11 @@
 - **對話**：串流回覆、白話工具進度、附件拖放、注音組字不誤送
 - **團隊協作**：共享任務板平行分工，隨時 @Bot 插話
 - **成果庫／成本中心**：版本化成果、每週額度與用量
+- **🐱 貓咪小幫手**：右下角浮動貓咪，任何使用問題隨叫隨到；還沒連 AI 也能用內建常見問題回答
+
+![貓咪小幫手面板（示範資料）](docs/screenshots/cat-helper.svg)
+
+給 coding agent 的專案 Skill 在 `skills/herdingcats/SKILL.md`（Pi 用 `.pi/skills/`），安裝方式見 [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md)。
 
 ## 🚀 三步驟開始（不用管 Bot）
 

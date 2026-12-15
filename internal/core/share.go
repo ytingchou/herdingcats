@@ -40,13 +40,13 @@ const (
 	maxPromptBytes  = 512 << 10
 )
 
-// builtinBotIDs are the 16 template Bots; --all-custom shares the rest.
+// builtinBotIDs are the 17 template Bots; --all-custom shares the rest.
 var builtinBotIDs = map[string]bool{
 	"assistant": true, "architect": true, "uiux-designer": true,
 	"frontend-engineer": true, "python-engineer": true, "java-engineer": true,
 	"airflow-engineer": true, "jira-pm": true, "weekly-reporter": true,
 	"code-reviewer": true, "verification-engineer": true, "automation": true,
-	"chief-of-staff": true, "incident-doctor": true, "meeting-assistant": true, "pr-reviewer": true,
+	"chief-of-staff": true, "incident-doctor": true, "meeting-assistant": true, "pr-reviewer": true, "cat-helper": true,
 }
 
 type Redaction struct {

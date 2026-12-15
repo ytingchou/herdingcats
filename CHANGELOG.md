@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.6.1 — cat helper + agent skill — cat helper + agent skill
+
+- New built-in Bot #17 `cat-helper` （貓咪小幫手）: lively zh-TW product
+  helper persona; floating cat button + help panel on every web page
+  (suggested-question chips, context-aware greeting, needs-you badge,
+  streaming replies via async jobs). Rule-based FAQ answers instantly
+  via `POST /api/help`, so it helps even before AI is configured.
+- Project skill for coding agents: `skills/herdingcats/SKILL.md`
+  (agentskills.io format) mirrored at `.pi/skills/herdingcats/`,
+  covering CLI, web API, Bot YAML, share packs, safety rules and
+  troubleshooting; install guide `docs/agent-skill.zh-TW.md`.
+
 ## v0.6.0 — Web UI/UX redesign — Web UI/UX redesign (Mac paid-software quality)
 
 - Background goroutines (briefing refresh, jobs, team/goal/skill/eval

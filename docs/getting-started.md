@@ -16,7 +16,7 @@ SHA256SUMS (no source history). Verify checksums before running.
 ## First run
 
 ```sh
-herdingcats init     # creates ~/.herdingcats, installs 16 Bots + 6 Groups, writes config.yaml
+herdingcats init     # creates ~/.herdingcats, installs 17 Bots + 6 Groups, writes config.yaml
 herdingcats doctor   # capability-checks Git, Herdr, Pi, SSH — honestly
 herdingcats bot list
 herdingcats chat assistant "Hello"

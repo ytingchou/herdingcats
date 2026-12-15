@@ -141,7 +141,7 @@ func TestWizardCreateFlowAPI(t *testing.T) {
 		Bots      []map[string]any `json:"bots"`
 	}
 	json.Unmarshal(rec.Body.Bytes(), &tr)
-	if len(tr.Templates) != 16 || len(tr.Bots) != 1 {
+	if len(tr.Templates) != 17 || len(tr.Bots) != 1 {
 		t.Fatalf("templates=%d bots=%d", len(tr.Templates), len(tr.Bots))
 	}
 }

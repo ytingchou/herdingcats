@@ -218,7 +218,7 @@ func TestCostAggregationQuotaNoInventedPrice(t *testing.T) {
 func TestChiefRoutingAndTemplates(t *testing.T) {
 	a, _ := testApp(t)
 	bots, errs := LoadBots(a.store.Home)
-	if len(errs) > 0 || len(bots) != 16 {
+	if len(errs) > 0 || len(bots) != 17 {
 		t.Fatalf("bots=%d errs=%v", len(bots), errs)
 	}
 	for _, id := range []string{"chief-of-staff", "incident-doctor", "meeting-assistant", "pr-reviewer"} {

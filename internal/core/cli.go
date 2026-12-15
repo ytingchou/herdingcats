@@ -74,7 +74,7 @@ const usageText = `HerdingCats — local-first multi-agent AI Bot platform (Herd
 Usage: herdingcats <command> [args] [--json]
 
 Getting started:
-  init                     Initialize ~/.herdingcats and install 16 Bots + 6 Groups
+  init                     Initialize ~/.herdingcats and install 17 Bots + 6 Groups
   setup                    AI 連線精靈：沿用現有 Pi 設定，或設定公司 LiteLLM
   setup --use-existing-pi [--provider X --model Y] | setup show | setup remove --yes
   doctor                   Check Git, Herdr, Pi, SSH capabilities (never fakes success)
