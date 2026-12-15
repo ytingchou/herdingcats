@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — colleague quick start (out of the box)
+
+- `start.bat` / `start.sh`: one double-click from repo folder to the
+  Chinese web UI; builds once if Go present, asks before winget-installing
+  Go on Windows, plain zh-TW messages, window never vanishes on error.
+- Web UI first-run welcome card: 3 steps, job preset picker
+  (`/api/preset`, `/api/welcome`, server-side dismiss flag), plain-language
+  DEMO/Pi-not-found banner.
+- `QUICKSTART.zh-TW.md` / `QUICKSTART.md` colleague docs + troubleshooting;
+  README tops link QUICKSTART; `herdingcats quickstart [--no-open]`.
+- install.ps1/install.sh: zh-TW progress, desktop shortcut, opens UI at
+  end unless -NoOpen/--no-open, winget prompt path on Windows.
+
 ## v0.3.0 — original five + ease-of-use layer
 
 - Interrupt stack: `interrupt <bot> "<urgent>"` checkpoints the current

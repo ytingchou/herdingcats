@@ -15,6 +15,8 @@ h1{font-size:34px;margin:0}h2{font-size:24px;margin:28px 0 12px}
 main{max-width:960px;margin:auto;padding:0 20px 60px}
 #health{padding:14px 18px;border-radius:14px;background:#e7f6ef;font-size:20px;margin:14px 0}
 #health.need{background:#fff1d6}
+#welcome{background:#fff;border:3px solid var(--accent);border-radius:20px;padding:20px;margin:14px 0}
+#welcome h2{margin:0 0 8px}#piBanner{background:#fff1d6;border-radius:14px;padding:14px 18px;margin:12px 0;font-size:18px}
 .askbox{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px}
 textarea{width:100%;font-size:22px;padding:16px;border:2px solid var(--line);border-radius:14px;min-height:96px;font-family:inherit}
 button{font-size:20px;padding:14px 26px;border:0;border-radius:14px;background:var(--accent);color:#fff;cursor:pointer;min-height:56px}
@@ -43,6 +45,15 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <header>
 <h1>🐱 HerdingCats 貓咪團隊</h1>
 <div id="health">載入中…</div>
+<div id="welcome" style="display:none">
+<h2>👋 歡迎來到貓咪團隊！三步驟開始</h2>
+<div>1️⃣ 先點你的工作，團隊會自動設定好（不用管 Bot）</div>
+<div class="chips" id="presetChips"></div>
+<div>2️⃣ 點一個範例，或在下面用中文打你想請 Bot 幫忙的事</div>
+<div>3️⃣ 需要你核准時，會出現在「🔔 需要你」，點按鈕就好</div>
+<div id="piBanner" style="display:none">ℹ️ 目前是<b>練習模式（DEMO）</b>：Bot 會示範流程，但還不會真的改你的檔案。想啟用真的 Bot，請同事幫你安裝 Pi，裝好後重新雙擊開啟就好，不用打任何指令。</div>
+<button class="secondary" onclick="dismissWelcome()">知道了，開始用</button>
+</div>
 <div class="tabs">
 <button id="tab-home" class="on" onclick="show('home')">🏠 首頁</button>
 <button id="tab-chat" onclick="show('chat')">💬 對話</button>
@@ -189,7 +200,19 @@ document.addEventListener('drop',function(e){e.preventDefault();
 document.addEventListener('paste',function(e){
  var items=(e.clipboardData||{}).items||[];
  for(var i=0;i<items.length;i++){if(items[i].kind==='file'){uploadFile(items[i].getAsFile())}}});
-loadHealth();loadBots();
+function loadWelcome(){api('welcome').then(function(w){
+ if(!w.show)return;
+ document.getElementById('welcome').style.display='block';
+ if(!w.pi)document.getElementById('piBanner').style.display='block';
+ document.getElementById('presetChips').innerHTML=(w.presets||[]).map(function(p){
+  return '<button class="chip" onclick="usePreset(\''+p.Name+'\',this)">'+esc(p.Label)+'</button>'}).join('')})}
+function usePreset(name,btn){btn.textContent='設定中…';
+ api('preset',{method:'POST',body:JSON.stringify({name:name})}).then(function(r){
+  btn.textContent=r.ok?'✅ 設定好了！往下打字開始':'出錯了，再點一次';
+  loadBots();loadHealth()})}
+function dismissWelcome(){api('welcome/dismiss',{method:'POST',body:'{}'}).then(function(){
+ document.getElementById('welcome').style.display='none'})}
+loadHealth();loadBots();loadWelcome();
 setInterval(loadHealth,15000);
 </script>
 </body>

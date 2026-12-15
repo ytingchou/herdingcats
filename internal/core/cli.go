@@ -26,6 +26,7 @@ var boolFlags = map[string]bool{
 	"json": true, "yes": true, "force-external": true, "demo": true,
 	"once": true, "help": true, "h": true, "no-session": true,
 	"worktree": true, "commit-message": true, "force": true,
+	"no-open": true, "no-browser": true, "lan": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -98,6 +99,7 @@ Easy mode (no Bot management needed):
   health                                   One-screen plain-language status
   share [dest] | import-pack <path>        Team pack for colleagues
   tour                                     2-minute guided tour (demo, no tokens)
+  quickstart [--no-open]                   Colleague 3-step start (opens web UI)
   open [--no-browser] [--lan]              Local web UI (browser, zh-TW, loopback+token)
 
 Hosts (SSH), registries (Git), schedules, memory:
@@ -245,6 +247,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdImportPack(args)
 	case "tour":
 		return a.cmdTour(args)
+	case "quickstart":
+		return a.cmdQuickstart(args)
 	case "home":
 		return a.cmdHome()
 	case "open":

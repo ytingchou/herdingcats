@@ -634,3 +634,24 @@ func (a *app) cmdTour(args []string) error {
 		"Tour done. Start: herdingcats ask \"what you want\""))
 	return nil
 }
+
+// ---------- quickstart (colleague 3 steps) ----------
+
+func (a *app) cmdQuickstart(args []string) error {
+	_, flags := parseArgs(args)
+	a.ensureDefaults()
+	a.printf("🐱 %s", pick("HerdingCats 快速上手（開箱即用）", "HerdingCats quick start (out of the box)"))
+	a.printf("1️⃣ %s", pick("雙擊資料夾裡的 start.bat（Windows）或桌面「HerdingCats 貓咪團隊」；Linux/macOS 執行 ./start.sh",
+		"Double-click start.bat (Windows) or the desktop shortcut; on Linux/macOS run ./start.sh"))
+	a.printf("2️⃣ %s", pick("瀏覽器會打開貓咪團隊介面：先點你的工作（前端/Java/Python/資料/PM/全團隊）",
+		"The browser opens the Bot team UI: pick your job preset first"))
+	a.printf("3️⃣ %s", pick("點一個範例，或用中文打你想請 Bot 幫忙的事，按送出。需要你核准時點按鈕就好。",
+		"Click an example or type what you want, then send. Approve with one click when asked."))
+	a.printf("💡 %s", pick("不用管理 Bot：巡邏、預算、重試、記憶都自動。注音選字按 Enter 不會誤送。",
+		"No Bot management: patrol, budget, retry, memory are automatic."))
+	if flags["no-open"] == "true" {
+		a.printf("👉 %s", pick("準備好時打 herdingcats open 就會開介面。", "Run herdingcats open when ready."))
+		return nil
+	}
+	return a.cmdOpen(nil)
+}

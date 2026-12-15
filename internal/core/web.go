@@ -261,6 +261,39 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"task": t, "routed_to": label, "bot": bot.ID,
 			"status_zh": statusZh(t.Status), "mentions": len(mentions.Created),
 			"error": errString(runErr)})
+
+	case path == "welcome" && r.Method == "GET":
+		type prow struct{ Name, Label, Desc string }
+		labels := map[string]string{"frontend-dev": "🖥️ 前端", "java-dev": "☕ Java", "python-dev": "🐍 Python", "data": "🌬️ 資料", "pm": "📋 PM", "full-team": "👥 全團隊"}
+		var rows []prow
+		for _, pr := range presets {
+			rows = append(rows, prow{pr.Name, labels[pr.Name], pr.DescZh})
+		}
+		writeJSON(w, 200, map[string]any{
+			"show":    len(a.store.State.Tasks) == 0 && !a.welcomeDismissed(),
+			"pi":      PiCapability().Installed,
+			"presets": rows,
+		})
+	case path == "welcome/dismiss" && r.Method == "POST":
+		a.dismissWelcome()
+		writeJSON(w, 200, map[string]any{"ok": true})
+	case path == "preset" && r.Method == "GET":
+		writeJSON(w, 200, presets)
+	case path == "preset" && r.Method == "POST":
+		var body struct {
+			Name string `json:"name"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+		var buf strings.Builder
+		old := a.out
+		a.out = &buf
+		err := a.cmdPreset([]string{"use", body.Name})
+		a.out = old
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "preset": body.Name, "message": strings.TrimSpace(buf.String())})
 	case path == "upload" && r.Method == "POST":
 		r.ParseMultipartForm(20 << 20)
 		file, header, err := r.FormFile("file")
@@ -285,6 +318,17 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})
 	}
+}
+
+// ---------- first-run welcome (server-side flag, no localStorage) ----------
+
+func (a *app) welcomeDismissed() bool {
+	_, err := os.Stat(filepath.Join(a.store.Home, "welcome-dismissed.txt"))
+	return err == nil
+}
+
+func (a *app) dismissWelcome() {
+	_ = os.WriteFile(filepath.Join(a.store.Home, "welcome-dismissed.txt"), []byte("dismissed\n"), 0o644)
 }
 
 func statusZh(s string) string {

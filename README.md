@@ -13,7 +13,7 @@ Your own AI Bot team — local-first, Git-native, built on
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
-[Getting Started](docs/getting-started.md) ·
+[⚡ Quick Start](QUICKSTART.md) ·
 [Create Your First Bot](docs/create-your-first-bot.md) ·
 [Documentation](#documentation)
 
@@ -24,13 +24,14 @@ Your own AI Bot team — local-first, Git-native, built on
 ## 🚀 Start in 3 steps (no Bot management)
 
 ```sh
-./install.sh              # 1. install (Windows: .\install.ps1, creates desktop shortcut)
-# 2. double-click "HerdingCats 貓咪團隊" on the desktop (or run: herdingcats open)
-# 3. type in Chinese what you want — e.g. 幫我修登入逾時的 bug
+# 1. double-click start.bat in the folder (Windows; Linux/macOS: ./start.sh)
+#    first run assembles automatically, then it just opens the browser UI
+# 2. pick your job (Frontend/Java/Python/Data/PM/Full team) — setup is automatic
+# 3. type what you want in Chinese or English — e.g. 幫我修登入逾時的 bug
 herdingcats ask "fix this bug"   # terminal works too, routing is automatic
 ```
 
-New colleague? Read [docs/for-colleagues.md](docs/for-colleagues.md) or run
+New colleague? Read [QUICKSTART.md](QUICKSTART.md) and [docs/for-colleagues.md](docs/for-colleagues.md) or run
 `herdingcats tour`. Setup by job: `herdingcats preset list`.
 Share your setup: `herdingcats share` → colleagues run one import command.
 

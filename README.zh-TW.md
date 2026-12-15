@@ -13,7 +13,7 @@
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
-[快速上手](docs/getting-started.zh-TW.md) ·
+[⚡ 快速上手 QUICKSTART](QUICKSTART.zh-TW.md) ·
 [建立你的第一個 Bot](docs/create-your-first-bot.zh-TW.md) ·
 [文件](#文件)
 
@@ -24,13 +24,14 @@
 ## 🚀 三步驟開始（不用管 Bot）
 
 ```sh
-./install.sh              # 1. 安裝（Windows: .\install.ps1，會建桌面捷徑）
-# 2. 雙擊桌面「HerdingCats 貓咪團隊」（或打 herdingcats open）
+# 1. 雙擊資料夾裡的 start.bat（Windows；Linux/macOS: ./start.sh）
+#    第一次會自動組裝，之後雙擊就開瀏覽器介面，不用終端機
+# 2. 點你的工作（前端/Java/Python/資料/PM/全團隊），團隊自動設定
 # 3. 用中文打你想請 Bot 幫忙的事，例如：幫我修登入逾時的 bug
 herdingcats ask "修這個 bug"   # 終端機也可以，自動派工
 ```
 
-新同事先看 [docs/for-colleagues.zh-TW.md](docs/for-colleagues.zh-TW.md)
+新同事先看 [QUICKSTART.zh-TW.md](QUICKSTART.zh-TW.md) 與 [docs/for-colleagues.zh-TW.md](docs/for-colleagues.zh-TW.md)
 或跑 `herdingcats tour`。依工作一鍵設定：`herdingcats preset list`。
 分享你的設定：`herdingcats share`，同事一句 import 就好。
 
