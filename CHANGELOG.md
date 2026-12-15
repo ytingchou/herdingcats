@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.5.2 — web UI onclick argument escaping (jsa)
+
+- Dynamic values in inline onclick handlers now go through a new
+  `jsa()` helper (JSON.stringify + HTML escape) instead of being
+  interpolated into single-quoted JS strings. Fixes Windows backup
+  paths (`C:\Users\...` lost backslashes, restore always failed),
+  Bot names containing apostrophes breaking buttons, and JS injection
+  via crafted shared-Bot names. Regression tests forbid the old
+  pattern and any double backslash in served HTML; extracted script
+  passes `node --check`, Windows-path and evil-name roundtrips
+  verified in node.
+
 ## v0.5.1 — web UI onclick escape fix
 
 - Fix doubled backslashes in the Go raw-string web UI (`web_ui.go`):

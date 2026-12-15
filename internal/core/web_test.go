@@ -125,3 +125,21 @@ func TestWebHTMLNoDoubleBackslash(t *testing.T) {
 		t.Fatal("webHTML contains a double backslash; in a Go raw string it is served verbatim and breaks JS onclick handlers")
 	}
 }
+
+// Dynamic values in inline onclick handlers must go through jsa()
+// (JSON.stringify + esc). Interpolating a value into a single-quoted JS
+// string breaks on apostrophes and Windows paths (C:\Users\... loses
+// backslashes) and allows JS injection via a crafted Bot name.
+func TestWebHTMLOnclickUsesJSA(t *testing.T) {
+	if !strings.Contains(webHTML, "function jsa(") {
+		t.Fatal("webHTML missing jsa() helper")
+	}
+	for _, line := range strings.Split(webHTML, "\n") {
+		if strings.Contains(line, "onclick=") && strings.Contains(line, `\''+`) {
+			t.Fatalf("dynamic onclick value interpolated into single-quoted JS string, use jsa(): %s", strings.TrimSpace(line))
+		}
+		if strings.Contains(line, "onclick=") && strings.Contains(line, `+'\'`) {
+			t.Fatalf("dynamic onclick value interpolated into single-quoted JS string, use jsa(): %s", strings.TrimSpace(line))
+		}
+	}
+}

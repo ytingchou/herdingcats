@@ -355,6 +355,7 @@ var currentBot='',currentGroup='',attachments=[],botsCache=[];
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':token,'Content-Type':'application/json'},opts.headers||{});
  return fetch('/api/'+path,opts).then(function(r){return r.json()})}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function jsa(s){return esc(JSON.stringify(String(s==null?'':s)))}
 function show(v){['home','chat','team','goals','inbox','tasks','projects','triggers','artifacts','cost','settings'].forEach(function(x){
  document.getElementById('view-'+x).style.display=(x===v?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
@@ -366,16 +367,16 @@ function loadHealth(){api('health').then(function(h){var el=document.getElementB
 function loadBots(){api('bots').then(function(bots){botsCache=bots;
  document.getElementById('bots').innerHTML=bots.map(function(b){
   return '<div class="card">'+avatarHTML(b.Emoji,b.Color,56)+'<div class="name">'+esc(b.Name)+(b.Tone?' <small>· '+esc(b.Tone)+'</small>':'')+'</div><div class="job">'+esc(b.Description||b.Role)+'</div>'+
-  '<div class="row"><button onclick="openChat(\''+b.ID+'\',\''+esc(b.Name)+'\')">💬 聊聊</button>'+
-  '<button class="secondary" onclick="shareBots([\''+b.ID+'\'],\'\')">📤 分享</button>'+
-  '<button class="secondary" onclick="openBotGrowth(\''+b.ID+'\')">🧠 個性與記憶</button>'+
-  '<button class="secondary" onclick="runEval(\''+b.ID+'\',\''+esc(b.Name)+'\')">🧪 評測</button>'+
-  '<button class="secondary" onclick="openAppearance(\''+b.ID+'\',\''+esc(b.Name)+'\',\''+b.Emoji+'\',\''+(b.Color||'#ffe3cc')+'\',\''+(b.Tone||'')+'\')">🎨 頭像</button>'+
+  '<div class="row"><button onclick="openChat('+jsa(b.ID)+','+jsa(b.Name)+')">💬 聊聊</button>'+
+  '<button class="secondary" onclick="shareBots(['+jsa(b.ID)+'],\'\')">📤 分享</button>'+
+  '<button class="secondary" onclick="openBotGrowth('+jsa(b.ID)+')">🧠 個性與記憶</button>'+
+  '<button class="secondary" onclick="runEval('+jsa(b.ID)+','+jsa(b.Name)+')">🧪 評測</button>'+
+  '<button class="secondary" onclick="openAppearance('+jsa(b.ID)+','+jsa(b.Name)+','+jsa(b.Emoji)+','+jsa((b.Color||'#ffe3cc'))+','+jsa((b.Tone||''))+')">🎨 頭像</button>'+
   '<label style="align-self:center"><input type="checkbox" class="sharePick" value="'+b.ID+'"> 勾選</label></div></div>'}).join('')});
  api('groups').then(function(gs){document.getElementById('groups').innerHTML=(gs||[]).map(function(g){
   return '<div class="card"><div class="emoji">👥</div><div class="name">'+esc(g.name)+'</div><div class="job">'+esc((g.members||[]).join('、'))+'</div>'+
-  '<div class="row"><button onclick="openGroup(\''+g.id+'\',\''+esc(g.name)+'\')">💬 群聊</button>'+
-  '<button class="secondary" onclick="shareBots([],\''+g.id+'\')">📤 分享群組</button></div></div>'}).join('')})}
+  '<div class="row"><button onclick="openGroup('+jsa(g.id)+','+jsa(g.name)+')">💬 群聊</button>'+
+  '<button class="secondary" onclick="shareBots([],'+jsa(g.id)+')">📤 分享群組</button></div></div>'}).join('')})}
 function openChat(id,name){currentBot=id;currentGroup='';document.getElementById('chatTitle').textContent='💬 '+name;show('chat');loadContext();document.getElementById('chatText').focus()}
 function openGroup(id,name){currentGroup=id;currentBot='';document.getElementById('chatTitle').textContent='👥 '+name;show('chat');document.getElementById('chatText').focus()}
 function addBubble(text,who){var d=document.createElement('div');d.className='bubble '+who;d.textContent=text;
@@ -451,9 +452,9 @@ function followJob(job,prefixText){
     loadHealth();
     if(r.job&&r.job.task_id&&ev.type==='done'){
      var fb=document.createElement('div');fb.className='row';
-     fb.innerHTML='<button class="secondary" onclick="feedback(\''+r.job.bot_id+'\',\''+r.job.task_id+'\',\'up\')">👍 做得好</button>'+
-     '<button class="secondary" onclick="feedback(\''+r.job.bot_id+'\',\''+r.job.task_id+'\',\'down\')">👎 不太對</button>'+
-     '<button class="secondary" onclick="teachSkill(\''+r.job.task_id+'\')">🎓 存成技能</button>';
+     fb.innerHTML='<button class="secondary" onclick="feedback('+jsa(r.job.bot_id)+','+jsa(r.job.task_id)+',\'up\')">👍 做得好</button>'+
+     '<button class="secondary" onclick="feedback('+jsa(r.job.bot_id)+','+jsa(r.job.task_id)+',\'down\')">👎 不太對</button>'+
+     '<button class="secondary" onclick="teachSkill('+jsa(r.job.task_id)+')">🎓 存成技能</button>';
      document.getElementById('messages').appendChild(fb);maybeScroll(fb)}
     loadBriefing()})}}
  ['text','tool','status','notice','done','error','heartbeat'].forEach(function(t){
@@ -491,9 +492,9 @@ function loadInbox(){api('inbox').then(function(items){var open=(items||[]).filt
  if(!open.length){el.innerHTML='<div class="item">✅ 沒有需要你決定的事。</div>';return}
  el.innerHTML=open.map(function(i){
   return '<div class="item"><b>'+esc(i.title)+'</b><div>'+esc(i.body)+'</div>'+
-  '<button class="green" onclick="inboxAct(\''+i.id+'\',\'approve\')">✅ 核准</button>'+
-  '<button class="secondary" onclick="inboxAct(\''+i.id+'\',\'reject\')">✖ 拒絕</button>'+
-  '<button class="secondary" onclick="inboxAnswer(\''+i.id+'\')">💬 回答</button></div>'}).join('')})}
+  '<button class="green" onclick="inboxAct('+jsa(i.id)+',\'approve\')">✅ 核准</button>'+
+  '<button class="secondary" onclick="inboxAct('+jsa(i.id)+',\'reject\')">✖ 拒絕</button>'+
+  '<button class="secondary" onclick="inboxAnswer('+jsa(i.id)+')">💬 回答</button></div>'}).join('')})}
 function inboxAct(id,act){api('inbox/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(){loadInbox();loadHealth()})}
 function inboxAnswer(id){var t=prompt('你的回答：');if(!t)return;
  api('inbox/'+id+'/answer',{method:'POST',body:JSON.stringify({answer:t})}).then(function(){loadInbox();loadHealth()})}
@@ -501,7 +502,7 @@ var statusMap={Completed:'✅ 完成',Running:'⚙️ 工作中',Queued:'⏳ 排
 function loadTasks(){api('tasks').then(function(tasks){var el=document.getElementById('taskList');
  if(!tasks||!tasks.length){el.innerHTML='<div class="item">還沒有任務，在首頁問第一件事吧。</div>';return}
  el.innerHTML=tasks.slice().reverse().map(function(t){
-  return '<div class="item" onclick="taskDetail(\''+t.id+'\')" style="cursor:pointer"><b>'+(statusMap[t.status]||t.status)+'</b> '+esc(t.bot_id)+'：'+esc(t.objective)+'</div>'}).join('')})}
+  return '<div class="item" onclick="taskDetail('+jsa(t.id)+')" style="cursor:pointer"><b>'+(statusMap[t.status]||t.status)+'</b> '+esc(t.bot_id)+'：'+esc(t.objective)+'</div>'}).join('')})}
 function taskDetail(id){api('tasks/'+id).then(function(r){var t=r.task;
  document.getElementById('taskDetail').innerHTML='<div class="item"><b>'+esc(t.objective)+'</b><div>狀態：'+(statusMap[t.status]||t.status)+'　證據：'+esc(r.evidence_label)+'</div><div style="white-space:pre-wrap">'+esc(t.result||t.error||'')+'</div>'+(r.diff?'<pre>'+esc(r.diff)+'</pre>':'')+'</div>'})}
 // Chinese IME safety: Enter sends ONLY when not composing.
@@ -554,7 +555,7 @@ function loadWelcome(){api('welcome').then(function(w){
   document.getElementById('existingOption').style.display='block';
   document.getElementById('existingSummary').textContent='偵測到：'+(w.existing_pi.summary||'已設定');}
  document.getElementById('presetChips').innerHTML=(w.presets||[]).map(function(p){
-  return '<button class="chip" onclick="usePreset(\''+p.Name+'\',this)">'+esc(p.Label)+'</button>'}).join('')})}
+  return '<button class="chip" onclick="usePreset('+jsa(p.Name)+',this)">'+esc(p.Label)+'</button>'}).join('')})}
 function usePreset(name,btn){btn.textContent='設定中…';
  api('preset',{method:'POST',body:JSON.stringify({name:name})}).then(function(r){
   btn.textContent=r.ok?'✅ 設定好了！往下打字開始':'出錯了，再點一次';
@@ -765,8 +766,8 @@ function applyImport(mode){api('bot-import/apply',{method:'POST',body:JSON.strin
   if(r.error){toast('❌ '+esc(r.error));return}
   closeModal();loadBots();loadHealth();
   var res=r.result,html='✅ '+esc(res.message);
-  if(res.first_bot_id){html+='<button onclick="openChat(\''+res.first_bot_id+'\',\''+esc(res.first_bot_name||res.first_bot_id)+'\')">💬 使用這個 Bot</button>'}
-  if(res.updated&&res.updated.length){html+='<button onclick="restoreBackup(\''+res.updated[0]+'\')">↩️ 還原備份</button>'}
+  if(res.first_bot_id){html+='<button onclick="openChat('+jsa(res.first_bot_id)+','+jsa(res.first_bot_name||res.first_bot_id)+')">💬 使用這個 Bot</button>'}
+  if(res.updated&&res.updated.length){html+='<button onclick="restoreBackup('+jsa(res.updated[0])+')">↩️ 還原備份</button>'}
   toast(html)})}
 function restoreBackup(botId){api('bot-import/restore',{method:'POST',body:JSON.stringify({bot_id:botId})})
  .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}
@@ -790,10 +791,10 @@ function loadProjects(){api('projects').then(function(r){
    ((p.stack&&p.stack.length)?' · '+esc(p.stack.join('、')):'')+(p.has_agents?' · 有 AGENTS.md':'')+(p.has_readme?' · 有 README':'');
   return '<div class="card"><div class="name">'+(p.current?'👉 ':'')+esc(p.name)+(p.pinned?' 📌':'')+'</div>'+
   '<div class="job">'+esc(p.path)+'<br>'+meta+'</div><div class="row">'+
-  '<button onclick="useProject(\''+p.id+'\')">設為目前專案</button>'+
-  '<button class="secondary" onclick="projectAct(\''+p.id+'\',\'pin\')">'+(p.pinned?'取消釘選':'📌 釘選')+'</button>'+
-  '<button class="secondary" onclick="projectNote(\''+p.id+'\')">📝 加筆記</button>'+
-  '<button class="secondary" onclick="projectAct(\''+p.id+'\',\'remove\')">解除綁定</button></div></div>'}).join('')
+  '<button onclick="useProject('+jsa(p.id)+')">設為目前專案</button>'+
+  '<button class="secondary" onclick="projectAct('+jsa(p.id)+',\'pin\')">'+(p.pinned?'取消釘選':'📌 釘選')+'</button>'+
+  '<button class="secondary" onclick="projectNote('+jsa(p.id)+')">📝 加筆記</button>'+
+  '<button class="secondary" onclick="projectAct('+jsa(p.id)+',\'remove\')">解除綁定</button></div></div>'}).join('')
  :'<div class="hint">還沒有綁定專案。把專案資料夾路徑貼到上面，按綁定就好。</div>'})}
 function addProject(){var path=document.getElementById('projectPath').value.trim();
  if(!path){toast('請先貼上專案資料夾路徑');return}
@@ -827,9 +828,9 @@ function loadTriggers(){api('triggers').then(function(r){
   '<div class="hint">條件：'+esc(t.condition||'（預設）')+' · 冷卻 '+t.cooldown_sec+' 秒 · 每日上限 '+t.max_runs_per_day+' 次'+
   (t.last_result?' · 上次：'+esc(t.last_result):'')+(t.last_error?' · '+esc(t.last_error):'')+'</div>'+
   '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+
-  '<button onclick="triggerAct(\''+t.id+'\',\''+(t.enabled?'disable':'enable')+'\')">'+(t.enabled?'⏸️ 停用':'▶️ 啟用')+'</button>'+
-  '<button class="secondary" onclick="triggerAct(\''+t.id+'\',\'test\')">🧪 試跑</button>'+
-  '<button class="secondary" onclick="triggerAct(\''+t.id+'\',\'remove\')">刪除</button></div></div>'}).join('')
+  '<button onclick="triggerAct('+jsa(t.id)+','+jsa((t.enabled?'disable':'enable'))+')">'+(t.enabled?'⏸️ 停用':'▶️ 啟用')+'</button>'+
+  '<button class="secondary" onclick="triggerAct('+jsa(t.id)+',\'test\')">🧪 試跑</button>'+
+  '<button class="secondary" onclick="triggerAct('+jsa(t.id)+',\'remove\')">刪除</button></div></div>'}).join('')
  :'<div class="hint">還沒有觸發器。點上面範例，改一改就能建立。</div>';
  document.getElementById('triggerHistory').innerHTML=(r.runs||[]).slice().reverse().map(function(x){
   return '<div class="item">['+esc(x.status)+'] '+esc(x.reason)+' '+esc(x.detail||'')+'</div>'}).join('')||'<div class="hint">還沒有紀錄</div>'})}
@@ -854,16 +855,16 @@ function loadBriefing(){api('growth/briefing').then(function(r){
   return '<div class="item"><b>'+esc(s.title)+'</b><div>為什麼：'+esc(s.why)+'</div>'+
   (s.evidence?'<div class="hint">證據：'+esc(s.evidence)+'</div>':'')+
   '<div class="hint">建議交給 '+esc(s.bot_id)+'：'+esc(s.prompt)+'</div>'+
-  '<button class="green" onclick="suggApprove(\''+s.id+'\')">✅ 就這樣做</button>'+
-  '<button class="secondary" onclick="suggAct(\''+s.id+'\',\'snooze\')">⏰ 稍後</button>'+
-  '<button class="secondary" onclick="suggAct(\''+s.id+'\',\'dismiss\')">✖ 忽略</button></div>'}).join('')
+  '<button class="green" onclick="suggApprove('+jsa(s.id)+')">✅ 就這樣做</button>'+
+  '<button class="secondary" onclick="suggAct('+jsa(s.id)+',\'snooze\')">⏰ 稍後</button>'+
+  '<button class="secondary" onclick="suggAct('+jsa(s.id)+',\'dismiss\')">✖ 忽略</button></div>'}).join('')
   :'<div class="item">✅ 目前沒發現需要處理的事。</div>';
  var cs=r.candidates||[];var cel=document.getElementById('candidateList');
  cel.innerHTML=cs.length?'<h3>🧠 待確認記憶（Bot 想記住這些，你點頭才算）</h3>'+cs.map(function(c){
   return '<div class="item"><b>'+esc(c.bot_id)+'</b>：'+esc(c.fact)+
   (c.supersedes?'<div class="warn">⚠️ 會取代舊記憶：'+esc(c.supersedes)+'</div>':'')+
-  '<button class="green" onclick="candAct(\''+c.id+'\',\'approve\')">✅ 記住</button>'+
-  '<button class="secondary" onclick="candAct(\''+c.id+'\',\'reject\')">✖ 不要記</button></div>'}).join(''):''})}
+  '<button class="green" onclick="candAct('+jsa(c.id)+',\'approve\')">✅ 記住</button>'+
+  '<button class="secondary" onclick="candAct('+jsa(c.id)+',\'reject\')">✖ 不要記</button></div>'}).join(''):''})}
 function suggAct(id,act){api('growth/suggestions/'+id+'/'+act,{method:'POST',body:'{}'}).then(loadBriefing)}
 function suggApprove(id){api('growth/suggestions/approve',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){
  if(r.job){show('chat');addBubble('🌅 開始處理今日建議…','me');followJob(r.job,'')}else toast('❌ '+(r.error||'失敗'))})}
@@ -876,13 +877,13 @@ function openBotGrowth(id){api('bots/'+id+'/growth').then(function(r){
  var box=document.getElementById('shareModalBox');
  box.innerHTML='<h3>🧠 '+esc(r.name)+' 的個性與記憶</h3>'+
  '<label>個性與職責（SOUL）</label><textarea id="soulText" style="min-height:140px">'+esc(r.soul)+'</textarea>'+
- '<button onclick="soulSave(\''+id+'\')">💾 儲存個性</button>'+
+ '<button onclick="soulSave('+jsa(id)+')">💾 儲存個性</button>'+
  '<h4>記得的事（'+(r.memories||[]).length+'）</h4>'+
  ((r.memories||[]).map(function(m){return '<div class="item">'+esc(m)+
-  ' <button class="secondary" onclick="memForget(\''+id+'\',this)" data-fact="'+esc(m)+'">🗑️ 忘記</button></div>'}).join('')||'<div class="item">還沒有記憶。</div>')+
+  ' <button class="secondary" onclick="memForget('+jsa(id)+',this)" data-fact="'+esc(m)+'">🗑️ 忘記</button></div>'}).join('')||'<div class="item">還沒有記憶。</div>')+
  '<input type="text" id="memNew" placeholder="教它記住一件事，例如：週報一律用繁體中文">'+
- '<button class="green" onclick="memAdd(\''+id+'\')">➕ 記住這件事</button>'+
- '<button class="secondary" onclick="memUndo(\''+id+'\')">↩️ 還原上次記憶變更</button>'+
+ '<button class="green" onclick="memAdd('+jsa(id)+')">➕ 記住這件事</button>'+
+ '<button class="secondary" onclick="memUndo('+jsa(id)+')">↩️ 還原上次記憶變更</button>'+
  '<button class="secondary" onclick="closeModal()">關閉</button>';
  document.getElementById('shareModal').style.display='flex'})}
 function soulSave(id){api('bots/'+id+'/growth/soul',{method:'POST',body:JSON.stringify({soul:document.getElementById('soulText').value})}).then(function(r){toast(r.error?'❌ '+r.error:'✅ 個性已更新')})}
@@ -912,8 +913,8 @@ function loadSkills(){api('skills').then(function(ss){var el=document.getElement
  el.innerHTML=(ss&&ss.length)?ss.map(function(sk){
   return '<div class="item"><b>🎓 '+esc(sk.name)+'</b> <span class="hint">v'+sk.version+'・執行 '+(sk.runs||0)+' 次（成功 '+(sk.success||0)+'）</span>'+
   '<div class="hint">'+esc(sk.when_to_use)+'</div>'+
-  '<button class="green" onclick="runSkillUI(\''+sk.id+'\')">▶️ 執行</button>'+
-  '<button class="secondary" onclick="shareSkillUI(\''+sk.id+'\')">📤 分享技能</button></div>'}).join('')
+  '<button class="green" onclick="runSkillUI('+jsa(sk.id)+')">▶️ 執行</button>'+
+  '<button class="secondary" onclick="shareSkillUI('+jsa(sk.id)+')">📤 分享技能</button></div>'}).join('')
   :'<div class="item">還沒有技能。任務成功後按「存成技能」。</div>'})}
 function runSkillUI(id){toast('🎓 執行技能中…');
  api('skills/'+id+'/run',{method:'POST',body:'{}'}).then(function(r){
@@ -934,18 +935,18 @@ function avatarHTML(emoji,color,size){return '<span class="avatar" style="backgr
 function homeCard(c){
  var acts='';
  (c.actions||[]).forEach(function(act){
-  if(act==='approve'&&c.kind==='inbox')acts+='<button class="green" onclick="homeInbox(\''+c.id+'\',\'approve\')">✅ 核准</button>';
-  else if(act==='reject'&&c.kind==='inbox')acts+='<button class="secondary" onclick="homeInbox(\''+c.id+'\',\'reject\')">✖ 拒絕</button>';
-  else if(act==='answer'&&c.kind==='inbox')acts+='<button class="secondary" onclick="homeAnswer(\''+c.id+'\')">💬 回答</button>';
-  else if(act==='approve'&&c.kind==='candidate')acts+='<button class="green" onclick="candAct(\''+c.id+'\',\'approve\');setTimeout(loadHome,400)">✅ 記住</button>';
-  else if(act==='reject'&&c.kind==='candidate')acts+='<button class="secondary" onclick="candAct(\''+c.id+'\',\'reject\');setTimeout(loadHome,400)">✖ 不要記</button>';
-  else if(act==='view'&&c.job_id)acts+='<button onclick="homeViewJob(\''+c.job_id+'\')">👀 看進度</button>';
-  else if(act==='view'&&c.task_id)acts+='<button class="secondary" onclick="show(\'tasks\');taskDetail(\''+c.task_id+'\')">👀 看任務</button>';
-  else if(act==='cancel'&&c.job_id)acts+='<button class="secondary" onclick="homeJobAct(\''+c.job_id+'\',\'cancel\')">🛑 中止</button>';
-  else if(act==='cancel'&&c.task_id)acts+='<button class="secondary" onclick="homeTaskAct(\''+c.task_id+'\',\'cancel\')">🛑 取消</button>';
-  else if(act==='retry'&&c.job_id)acts+='<button class="green" onclick="homeJobAct(\''+c.job_id+'\',\'retry\')">🔁 重試</button>';
-  else if(act==='retry'&&c.task_id)acts+='<button class="green" onclick="homeTaskAct(\''+c.task_id+'\',\'retry\')">🔁 重試</button>';
-  else if(act==='open-bot'&&c.bot_id)acts+='<button class="secondary" onclick="openChat(\''+c.bot_id+'\',\''+esc(c.bot_name||c.bot_id)+'\')">💬 找它聊聊</button>';
+  if(act==='approve'&&c.kind==='inbox')acts+='<button class="green" onclick="homeInbox('+jsa(c.id)+',\'approve\')">✅ 核准</button>';
+  else if(act==='reject'&&c.kind==='inbox')acts+='<button class="secondary" onclick="homeInbox('+jsa(c.id)+',\'reject\')">✖ 拒絕</button>';
+  else if(act==='answer'&&c.kind==='inbox')acts+='<button class="secondary" onclick="homeAnswer('+jsa(c.id)+')">💬 回答</button>';
+  else if(act==='approve'&&c.kind==='candidate')acts+='<button class="green" onclick="candAct('+jsa(c.id)+',\'approve\');setTimeout(loadHome,400)">✅ 記住</button>';
+  else if(act==='reject'&&c.kind==='candidate')acts+='<button class="secondary" onclick="candAct('+jsa(c.id)+',\'reject\');setTimeout(loadHome,400)">✖ 不要記</button>';
+  else if(act==='view'&&c.job_id)acts+='<button onclick="homeViewJob('+jsa(c.job_id)+')">👀 看進度</button>';
+  else if(act==='view'&&c.task_id)acts+='<button class="secondary" onclick="show(\'tasks\');taskDetail('+jsa(c.task_id)+')">👀 看任務</button>';
+  else if(act==='cancel'&&c.job_id)acts+='<button class="secondary" onclick="homeJobAct('+jsa(c.job_id)+',\'cancel\')">🛑 中止</button>';
+  else if(act==='cancel'&&c.task_id)acts+='<button class="secondary" onclick="homeTaskAct('+jsa(c.task_id)+',\'cancel\')">🛑 取消</button>';
+  else if(act==='retry'&&c.job_id)acts+='<button class="green" onclick="homeJobAct('+jsa(c.job_id)+',\'retry\')">🔁 重試</button>';
+  else if(act==='retry'&&c.task_id)acts+='<button class="green" onclick="homeTaskAct('+jsa(c.task_id)+',\'retry\')">🔁 重試</button>';
+  else if(act==='open-bot'&&c.bot_id)acts+='<button class="secondary" onclick="openChat('+jsa(c.bot_id)+','+jsa(c.bot_name||c.bot_id)+')">💬 找它聊聊</button>';
  });
  var meta=[c.bot_name,c.status_zh,c.progress,c.next_run_zh].filter(Boolean).join(' · ');
  return '<div class="homecard">'+avatarHTML(c.emoji,c.color,44)+'<div class="homebody"><b>'+esc(c.title)+'</b>'+
@@ -968,7 +969,7 @@ function loadHome(){api('home').then(function(h){
  document.getElementById('recentDone').innerHTML=(h.recent_done&&h.recent_done.length)?h.recent_done.map(homeCard).join(''):'<div class="hint">還沒有完成的任務，第一件完成後會出現在這裡。</div>';
  document.getElementById('rosterStrip').innerHTML=(h.bots||[]).map(function(b){
   var dot=b.state==='busy'?'🟠 忙碌中':(b.state==='needs-you'?'🔴 需要你':'🟢 閒置');
-  return '<button class="roster" onclick="openChat(\''+b.id+'\',\''+esc(b.name)+'\')" title="'+esc(b.detail||'')+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
+  return '<button class="roster" onclick="openChat('+jsa(b.id)+','+jsa(b.name)+')" title="'+esc(b.detail||'')+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
  var tab=document.getElementById('tab-inbox');
  if(tab)tab.textContent=h.counts.needs_you>0?('🔔 需要你（'+h.counts.needs_you+'）'):'🔔 需要你';
 }).catch(function(){})}
@@ -993,8 +994,8 @@ var wizDraft=null,wizAnswers={},wizStep=1;
 function openWizard(){wizDraft=null;wizAnswers={};wizStep=1;
  api('bot-wizard/templates').then(function(r){
   var chips=(r.chips||[]).map(function(c){return '<button class="chip" onclick="wizChip(this)">'+esc(c)+'</button>'}).join('');
-  var tpl=(r.templates||[]).map(function(b){return '<button class="chip" onclick="wizFromTemplate(\''+b.ID+'\',\''+esc(b.Name)+'\')">'+esc(b.Emoji)+' '+esc(b.Name)+'</button>'}).join('');
-  var mine=(r.bots||[]).map(function(b){return '<button class="chip" onclick="wizFromTemplate(\''+b.ID+'\',\''+esc(b.Name)+'\')">'+esc(b.Emoji)+' '+esc(b.Name)+'（複製）</button>'}).join('');
+  var tpl=(r.templates||[]).map(function(b){return '<button class="chip" onclick="wizFromTemplate('+jsa(b.ID)+','+jsa(b.Name)+')">'+esc(b.Emoji)+' '+esc(b.Name)+'</button>'}).join('');
+  var mine=(r.bots||[]).map(function(b){return '<button class="chip" onclick="wizFromTemplate('+jsa(b.ID)+','+jsa(b.Name)+')">'+esc(b.Emoji)+' '+esc(b.Name)+'（複製）</button>'}).join('');
   openModal('<h2>✨ 建立新 Bot</h2><div class="hint">第 1 步，共 3 步：用中文描述工作就好，不用寫程式。</div>'+
    '<label style="font-weight:700">想請這位 Bot 做什麼？</label>'+
    '<textarea id="wizDesc" placeholder="例如：幫我盯 Airflow 有沒有失敗的 DAG，失敗先通知我"></textarea>'+
@@ -1015,7 +1016,7 @@ function wizRenderQuestions(){var d=wizDraft;
  var qs=d.questions.map(function(q){
   var opts=q.options.map(function(o){
    var sel=(wizAnswers[q.id]||q.default)===o.value;
-   return '<button class="optbtn'+(sel?' on':'')+'" onclick="wizPick(\''+q.id+'\',\''+o.value+'\',this)"><b>'+esc(o.label)+'</b>'+(o.desc?'<br><small>'+esc(o.desc)+'</small>':'')+'</button>'}).join('');
+   return '<button class="optbtn'+(sel?' on':'')+'" onclick="wizPick('+jsa(q.id)+','+jsa(o.value)+',this)"><b>'+esc(o.label)+'</b>'+(o.desc?'<br><small>'+esc(o.desc)+'</small>':'')+'</button>'}).join('');
   return '<div class="wizq"><div style="font-weight:700;font-size:21px">'+esc(q.question)+'</div>'+(q.why?'<div class="hint">'+esc(q.why)+'</div>':'')+'<div class="optgrid">'+opts+'</div></div>'}).join('');
  openModal('<h2>'+esc(d.emoji)+' '+esc(d.name)+'（'+esc(d.intent_label)+'）</h2>'+
   '<div class="hint">第 2 步，共 3 步：點大按鈕回答就好，全部可以跳過用預設。</div>'+
@@ -1032,9 +1033,9 @@ function wizCollect(){var d=wizDraft;if(!d)return d;
   d.soul=document.getElementById('wizSoul').value;d.purpose=g('wizPurpose')||d.purpose}
  d.answers=wizAnswers;return d}
 function wizPreview(){wizCollect();var d=wizDraft;wizStep=3;
- var avatars=d.avatar_choices.map(function(e){return '<button class="chip'+(e===d.emoji?' onchip':'')+'" style="font-size:26px" onclick="wizSetEmoji(\''+e+'\',this)">'+e+'</button>'}).join('');
- var colors=d.color_choices.map(function(c){return '<button class="colorbtn'+(c===d.color?' oncolor':'')+'" style="background:'+c+'" onclick="wizSetColor(\''+c+'\',this)" aria-label="顏色"></button>'}).join('');
- var tones=d.tone_choices.map(function(t){return '<button class="chip'+(t===d.tone?' onchip':'')+'" onclick="wizSetTone(\''+t+'\',this)">'+t+'</button>'}).join('');
+ var avatars=d.avatar_choices.map(function(e){return '<button class="chip'+(e===d.emoji?' onchip':'')+'" style="font-size:26px" onclick="wizSetEmoji('+jsa(e)+',this)">'+e+'</button>'}).join('');
+ var colors=d.color_choices.map(function(c){return '<button class="colorbtn'+(c===d.color?' oncolor':'')+'" style="background:'+c+'" onclick="wizSetColor('+jsa(c)+',this)" aria-label="顏色"></button>'}).join('');
+ var tones=d.tone_choices.map(function(t){return '<button class="chip'+(t===d.tone?' onchip':'')+'" onclick="wizSetTone('+jsa(t)+',this)">'+t+'</button>'}).join('');
  var auto='';
  if(d.patrol)auto+='<div>🗓️ '+esc(d.patrol.description)+'</div>';
  if(d.trigger)auto+='<div>🗓️ '+esc(d.trigger.description)+'</div>';
@@ -1070,11 +1071,11 @@ function wizCreate(mode){var d=wizCollect();
  var auto=document.getElementById('wizAuto');
  api('bot-wizard/create',{method:'POST',body:JSON.stringify({draft:d,mode:mode,with_automation:!!(auto&&auto.checked)})}).then(function(r){
   if(r.duplicate){document.getElementById('wizResult').innerHTML='<div class="warn">⚠️ '+esc(r.error)+'</div>'+
-   '<div class="chips"><button class="green" onclick="wizUseSuggested(\''+r.suggested_id+'\')">用 '+esc(r.suggested_id)+' 建立</button></div>';return}
+   '<div class="chips"><button class="green" onclick="wizUseSuggested('+jsa(r.suggested_id)+')">用 '+esc(r.suggested_id)+' 建立</button></div>';return}
   if(r.error){toast('❌ '+esc(r.error));return}
   closeModal();loadBots();loadHome();loadHealth();
   toast(esc(r.message)+((r.automation&&r.automation.length)?' '+esc(r.automation.join('；')):'')+
-   '<button onclick="openChat(\''+r.bot.id+'\',\''+esc(r.bot.name)+'\')">💬 跟它聊聊</button>')})}
+   '<button onclick="openChat('+jsa(r.bot.id)+','+jsa(r.bot.name)+')">💬 跟它聊聊</button>')})}
 function wizUseSuggested(id){document.getElementById('wizId').value=id;wizCreate('')}
 function wizFromTemplate(srcId,srcName){
  openModal('<h2>✨ 從「'+esc(srcName)+'」開始</h2><div class="hint">複製一位現有 Bot，改名字和頭像就是你的了。</div>'+
@@ -1082,8 +1083,8 @@ function wizFromTemplate(srcId,srcName){
   '<label>代號（英文小寫，留空自動產生）</label><input type="text" id="cloneId" placeholder="例如 my-reviewer">'+
   '<label>頭像 emoji</label><input type="text" id="cloneEmoji" placeholder="🦊">'+
   '<label>說話風格</label><div class="chips" id="cloneTones">'+
-  ['專業','親切','簡潔','幽默'].map(function(t){return '<button class="chip" onclick="wizCloneTone=\''+t+'\';Array.prototype.forEach.call(this.parentNode.children,function(b){b.className=\'chip\'});this.className=\'chip onchip\'">'+t+'</button>'}).join('')+'</div>'+
-  '<div class="chips"><button class="green" onclick="wizClone(\''+srcId+'\',\'\')">✅ 建立</button>'+
+  ['專業','親切','簡潔','幽默'].map(function(t){return '<button class="chip" onclick="wizCloneTone='+jsa(t)+';Array.prototype.forEach.call(this.parentNode.children,function(b){b.className=\'chip\'});this.className=\'chip onchip\'">'+t+'</button>'}).join('')+'</div>'+
+  '<div class="chips"><button class="green" onclick="wizClone('+jsa(srcId)+',\'\')">✅ 建立</button>'+
   '<button class="secondary" onclick="openWizard()">↩️ 回精靈</button></div><div id="wizResult"></div>')}
 var wizCloneTone='';
 function wizClone(srcId,mode){
@@ -1092,19 +1093,19 @@ function wizClone(srcId,mode){
   emoji:document.getElementById('cloneEmoji').value.trim(),tone:wizCloneTone,mode:mode};
  api('bot-wizard/clone',{method:'POST',body:JSON.stringify(body)}).then(function(r){
   if(r.duplicate){document.getElementById('wizResult').innerHTML='<div class="warn">⚠️ '+esc(r.error)+'</div>'+
-   '<div class="chips"><button class="green" onclick="document.getElementById(\'cloneId\').value=\''+r.suggested_id+'\';wizClone(\''+srcId+'\',\'\')">用 '+esc(r.suggested_id)+' 建立</button></div>';return}
+   '<div class="chips"><button class="green" onclick="document.getElementById(\'cloneId\').value='+jsa(r.suggested_id)+';wizClone('+jsa(srcId)+',\'\')">用 '+esc(r.suggested_id)+' 建立</button></div>';return}
   if(r.error){toast('❌ '+esc(r.error));return}
-  closeModal();loadBots();loadHome();toast(esc(r.message)+'<button onclick="openChat(\''+r.bot.id+'\',\''+esc(r.bot.name)+'\')">💬 跟它聊聊</button>')})}
+  closeModal();loadBots();loadHome();toast(esc(r.message)+'<button onclick="openChat('+jsa(r.bot.id)+','+jsa(r.bot.name)+')">💬 跟它聊聊</button>')})}
 function openAppearance(id,name,emoji,color,tone){
  var emojis=['🐱','🤖','🦊','🦉','🐰','🐢','🌟','🔍','📰','⏰','🧪','🎨'];
  var colors=['#ffe3cc','#d9f2e3','#dbeafe','#f3e8ff','#ffe4e6','#fef3c7','#e0e7ff','#dcfce7'];
  window._appSel={emoji:emoji,color:color,tone:tone||'親切'};
  openModal('<h2>🎨 '+esc(name)+' 的頭像與個性</h2>'+
   '<div id="appPreview">'+avatarHTML(emoji,color,64)+'</div>'+
-  '<label>頭像</label><div class="chips">'+emojis.map(function(e){return '<button class="chip" style="font-size:26px" onclick="appPick(\'emoji\',\''+e+'\')">'+e+'</button>'}).join('')+'</div>'+
-  '<label>底色</label><div class="chips">'+colors.map(function(c){return '<button class="colorbtn" style="background:'+c+'" onclick="appPick(\'color\',\''+c+'\')"></button>'}).join('')+'</div>'+
-  '<label>說話風格</label><div class="chips">'+['專業','親切','簡潔','幽默'].map(function(t){return '<button class="chip'+(t===window._appSel.tone?' onchip':'')+'" onclick="appPick(\'tone\',\''+t+'\')">'+t+'</button>'}).join('')+'</div>'+
-  '<div class="chips"><button class="green" onclick="saveAppearance(\''+id+'\')">💾 儲存</button>'+
+  '<label>頭像</label><div class="chips">'+emojis.map(function(e){return '<button class="chip" style="font-size:26px" onclick="appPick(\'emoji\','+jsa(e)+')">'+e+'</button>'}).join('')+'</div>'+
+  '<label>底色</label><div class="chips">'+colors.map(function(c){return '<button class="colorbtn" style="background:'+c+'" onclick="appPick(\'color\','+jsa(c)+')"></button>'}).join('')+'</div>'+
+  '<label>說話風格</label><div class="chips">'+['專業','親切','簡潔','幽默'].map(function(t){return '<button class="chip'+(t===window._appSel.tone?' onchip':'')+'" onclick="appPick(\'tone\','+jsa(t)+')">'+t+'</button>'}).join('')+'</div>'+
+  '<div class="chips"><button class="green" onclick="saveAppearance('+jsa(id)+')">💾 儲存</button>'+
   '<button class="secondary" onclick="closeModal()">取消</button></div>')}
 function appPick(k,v){window._appSel[k]=v;
  document.getElementById('appPreview').innerHTML=avatarHTML(window._appSel.emoji,window._appSel.color,64)}
@@ -1119,7 +1120,7 @@ function loadTeam(){api('groups').then(function(gs){var sel=document.getElementB
  sel.innerHTML=(gs||[]).map(function(g){return '<option value="'+g.id+'">'+esc(g.name)+'（'+esc((g.members||[]).join('、'))+'）</option>'}).join('')});
  api('team').then(function(runs){document.getElementById('teamHistory').innerHTML=(runs||[]).slice().reverse().map(function(r){
   return '<div class="item"><b>'+teamStatusZh(r.status)+'</b> '+esc(r.goal)+'<div class="hint">'+r.id+' · '+(r.tasks||[]).length+' 個任務</div>'+
-  '<button class="secondary" onclick="openTeamRun(\''+r.id+'\')">看任務板</button></div>'}).join('')||'<div class="hint">還沒有團隊執行紀錄。</div>'})}
+  '<button class="secondary" onclick="openTeamRun('+jsa(r.id)+')">看任務板</button></div>'}).join('')||'<div class="hint">還沒有團隊執行紀錄。</div>'})}
 function startTeam(){var goal=document.getElementById('teamGoal').value.trim();if(!goal){toast('請先輸入團隊目標');return}
  api('team',{method:'POST',body:JSON.stringify({goal:goal,group:document.getElementById('teamGroup').value,
   parallel:parseInt(document.getElementById('teamParallel').value)||3,
@@ -1136,10 +1137,10 @@ function renderTeam(run){document.getElementById('teamTitle').textContent='👥 
  var members=run.members||[];
  document.getElementById('teamBoard').innerHTML=(run.tasks||[]).map(function(t){
   var reassign=(t.status==='todo'||t.status==='waiting'||t.status==='failed'||t.status==='needs-you')?
-   '<div><label>改派給 <select onchange="teamReassign(\''+t.id+'\',this.value)"><option value="">選擇 Bot…</option>'+
+   '<div><label>改派給 <select onchange="teamReassign('+jsa(t.id)+',this.value)"><option value="">選擇 Bot…</option>'+
    members.filter(function(m){return m!==t.bot_id}).map(function(m){return '<option value="'+m+'">'+esc(m)+'</option>'}).join('')+'</select></label></div>':'';
   var cancel=(t.status==='todo'||t.status==='waiting'||t.status==='running')?
-   '<button class="secondary" onclick="teamCancelTask(\''+t.id+'\')">取消此任務</button>':'';
+   '<button class="secondary" onclick="teamCancelTask('+jsa(t.id)+')">取消此任務</button>':'';
   return '<div class="tcard"><div class="st">'+teamStatusZh(t.status)+' · '+esc(t.bot_id)+'</div><b>'+esc(t.title)+'</b>'+
    (t.depends_on&&t.depends_on.length?'<div class="hint">等 '+esc(t.depends_on.join('、'))+' 交接</div>':'')+
    (t.summary?'<div>'+esc(t.summary.slice(0,300))+'</div>':'')+
@@ -1191,15 +1192,15 @@ function loadGoals(){api('goals').then(function(goals){var el=document.getElemen
  if(!goals||!goals.length){el.innerHTML='<div class="item">還沒有目標，在上面交代第一個成果吧。</div>';return}
  el.innerHTML=goals.slice().reverse().map(function(g){
   var crit=(g.criteria||[]).map(function(c){var icon=c.status==='passed'?'✅':(c.status==='failed'?'❌':(c.status==='needs-confirm'?'🔔':'⏳'));
-   return '<div>'+icon+' '+esc(c.text)+(c.status==='needs-confirm'?' <button class="green" onclick="goalConfirm(\''+g.id+'\',\''+c.id+'\')">確認通過</button>':'')+'</div>'}).join('');
+   return '<div>'+icon+' '+esc(c.text)+(c.status==='needs-confirm'?' <button class="green" onclick="goalConfirm('+jsa(g.id)+','+jsa(c.id)+')">確認通過</button>':'')+'</div>'}).join('');
   var subs=(g.subtasks||[]).map(function(st){var icon=st.status==='completed'?'✅':(st.status==='running'?'🔵':(st.status==='failed'?'❌':'⏳'));
    return '<div>'+icon+' '+esc(st.title)+'（'+esc(st.bot_id)+'）</div>'}).join('');
   return '<div class="item"><b>'+(goalStatus[g.status]||g.status)+' '+esc(g.title)+'</b>'+
    '<div class="hint">約 '+g.tokens_used+' tokens（'+esc(g.tokens_source||'估算')+'）'+(g.note?' · 💡 '+esc(g.note):'')+'</div>'+
    '<div><b>子任務</b>'+subs+'</div><div><b>驗收條件</b>'+crit+'</div>'+
-   '<div class="row"><button class="green" onclick="goalAct(\''+g.id+'\',\'run\')">▶️ 開始/續跑</button>'+
-   '<button class="secondary" onclick="goalAct(\''+g.id+'\',\'pause\')">⏸️ 暫停</button>'+
-   '<button class="secondary" onclick="goalAct(\''+g.id+'\',\'cancel\')">🛑 取消</button></div></div>'}).join('')})}
+   '<div class="row"><button class="green" onclick="goalAct('+jsa(g.id)+',\'run\')">▶️ 開始/續跑</button>'+
+   '<button class="secondary" onclick="goalAct('+jsa(g.id)+',\'pause\')">⏸️ 暫停</button>'+
+   '<button class="secondary" onclick="goalAct('+jsa(g.id)+',\'cancel\')">🛑 取消</button></div></div>'}).join('')})}
 function goalAct(id,act){api('goals/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
  toast(r.message||r.error||'完成');loadGoals();
  if(act==='run'){var n=0;var iv=setInterval(function(){loadGoals();if(++n>40)clearInterval(iv)},3000)}})}
@@ -1212,8 +1213,8 @@ function loadArtifacts(){api('artifacts').then(function(rows){
  el.innerHTML=rows.map(function(a){
   return '<div class="item"><b>'+esc(a.kind_label)+' '+esc(a.title)+'</b> <span class="hint">v'+a.current_version+' · '+esc(a.bot_id||'')+(a.project_name?' · 📁 '+esc(a.project_name):'')+'</span>'+
   '<div class="hint" style="white-space:pre-wrap">'+esc(a.preview)+'</div>'+
-  '<div class="row"><button onclick="openArtifact(\''+a.id+'\')">👀 預覽</button>'+
-  '<button class="secondary" onclick="handoffArtifact(\''+a.id+'\')">🤝 交給 Bot 審查/改進</button>'+
+  '<div class="row"><button onclick="openArtifact('+jsa(a.id)+')">👀 預覽</button>'+
+  '<button class="secondary" onclick="handoffArtifact('+jsa(a.id)+')">🤝 交給 Bot 審查/改進</button>'+
   '<a href="/api/artifacts/'+a.id+'/download?token='+encodeURIComponent(token)+'"><button class="secondary">⬇️ 下載</button></a></div></div>'}).join('')})}
 var currentArtifact=null;
 function mdSafe(t){var h=esc(t);
@@ -1226,14 +1227,14 @@ function openArtifact(id){api('artifacts/'+id).then(function(r){
  var cur=(a.versions||[]).filter(function(v){return v.version===a.current_version})[0]||{};
  var vers=(a.versions||[]).map(function(v){
   return '<div class="hint">v'+v.version+' · '+esc(v.bot_id||'')+' · '+esc(v.note||'')+
-  ' <button class="secondary" onclick="artifactVersion(\''+a.id+'\','+v.version+')">看這版</button>'+
-  (v.version!==a.current_version?' <button class="secondary" onclick="artifactDiff(\''+a.id+'\','+v.version+','+a.current_version+')">與目前版比較</button>'+
-  ' <button class="secondary" onclick="artifactRestore(\''+a.id+'\','+v.version+')">↩️ 回復這版</button>':'（目前版）')+'</div>'}).join('');
+  ' <button class="secondary" onclick="artifactVersion('+jsa(a.id)+','+v.version+')">看這版</button>'+
+  (v.version!==a.current_version?' <button class="secondary" onclick="artifactDiff('+jsa(a.id)+','+v.version+','+a.current_version+')">與目前版比較</button>'+
+  ' <button class="secondary" onclick="artifactRestore('+jsa(a.id)+','+v.version+')">↩️ 回復這版</button>':'（目前版）')+'</div>'}).join('');
  var note=a.kind==='mermaid'?'<div class="hint">🗺️ Mermaid 圖：下方是原始碼，可貼到支援 Mermaid 的工具看圖；下載後也能在 VSCode 預覽。</div>':'';
  document.getElementById('artifactDetail').innerHTML='<div class="item"><h3>'+esc(r.kind_label)+' '+esc(a.title)+'（v'+a.current_version+'）</h3>'+note+
  '<div id="artifactBody" style="white-space:pre-wrap">'+mdSafe(cur.content||'')+'</div>'+
  '<div class="row"><button onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(\'artifactBody\').innerText);toast(\'📋 已複製\')">📋 複製</button>'+
- '<button class="secondary" onclick="handoffArtifact(\''+a.id+'\')">🤝 交給 Bot 繼續改</button></div>'+
+ '<button class="secondary" onclick="handoffArtifact('+jsa(a.id)+')">🤝 交給 Bot 繼續改</button></div>'+
  '<h4>版本歷史</h4>'+vers+'<div id="artifactDiff"></div></div>';
  document.getElementById('artifactDetail').scrollIntoView()})}
 function artifactVersion(id,v){api('artifacts/'+id).then(function(r){
