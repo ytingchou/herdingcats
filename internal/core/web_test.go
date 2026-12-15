@@ -158,3 +158,20 @@ func TestWebHTMLOnclickUsesJSA(t *testing.T) {
 		}
 	}
 }
+
+// v0.6 UI redesign shell: sidebar layout, command palette, inspector,
+// theme toggle and keyboard shortcuts must stay in the served HTML.
+func TestWebUIRedesignShell(t *testing.T) {
+	for _, want := range []string{
+		`id="sidebar"`, `id="sideRoster"`, `id="inspector"`,
+		`id="paletteOverlay"`, `id="paletteInput"`, `id="helpOverlay"`,
+		"function openPalette(", "function toggleTheme(",
+		"function openInspector(", "triageSelect",
+		"prefers-color-scheme: dark", "prefers-reduced-motion",
+		`aria-label="指令面板"`,
+	} {
+		if !strings.Contains(webHTML, want) {
+			t.Fatalf("redesigned webHTML missing %q", want)
+		}
+	}
+}

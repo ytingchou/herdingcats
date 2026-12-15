@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.6.0 — Web UI/UX redesign — Web UI/UX redesign (Mac paid-software quality)
+
+- Sidebar layout (project switcher, nav with needs-you count, Bot
+  roster with status dots, health/AI-source footer), focused main
+  column, right Inspector slide-over for task/artifact detail,
+  mobile drawer. Design-system CSS variables, light/dark themes
+  (follows system, manual toggle remembered), reduced-motion and
+  focus-ring accessibility, skeleton loading, friendly empty states.
+- Cmd/Ctrl+K command palette (fuzzy Bots/projects/skills/tasks/
+  actions), ? shortcut help, g+key navigation, inbox triage keys
+  (j/k select, a approve, r reject). All existing features/APIs,
+  zh-TW, IME safety, jsa() onclick escaping preserved.
+
 ## v0.5.3 — approve/health no longer block
 
 - Inbox approve/reject/answer return immediately; resumed tasks run

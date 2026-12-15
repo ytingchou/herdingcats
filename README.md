@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.4.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.6.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -20,6 +20,23 @@ Your own AI Bot team — local-first, Git-native, built on
 </div>
 
 ---
+
+## 🖥️ Web UI
+
+Double-click and this is what opens — no terminal needed. The sidebar
+switches projects and views and shows which Bots are busy; the home page
+takes one Chinese sentence and shows four zones at a glance: needs you,
+running, waiting, planned. Cmd/Ctrl+K searches Bots/projects/skills/tasks;
+light/dark follows the system or a manual toggle.
+
+![HerdingCats web home, light theme, demo data](docs/screenshots/home-light.svg)
+
+![HerdingCats web home, dark theme, demo data](docs/screenshots/home-dark.svg)
+
+- **Needs you**: every approval/question in one triage inbox (j/k, a/r keys)
+- **Chat**: streaming replies, plain-language tool progress, attachments, IME-safe
+- **Team**: shared task board with parallel division of labor, @bot interjections
+- **Artifacts / Cost**: versioned outputs, weekly quota and usage
 
 ## 🚀 Start in 3 steps (no Bot management)
 
@@ -436,3 +453,8 @@ added, all rights are reserved by default.
 
 </div>
 
+
+## Web UI
+
+Sidebar layout, Cmd/Ctrl+K command palette, Inspector panel,
+light/dark themes. Design notes: `docs/ui-redesign.zh-TW.md`.

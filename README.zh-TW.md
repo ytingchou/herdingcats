@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.4.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.6.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -20,6 +20,21 @@
 </div>
 
 ---
+
+## 🖥️ Web 介面
+
+雙擊開啟就是這個介面，不用終端機。左側邊欄切換專案與功能、看 Bot 團隊誰在忙；
+主頁用中文打一句話派工，下方四區一眼掌握：需要你決定、進行中、等待中、已規劃。
+⌘K 搜尋 Bot／專案／技能／任務，深色淺色跟隨系統也可手動切換。
+
+![HerdingCats Web 主頁（淺色，示範資料）](docs/screenshots/home-light.svg)
+
+![HerdingCats Web 主頁（深色，示範資料）](docs/screenshots/home-dark.svg)
+
+- **需要你**：所有要你核准/回答的事集中分診，鍵盤 j/k 選、a 核准、r 拒絕
+- **對話**：串流回覆、白話工具進度、附件拖放、注音組字不誤送
+- **團隊協作**：共享任務板平行分工，隨時 @Bot 插話
+- **成果庫／成本中心**：版本化成果、每週額度與用量
 
 ## 🚀 三步驟開始（不用管 Bot）
 
@@ -388,3 +403,8 @@ log 與報表自動遮罩，SSH host key 驗證保留，子 Bot 不能超出原�
 🐱 *HerdingCats — 因為你的 Bot 不會自己把自己趕好。*
 
 </div>
+
+## Web UI
+
+Sidebar layout, Cmd/Ctrl+K command palette, Inspector panel,
+light/dark themes. Design notes: `docs/ui-redesign.zh-TW.md`.
