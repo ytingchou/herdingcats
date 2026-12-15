@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.6.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.9.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -94,6 +94,68 @@ Bot 卡片/CI 儀表/Git 面板/筆記、catppuccin/tokyo-night 等色系），
 
 ![沙箱 mod 面板（示範資料）](docs/screenshots/mod-panel.svg)
 
+#### Gallery 安裝後長這樣
+
+以下都是從內建 Gallery 一鍵安裝後實際套用的畫面（示範資料）。
+
+版面：看板（團隊任務板＋需要你＋任務）：
+
+![版面：看板（團隊任務板＋需要你＋任務）（示範資料）](docs/screenshots/gallery-layout-board.svg)
+
+版面：聊天頻道（對話＋Bot 卡片 mod＋需要你）：
+
+![版面：聊天頻道（對話＋Bot 卡片 mod＋需要你）（示範資料）](docs/screenshots/gallery-layout-chat.svg)
+
+版面：任務控制（辦公室＋用量 mod＋成本中心）：
+
+![版面：任務控制（辦公室＋用量 mod＋成本中心）（示範資料）](docs/screenshots/gallery-layout-mission.svg)
+
+版面：牧場（辦公室地圖＋首頁四區）：
+
+![版面：牧場（辦公室地圖＋首頁四區）（示範資料）](docs/screenshots/gallery-layout-pasture.svg)
+
+版面：復古 98（懷舊視窗＋時鐘 mod）：
+
+![版面：復古 98（懷舊視窗＋時鐘 mod）（示範資料）](docs/screenshots/gallery-layout-retro98.svg)
+
+版面：太空站（艦橋辦公室＋會議紀錄 mod）：
+
+![版面：太空站（艦橋辦公室＋會議紀錄 mod）（示範資料）](docs/screenshots/gallery-layout-starship.svg)
+
+版面：賽博城市（辦公室＋CI mod＋任務）：
+
+![版面：賽博城市（辦公室＋CI mod＋任務）（示範資料）](docs/screenshots/gallery-layout-cyber-city.svg)
+
+Mod：Bot 卡片：
+
+![Mod：Bot 卡片（示範資料）](docs/screenshots/gallery-mod-agent-cards.svg)
+
+Mod：CI 儀表：
+
+![Mod：CI 儀表（示範資料）](docs/screenshots/gallery-mod-ci-dashboard.svg)
+
+Mod：用量儀表：
+
+![Mod：用量儀表（示範資料）](docs/screenshots/gallery-mod-usage-dashboard.svg)
+
+Mod：筆記：
+
+![Mod：筆記（示範資料）](docs/screenshots/gallery-mod-notes.svg)
+
+主題：Catppuccin：
+
+![主題：Catppuccin（示範資料）](docs/screenshots/gallery-theme-catppuccin.svg)
+
+主題：Tokyo Night：
+
+![主題：Tokyo Night（示範資料）](docs/screenshots/gallery-theme-tokyo-night.svg)
+
+主題：Gruvbox：
+
+![主題：Gruvbox（示範資料）](docs/screenshots/gallery-theme-gruvbox.svg)
+
+
+
 ![版面選單與 office-first 版面（示範資料）](docs/screenshots/layout-switcher.svg)
 
 ![辦公室 Bot 卡片（示範資料）](docs/screenshots/office-card.svg)
@@ -131,7 +193,7 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 ### 🤖 Bot 與 Bot 群組
 - **17 個內建 Bot** — 統籌 Chief of Staff、通用助理、架構師、UI/UX 設計師、
   前端／Python／Java／Airflow 工程師、Jira PM、週報、code reviewer、
-  驗證工程師、自動化、事故醫生、會議助理、PR Reviewer（見[下表](#內建-bot)）
+  驗證工程師、自動化、事故醫生、會議助理、PR Reviewer、貓咪小幫手（見[下表](#內建-bot)）
 - **6 個內建 Bot 群組** — 工程團隊、Python/Java 全端、資料工程、
   專案管理、設計與品質團隊
 - **四種建立方式** — 互動精靈、clone 現有 Bot、用自然語言描述生成、
@@ -378,6 +440,7 @@ spec:
 | 🐛 事故醫生 | `incident-doctor` | Log/錯誤根因分析、處置與 postmortem |
 | 📋 會議助理 | `meeting-assistant` | 決策、待辦（負責人/期限）、未決問題追蹤 |
 | 🔄 PR Reviewer | `pr-reviewer` | PR/MR 審查（Azure Repos/GitLab/GitHub），只讀 |
+| 🐱 貓咪小幫手 | `cat-helper` | 右下角浮動小幫手：還沒連 AI 也能用內建 FAQ 回答使用問題 |
 
 內建群組：`engineering-team`、`python-fullstack-team`、
 `java-fullstack-team`、`data-engineering-team`、
@@ -386,17 +449,28 @@ spec:
 ## CLI 一覽
 
 ```text
-herdingcats init | doctor | version | status | tui
-herdingcats bot list|show|create|clone|validate|export|import|install|remove
+herdingcats init | doctor | version | home | status | open | setup | tui
+herdingcats ask "<what you want done>" [--chief]   # 自動派工單一入口
+herdingcats bot new|list|show|create|clone|validate|export|import|install|remove
 herdingcats chat <bot> [message]        herdingcats run <bot> "<task>"
 herdingcats group list|show|create|chat
+herdingcats team run|board|list|pause|resume|cancel|say|reassign
+herdingcats meeting start|list|watch|say|stop
 herdingcats delegate --from <bot> --to <bot> --task <id> "<objective>"
 herdingcats task list|show|cancel|retry|fork|logs
+herdingcats inbox list|approve|reject|answer    herdingcats race --bots a,b "<goal>"
+herdingcats interrupt|stack|trust|evidence|budget|patrol   # v0.3 原創五件套
+herdingcats project add|list|use|pin|note      herdingcats trigger|watch
+herdingcats goal|artifact|cost|context|skill   # 目標、成果庫、成本、記憶、技能
+herdingcats mod list|check|enable|disable|remove|install
+herdingcats gallery list|install|uninstall|import|export   # 離線目錄
+herdingcats mcp list|test|tools|call
 herdingcats host add|list|doctor|remove          # SSH 主機
 herdingcats registry add|list|search|sync        # Git registry
 herdingcats schedule create|list|pause|resume|run|history
 herdingcats memory add|search|list|export
-herdingcats usage | report weekly | jira doctor|search
+herdingcats usage | report weekly | jira doctor|search | herdr|pi doctor
+herdingcats share | import-pack | preset | tour | health | patience | config
 ```
 
 多數指令支援 `--json`。Exit codes：`0` 成功、`1` 錯誤、`2` 用法錯誤。
@@ -407,7 +481,9 @@ herdingcats usage | report weekly | jira doctor|search
 git clone https://github.com/ytingchou/herdingcats.git
 cd herdingcats
 go vet ./... && go test ./...
-./scripts/build.sh        # 交叉編譯 Windows + Linux 到 dist/
+./scripts/build.sh        # 交叉編譯 Windows/Linux/macOS（amd64+arm64）到 dist/
+# dist/ 是產物（gitignored）：裡面的副本由 build.sh 刷新，
+# 要改請改 repo 根目錄的檔案，不要手改 dist/。
 ```
 
 只用 Go 標準函式庫 — 零外部相依，離線與受限企業環境都能建置。
@@ -430,14 +506,35 @@ go vet ./... && go test ./...
 | 疑難排解 | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | v0.2 功能 | [docs/v0.2-features.md](docs/v0.2-features.md) |
 | v0.3 功能 | [docs/v0.3-features.md](docs/v0.3-features.md) |
-| 同事快速上手 | [docs/for-colleagues.zh-TW.md](docs/for-colleagues.zh-TW.md) |
+| 同事快速上手 | [docs/for-colleagues.zh-TW.md](docs/for-colleagues.zh-TW.md) · [EN](docs/for-colleagues.md) |
+| Bot 精靈與首頁 | [docs/bot-wizard-home.zh-TW.md](docs/bot-wizard-home.zh-TW.md) |
+| Bot 養成與技能工坊 | [docs/bot-growth.zh-TW.md](docs/bot-growth.zh-TW.md) · [docs/skill-mining.zh-TW.md](docs/skill-mining.zh-TW.md) |
+| Bot 分享 | [docs/bot-sharing.zh-TW.md](docs/bot-sharing.zh-TW.md) |
+| 專案綁定與觸發器 | [docs/projects-triggers.zh-TW.md](docs/projects-triggers.zh-TW.md) |
+| 團隊協作與 Bot 會議 | [docs/team-collaboration.zh-TW.md](docs/team-collaboration.zh-TW.md) · [docs/meetings.zh-TW.md](docs/meetings.zh-TW.md) |
+| Context 與 Goal Mode | [docs/context-goal.zh-TW.md](docs/context-goal.zh-TW.md) |
+| 成果庫／評測／成本 | [docs/artifacts-eval-cost.zh-TW.md](docs/artifacts-eval-cost.zh-TW.md) |
+| MCP 工具池 | [docs/mcp.zh-TW.md](docs/mcp.zh-TW.md) |
+| 版面檔案與客製化 | [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md) · [docs/customization.zh-TW.md](docs/customization.zh-TW.md) · [docs/ui-redesign.zh-TW.md](docs/ui-redesign.zh-TW.md) |
+| Mod 與離線 Gallery | [docs/mods-gallery.zh-TW.md](docs/mods-gallery.zh-TW.md) |
+| 公司 LiteLLM 設定 | [docs/litellm-setup.zh-TW.md](docs/litellm-setup.zh-TW.md) |
+| 給 coding agent 的 Skill | [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md) |
+| 實機驗證清單 | [docs/live-validation.zh-TW.md](docs/live-validation.zh-TW.md) |
+| 整合契約 | [docs/integration-contracts.md](docs/integration-contracts.md) |
+| 功能想法（Orca 對照） | [docs/feature-ideas-from-orca.md](docs/feature-ideas-from-orca.md) |
 
 ## 專案狀態
 
-**v0.3.0。** 已實作並測試：完整 CLI、12 Bot + 6 群組、
+**v0.9.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
 持久任務／訊息、委派上限、排程、Git registry、SSH 主機管理、記憶、
 週報、Jira Data Center 唯讀 client、Pi RPC + Herdr adapter（能力查核、
-fake fixture 測試）、Pi extension bridge。
+fake fixture 測試）、Pi extension bridge、平行 worktree、review loop、
+@mention 交棒、needs-you 收件匣、agent race、插單堆疊、信任階梯、
+證據門、成本守門、巡邏 Bot、公司 LiteLLM 設定、Bot 精靈與首頁、
+養成包、專案綁定與觸發器、串流與卡住偵測、團隊協作、Context 管理與
+Goal Mode、成果庫／評測／成本中心、技能工坊、MCP 工具池、Bot 自主
+會議、辦公室場景、agent 可編輯版面檔案、沙箱 mod 與內建離線 Gallery
+（見 [CHANGELOG.md](CHANGELOG.md)）。
 
 誠實標示部分完成：全螢幕 TUI、遠端 Worker 生命週期／重連、
 registry 版本 pinning／rollback、週報的 Pi/OpenCode 活動 adapter。

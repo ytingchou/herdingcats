@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.1 — deep audit fixes
+
+- Cross-process state locking/merge, backup recovery, graceful
+  shutdown, MCP approval hardening, share-pack redaction, XSS/SSRF/
+  path-traversal fixes, capability cache, start.bat update fix,
+  layout office block + switch-view fixes, gallery screenshots.
+
 ## v0.9.0 — sandboxed mods + offline gallery — sandboxed Mod API + built-in offline Gallery
 
 - Mod API: mods/<name>/{mod.json,main.js} sandboxed iframe panels

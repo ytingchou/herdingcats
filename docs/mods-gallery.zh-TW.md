@@ -14,6 +14,25 @@ catppuccin/tokyo-night 等主題色系），無第三方素材、程式碼或商
 - **主題 theme ×14**：Catppuccin、Tokyo Night、Gruvbox、Solarized、
   Kanagawa、Rosé Pine、Vesper，各含淺色版（原創近似配色）
 
+## 安裝後截圖（代表項目，示範資料）
+
+| 項目 | 安裝套用後 |
+|---|---|
+| 版面：看板（團隊任務板＋需要你＋任務） | ![版面：看板（團隊任務板＋需要你＋任務）](screenshots/gallery-layout-board.svg) |
+| 版面：聊天頻道（對話＋Bot 卡片 mod＋需要你） | ![版面：聊天頻道（對話＋Bot 卡片 mod＋需要你）](screenshots/gallery-layout-chat.svg) |
+| 版面：任務控制（辦公室＋用量 mod＋成本中心） | ![版面：任務控制（辦公室＋用量 mod＋成本中心）](screenshots/gallery-layout-mission.svg) |
+| 版面：牧場（辦公室地圖＋首頁四區） | ![版面：牧場（辦公室地圖＋首頁四區）](screenshots/gallery-layout-pasture.svg) |
+| 版面：復古 98（懷舊視窗＋時鐘 mod） | ![版面：復古 98（懷舊視窗＋時鐘 mod）](screenshots/gallery-layout-retro98.svg) |
+| 版面：太空站（艦橋辦公室＋會議紀錄 mod） | ![版面：太空站（艦橋辦公室＋會議紀錄 mod）](screenshots/gallery-layout-starship.svg) |
+| 版面：賽博城市（辦公室＋CI mod＋任務） | ![版面：賽博城市（辦公室＋CI mod＋任務）](screenshots/gallery-layout-cyber-city.svg) |
+| Mod：Bot 卡片 | ![Mod：Bot 卡片](screenshots/gallery-mod-agent-cards.svg) |
+| Mod：CI 儀表 | ![Mod：CI 儀表](screenshots/gallery-mod-ci-dashboard.svg) |
+| Mod：用量儀表 | ![Mod：用量儀表](screenshots/gallery-mod-usage-dashboard.svg) |
+| Mod：筆記 | ![Mod：筆記](screenshots/gallery-mod-notes.svg) |
+| 主題：Catppuccin | ![主題：Catppuccin](screenshots/gallery-theme-catppuccin.svg) |
+| 主題：Tokyo Night | ![主題：Tokyo Night](screenshots/gallery-theme-tokyo-night.svg) |
+| 主題：Gruvbox | ![主題：Gruvbox](screenshots/gallery-theme-gruvbox.svg) |
+
 Web：左側邊欄「🛍️ Gallery」搜尋/分類/預覽/一鍵安裝/移除。
 CLI：
 
@@ -86,3 +105,13 @@ manifest, files:{"main.js": "..."}}`，layout/theme 則帶 `layout`/`theme`
 
 誠實 partial：JS 審查是啟發式掃描（沙箱+CSP+server 權限檢查才是
 真正邊界）；mod 不能連網，所以天氣類 mod 只顯示時鐘並明講離線無資料。
+
+## 安全（匯入/匯出/mod）
+
+- 私有 GitLab/Azure 網址匯入：私有/loopback/link-local 位址預設拒絕
+  （SSRF 防護，DNS 解析後檢查、redirect 逐跳重驗）；確認信任該主機後，
+  以 `--yes --allow-private-host <host>`（或網頁確認對話框）只放行該主機。
+  Metadata endpoint 永遠拒絕。
+- `gallery export` 名稱必須是合法 id（主題名不可含路徑字元）。
+- Mod 不能核准自己觸發的工作；bridge 呼叫有速率上限；停用的 mod
+  不會被載入/掛載；讀取權限（`read:*`）安裝時和動作權限一樣會警告確認。

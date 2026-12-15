@@ -1,10 +1,25 @@
-# Status — v0.4.0 (2026-12-15)
+# Status — v0.9.0 (2026-12-16)
 
 Classification per spec section 31. Environment: Linux VM, Go 1.27.5,
 Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Audit batch C perf/docs/start (2026-12-16): shared Pi/Herdr capability
+  cache for /api/health + /api/home (one probe per 30s TTL process-wide,
+  singleflight, stale-while-revalidate, refresh outside healthMu/a.mu);
+  ETag/If-None-Match 304 on health/home/tasks/layouts-active polls;
+  /api/tasks summary+pagination (default 100 newest, max 500,
+  ?limit/offset/status/bot_id, X-Total-Count; detail endpoint full);
+  home zone cards capped at 50 with true-total counts + truncated flags,
+  desk_order/meeting sanitized to known deduped Bots; start.bat/.sh and
+  install.ps1/.sh rebuild from source when Go is present (incremental),
+  arch-correct prebuilt only (windows/linux/darwin amd64+arm64 in
+  build.sh), version+arch verification, install.ps1 UTF-8 BOM (start.bat
+  deliberately no BOM + chcp 65001); README badges/status/bot table
+  (cat-helper)/CLI overview/docs table synced to v0.9.0, broken
+  for-colleagues link fixed. Remaining: office visual overflow with many
+  real Bots is web_ui-owned; Windows .bat/.ps1 live run unverified.
 - Mod API + built-in offline Gallery (2026-12-16): sandboxed JS mods
   (mods/<name>/{mod.json,main.js}, iframe allow-scripts only + CSP
   connect-src 'none', window.hc.call bridge validated by host and

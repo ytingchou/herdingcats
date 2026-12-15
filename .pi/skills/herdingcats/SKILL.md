@@ -25,7 +25,8 @@ zero dependencies, Windows/Linux. 17 built-in Bots (incl. `cat-helper`
 - Prefer the CLI (`herdingcats ... --json`) over editing state files.
   State lives in `$HERDINGCATS_HOME` (default `~/.herdingcats`):
   `bots/<id>/`, `groups/`, `state.json` (+ `.bak`), `config.yaml`.
-  Do not hand-edit `state.json` while the web UI is running.
+  Do not hand-edit `state.json` while the web UI is running; CLI
+  commands are safe to run concurrently (cross-process lock + merge).
 
 ## Quick start / verify
 
@@ -220,7 +221,7 @@ Config: `~/.herdingcats/mcp.json`, Claude-Desktop shape
 Secrets only as `$VAR` refs — expanded at runtime, never logged/shared.
 Transports: stdio subprocess, streamable HTTP, legacy HTTP+SSE.
 
-- CLI: `herdingcats mcp list|add <name> --command <cmd> --args-json '[...]'|--url <url>|remove|enable|disable|test <name>|tools [--bot <id>]|call <server> <tool> [--bot <id>] [--args-json '{...}'] [--approved <inbox-id>]` (all `--json`).
+- CLI: `herdingcats mcp list|add <name> --command <cmd> --args-json '[...]'|--url <url>|remove|enable|disable|test <name>|tools (--bot <id>|--human)|call <server> <tool> (--bot <id>|--human) [--args-json '{...}'] [--approved <inbox-id>]` (all `--json`). Omitting bot never means human; only explicit `--human` (CLI/web internal) is a human call. Unknown/destructive tools default-deny: approval binds exact args, single-use, 30-min expiry.
 - Web API: `GET /api/mcp`, `POST /api/mcp/servers {name,config}`,
   `POST /api/mcp/servers/<name>/test|enable|disable|delete`,
   `GET /api/mcp/tools?bot=<id>`, `POST /api/mcp/call {server,tool,args,bot,approved_id}`,
@@ -340,7 +341,7 @@ Full CLI reference: `herdingcats --help`. Docs in repo `docs/` (zh-TW):
   main.js edit (etag poll). Mount in a layout block: `"mod:<name>"`.
 - Private sharing: `herdingcats gallery export <mod|layout|theme> <name>`
   prints a `herdingcats-pack` JSON; commit it to private GitLab/Azure.
-  `gallery import <folder|.zip|.json|private-url> [--yes]` audits first
+  `gallery import <folder|.zip|.json|private-url> [--yes] [--allow-private-host <host>]` audits first; private hosts need explicit confirmation + exact host allowlist (SSRF guard)
   (declared permissions + JS warnings for fetch/eval/parent access);
   risky packs need explicit confirmation. Zip import refuses path
   traversal; cloud metadata URLs are refused. Never require GitHub.

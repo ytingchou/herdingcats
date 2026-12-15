@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.6.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.9.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -103,6 +103,68 @@ import by private URL after a permission audit. See
 
 ![Sandboxed mod panels, demo data](docs/screenshots/mod-panel.svg)
 
+#### Gallery, after installing
+
+Each shot below is the real UI after one-click installing that Gallery entry (demo data).
+
+Layout: Board (team board + needs-you + tasks):
+
+![Layout: Board (team board + needs-you + tasks), demo data](docs/screenshots/gallery-layout-board.svg)
+
+Layout: Chat channels (chat + agent-cards mod + needs-you):
+
+![Layout: Chat channels (chat + agent-cards mod + needs-you), demo data](docs/screenshots/gallery-layout-chat.svg)
+
+Layout: Mission control (office + usage mod + cost):
+
+![Layout: Mission control (office + usage mod + cost), demo data](docs/screenshots/gallery-layout-mission.svg)
+
+Layout: Pasture (office map + home zones):
+
+![Layout: Pasture (office map + home zones), demo data](docs/screenshots/gallery-layout-pasture.svg)
+
+Layout: Retro 98 (retro windows + clock mod):
+
+![Layout: Retro 98 (retro windows + clock mod), demo data](docs/screenshots/gallery-layout-retro98.svg)
+
+Layout: Starship (bridge office + meeting-minutes mod):
+
+![Layout: Starship (bridge office + meeting-minutes mod), demo data](docs/screenshots/gallery-layout-starship.svg)
+
+Layout: Cyber city (office + CI mod + tasks):
+
+![Layout: Cyber city (office + CI mod + tasks), demo data](docs/screenshots/gallery-layout-cyber-city.svg)
+
+Mod: Agent cards:
+
+![Mod: Agent cards, demo data](docs/screenshots/gallery-mod-agent-cards.svg)
+
+Mod: CI dashboard:
+
+![Mod: CI dashboard, demo data](docs/screenshots/gallery-mod-ci-dashboard.svg)
+
+Mod: Usage dashboard:
+
+![Mod: Usage dashboard, demo data](docs/screenshots/gallery-mod-usage-dashboard.svg)
+
+Mod: Notes:
+
+![Mod: Notes, demo data](docs/screenshots/gallery-mod-notes.svg)
+
+Theme: Catppuccin:
+
+![Theme: Catppuccin, demo data](docs/screenshots/gallery-theme-catppuccin.svg)
+
+Theme: Tokyo Night:
+
+![Theme: Tokyo Night, demo data](docs/screenshots/gallery-theme-tokyo-night.svg)
+
+Theme: Gruvbox:
+
+![Theme: Gruvbox, demo data](docs/screenshots/gallery-theme-gruvbox.svg)
+
+
+
 ![Layout switcher + office-first layout, demo data](docs/screenshots/layout-switcher.svg)
 
 ![Office Bot card, demo data](docs/screenshots/office-card.svg)
@@ -142,7 +204,8 @@ delegate work to another Bot without you copy-pasting between terminals.
 ### 🤖 Bots & Bot Groups
 - **17 built-in Bots** — chief of staff （統籌 single entry), assistant, architect, UI/UX designer, frontend /
   Python / Java / Airflow engineers, Jira PM, weekly reporter, code
-  reviewer, verification engineer, automation (see [table](#built-in-bots))
+  reviewer, verification engineer, automation, incident doctor,
+  meeting assistant, PR reviewer, cat helper (see [table](#built-in-bots))
 - **6 built-in Bot Groups** — engineering, Python/Java full-stack, data
   engineering, project management, design & quality teams
 - **Create Bots four ways** — interactive wizard, clone an existing Bot,
@@ -423,6 +486,7 @@ spec:
 | 🐛 Incident Doctor | `incident-doctor` | Log/error root-cause, mitigation, postmortems |
 | 📋 Meeting Assistant | `meeting-assistant` | Decisions, action items, open-question tracking |
 | 🔄 PR Reviewer | `pr-reviewer` | PR/MR review (Azure Repos/GitLab/GitHub), read-only |
+| 🐱 Cat Helper | `cat-helper` | Floating help panel: offline FAQ answers even before AI is connected |
 
 Built-in Groups: `engineering-team`, `python-fullstack-team`,
 `java-fullstack-team`, `data-engineering-team`,
@@ -431,17 +495,28 @@ Built-in Groups: `engineering-team`, `python-fullstack-team`,
 ## CLI overview
 
 ```text
-herdingcats init | doctor | version | status | tui
-herdingcats bot list|show|create|clone|validate|export|import|install|remove
+herdingcats init | doctor | version | home | status | open | setup | tui
+herdingcats ask "<what you want done>" [--chief]   # auto-routed single entry
+herdingcats bot new|list|show|create|clone|validate|export|import|install|remove
 herdingcats chat <bot> [message]        herdingcats run <bot> "<task>"
 herdingcats group list|show|create|chat
+herdingcats team run|board|list|pause|resume|cancel|say|reassign
+herdingcats meeting start|list|watch|say|stop
 herdingcats delegate --from <bot> --to <bot> --task <id> "<objective>"
 herdingcats task list|show|cancel|retry|fork|logs
+herdingcats inbox list|approve|reject|answer    herdingcats race --bots a,b "<goal>"
+herdingcats interrupt|stack|trust|evidence|budget|patrol   # v0.3 original five
+herdingcats project add|list|use|pin|note      herdingcats trigger|watch
+herdingcats goal|artifact|cost|context|skill   # goals, library, cost, memory, skills
+herdingcats mod list|check|enable|disable|remove|install
+herdingcats gallery list|install|uninstall|import|export   # offline catalog
+herdingcats mcp list|test|tools|call
 herdingcats host add|list|doctor|remove          # SSH hosts
 herdingcats registry add|list|search|sync        # Git registries
 herdingcats schedule create|list|pause|resume|run|history
 herdingcats memory add|search|list|export
-herdingcats usage | report weekly | jira doctor|search
+herdingcats usage | report weekly | jira doctor|search | herdr|pi doctor
+herdingcats share | import-pack | preset | tour | health | patience | config
 ```
 
 Most commands support `--json` for automation. Exit codes: `0` ok,
@@ -453,7 +528,9 @@ Most commands support `--json` for automation. Exit codes: `0` ok,
 git clone https://github.com/ytingchou/herdingcats.git
 cd herdingcats
 go vet ./... && go test ./...
-./scripts/build.sh        # cross-compiles Windows + Linux into dist/
+./scripts/build.sh        # cross-compiles Windows/Linux/macOS (amd64+arm64) into dist/
+# dist/ is generated output (gitignored): copies there are refreshed by
+# build.sh — edit the repo-root files, never dist/ by hand.
 ```
 
 Go standard library only — zero external dependencies, so builds work
@@ -478,16 +555,36 @@ offline and in restricted corporate environments.
 | v0.2 features | [docs/v0.2-features.md](docs/v0.2-features.md) |
 | v0.3 features | [docs/v0.3-features.md](docs/v0.3-features.md) |
 | For colleagues | [docs/for-colleagues.md](docs/for-colleagues.md) · [繁中](docs/for-colleagues.zh-TW.md) |
+| Bot wizard & home （繁中） | [docs/bot-wizard-home.zh-TW.md](docs/bot-wizard-home.zh-TW.md) |
+| Bot growth & skill mining （繁中） | [docs/bot-growth.zh-TW.md](docs/bot-growth.zh-TW.md) · [docs/skill-mining.zh-TW.md](docs/skill-mining.zh-TW.md) |
+| Bot sharing （繁中） | [docs/bot-sharing.zh-TW.md](docs/bot-sharing.zh-TW.md) |
+| Projects & triggers （繁中） | [docs/projects-triggers.zh-TW.md](docs/projects-triggers.zh-TW.md) |
+| Team collaboration & meetings （繁中） | [docs/team-collaboration.zh-TW.md](docs/team-collaboration.zh-TW.md) · [docs/meetings.zh-TW.md](docs/meetings.zh-TW.md) |
+| Context & Goal Mode （繁中） | [docs/context-goal.zh-TW.md](docs/context-goal.zh-TW.md) |
+| Artifacts / eval / cost （繁中） | [docs/artifacts-eval-cost.zh-TW.md](docs/artifacts-eval-cost.zh-TW.md) |
+| MCP tool pool （繁中） | [docs/mcp.zh-TW.md](docs/mcp.zh-TW.md) |
+| Layout files & customization （繁中） | [docs/layouts.zh-TW.md](docs/layouts.zh-TW.md) · [docs/customization.zh-TW.md](docs/customization.zh-TW.md) · [docs/ui-redesign.zh-TW.md](docs/ui-redesign.zh-TW.md) |
+| Mods & offline Gallery （繁中） | [docs/mods-gallery.zh-TW.md](docs/mods-gallery.zh-TW.md) |
+| Company LiteLLM setup （繁中） | [docs/litellm-setup.zh-TW.md](docs/litellm-setup.zh-TW.md) |
+| Agent skill for coding agents （繁中） | [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md) |
+| Live validation checklist （繁中） | [docs/live-validation.zh-TW.md](docs/live-validation.zh-TW.md) |
+| Integration contracts | [docs/integration-contracts.md](docs/integration-contracts.md) |
+| Feature ideas (Orca gap analysis) | [docs/feature-ideas-from-orca.md](docs/feature-ideas-from-orca.md) |
 
 ## Project status
 
-**v0.3.0.** Implemented and tested: full CLI, 12 Bots + 6 Groups,
+**v0.9.0.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
 durable tasks/messages, delegation limits, scheduler, Git registry, SSH
 host management, memory, weekly report, Jira Data Center read-only
 client, Pi RPC + Herdr adapters (capability-checked, fake-fixture
-tested), Pi extension bridge — plus v0.2's parallel worktree lifecycle,
-diff review loop, @mention handoff, needs-you inbox, and agent race
-(see [docs/v0.2-features.md](docs/v0.2-features.md)).
+tested), Pi extension bridge, parallel worktrees, review loop, @mention
+handoff, needs-you inbox, agent race, interrupt stack, trust ladder,
+evidence gate, budget guardrail, patrol Bots, company LiteLLM setup,
+Bot wizard + home, growth pack, project binding + triggers, streaming +
+stuck detection, team collaboration, context management + Goal Mode,
+artifacts/eval/cost center, skill mining, MCP tool pool, autonomous Bot
+meetings, office scene, agent-editable layout files, and sandboxed mods
+with a built-in offline Gallery (see [CHANGELOG.md](CHANGELOG.md)).
 
 Honestly partial: full-screen TUI, remote worker lifecycle/reconnect,
 registry version pinning/rollback, Pi/OpenCode activity adapters for
