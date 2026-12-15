@@ -197,7 +197,8 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		bots, _ := LoadBots(a.store.Home)
 		writeJSON(w, 200, map[string]any{"ok": open == 0 && failed == 0, "inbox_open": open,
 			"failed": failed, "running": running, "bots": len(bots),
-			"pi": PiCapability().Installed, "herdr": HerdrCapability().Installed})
+			"pi": PiCapability().Installed, "herdr": HerdrCapability().Installed,
+			"litellm": func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }()})
 	case path == "bots" && r.Method == "GET":
 		bots, _ := LoadBots(a.store.Home)
 		type row struct {
@@ -319,8 +320,9 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, prow{pr.Name, labels[pr.Name], pr.DescZh})
 		}
 		writeJSON(w, 200, map[string]any{
-			"show":    len(a.store.State.Tasks) == 0 && !a.welcomeDismissed(),
+			"show":    !a.welcomeDismissed() && (len(a.store.State.Tasks) == 0 || !func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }()),
 			"pi":      PiCapability().Installed,
+			"litellm": func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }(),
 			"presets": rows,
 		})
 	case path == "welcome/dismiss" && r.Method == "POST":
@@ -343,6 +345,70 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]any{"ok": true, "preset": body.Name, "message": strings.TrimSpace(buf.String())})
+	case path == "setup" && r.Method == "GET":
+		cfg, key, keySet := a.effectiveLiteLLM()
+		writeJSON(w, 200, map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
+			"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
+			"insecure": cfg.InsecureSkipVerify, "key_set": keySet, "key_masked": maskKey(key),
+			"pi": PiCapability().Installed})
+	case strings.HasPrefix(path, "setup/") && r.Method == "POST":
+		var body struct {
+			URL      string `json:"url"`
+			Key      string `json:"key"`
+			Model    string `json:"model"`
+			Cheap    string `json:"cheap_model"`
+			Thinking string `json:"thinking"`
+			Insecure bool   `json:"insecure"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+		key := a.resolveSetupKey(body.Key)
+		action := strings.TrimPrefix(path, "setup/")
+		switch action {
+		case "test":
+			models, err := fetchLiteLLMModels(body.URL, key, body.Insecure)
+			if err != nil {
+				writeJSON(w, 200, map[string]any{"ok": false, "error": redactExact(err.Error(), key)})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "models": models})
+		case "save":
+			cfg := &LiteLLMConfig{BaseURL: body.URL, Model: strings.TrimSpace(body.Model),
+				CheapModel: strings.TrimSpace(body.Cheap), Thinking: parseThinking(body.Thinking),
+				InsecureSkipVerify: body.Insecure}
+			if key == "" {
+				writeJSON(w, 400, map[string]any{"error": "需要 API Key。請向公司 IT 索取金鑰再填入。"})
+				return
+			}
+			if err := a.saveLiteLLM(cfg, key); err != nil {
+				writeJSON(w, 400, map[string]any{"error": redactExact(err.Error(), key)})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "base_url": cfg.BaseURL, "model": cfg.Model,
+				"cheap_model": cfg.CheapModel, "thinking": cfg.Thinking, "key_masked": maskKey(key)})
+		case "test-message":
+			cfg, _, _ := a.effectiveLiteLLM()
+			urlIn, model := body.URL, strings.TrimSpace(body.Model)
+			if urlIn == "" {
+				urlIn = cfg.BaseURL
+			}
+			if model == "" {
+				model = cfg.Model
+			}
+			reply, err := testLiteLLMMessage(urlIn, key, model, body.Insecure || cfg.InsecureSkipVerify)
+			if err != nil {
+				writeJSON(w, 200, map[string]any{"ok": false, "error": redactExact(err.Error(), key)})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "reply": reply, "model": model})
+		case "remove":
+			if err := a.removeLiteLLM(); err != nil {
+				writeJSON(w, 400, map[string]any{"error": err.Error()})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true})
+		default:
+			writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})
+		}
 	case path == "upload" && r.Method == "POST":
 		r.ParseMultipartForm(20 << 20)
 		file, header, err := r.FormFile("file")

@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -215,6 +215,7 @@ type State struct {
 	Budgets     []*Budget      `json:"budgets,omitempty"`
 	Patrols     []*Patrol      `json:"patrols,omitempty"`
 	PatrolRuns  []*PatrolRun   `json:"patrol_runs,omitempty"`
+	LiteLLM     *LiteLLMConfig `json:"litellm,omitempty"` // no key: key lives only in Pi models.json
 }
 
 type Evidence struct {

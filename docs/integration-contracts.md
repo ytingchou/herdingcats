@@ -44,6 +44,22 @@ agent-name validation; fake-Herdr fixture tests.
 - Extension API (default-export factory + `registerTool`) likewise must be
   verified live; the bridge throws loudly if unrecognized.
 
+## Pi models.json + LiteLLM (documented, live-unverified)
+
+- Pi reads global `~/.pi/agent/models.json`;
+  `providers.<id>` = `{name, baseUrl, apiKey (literal or "$ENV_VAR"
+  interpolation), api: "openai-completions", authHeader,
+  models: [{id, name}]}`.
+- LiteLLM exposes `GET /v1/models` (Bearer key) returning model ids, and
+  OpenAI-compatible `POST /v1/chat/completions`.
+- HerdingCats setup wizard merges `providers.litellm` into that file
+  (preserving other providers/fields, timestamped backup, mode 0600);
+  the API key lives only there. Pi RPC is launched with
+  `--provider litellm --model <selected>[:thinking]`.
+- Must be confirmed against the installed Pi + a real company LiteLLM:
+  field names, thinking suffix, and whether Pi picks up models.json
+  changes without restart.
+
 ## SSH
 
 Existing OpenSSH client/config/keys; `ssh -G <alias>` for resolution;

@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.4.0 — company LiteLLM setup wizard
+
+- First-run wizard (web UI primary + `herdingcats setup` CLI): LiteLLM
+  URL validation/normalization, API key (password field, never via CLI
+  flag; `LITELLM_API_KEY` env accepted), connection test against
+  `GET /v1/models` with plain zh-TW errors (401/404/timeout/VPN/TLS),
+  searchable model picker (opus/sonnet-like marked recommended, manual
+  entry allowed), optional cheap model, thinking level, test message.
+- Key stored only in Pi `~/.pi/agent/models.json` providers.litellm
+  (merge preserving other providers, timestamped backup, mode 0600);
+  HerdingCats state keeps URL/model/thinking only; masked last-4 in UI,
+  doctor, and API responses; never in logs/audit/share packs.
+- Runtime wiring: Pi RPC passes `--provider litellm --model <selected>`
+  (cheap model first under `--route cheap-first`); `doctor --online`
+  live-tests the connection. System CA + HTTPS_PROXY respected;
+  insecure-skip-verify is an explicit warned opt-in.
+- Settings page: view masked config, re-test, change model, remove.
+
 ## Unreleased — colleague quick start (out of the box)
 
 - Windows+Linux parity: repo-root `HerdingCats.desktop` double-click

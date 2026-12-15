@@ -124,7 +124,7 @@ func (a *app) cmdTUI() error {
 		case line == "schedules":
 			a.cmdSchedule([]string{"list"})
 		case line == "doctor":
-			a.cmdDoctor()
+			a.cmdDoctor(nil)
 		case strings.HasPrefix(line, "chat "):
 			parts := strings.Fields(line)
 			if len(parts) >= 3 {

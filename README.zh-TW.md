@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.3.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.4.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -91,6 +91,10 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
   沒有 Pi 時用明確標示的 **DEMO runtime** 評估完整流程，不消耗 token
 - **沿用你的 Pi 設定** — 既有 provider（含 LiteLLM）、model、extension、
   skill 直接繼承；不要求複製憑證，Bot 定義裡寫入憑證字面值會被拒絕
+- **公司 LiteLLM 初始化精靈** — 第一次開啟引導填網址、API Key、選模型
+  （網頁或 `herdingcats setup`）；金鑰只存在 Pi 的 `models.json`
+  （0600、自動備份），不進 HerdingCats 狀態、紀錄或分享包。
+  見 [docs/litellm-setup.zh-TW.md](docs/litellm-setup.zh-TW.md)。
 
 ### 🌿 Worktree 與 Review（v0.2）
 - **平行 worktree** — `run <bot> --worktree --repo <path>` 給任務自己的

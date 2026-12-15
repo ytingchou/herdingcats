@@ -1,7 +1,7 @@
 #!/bin/sh
 # Cross-compile release artifacts + checksums into dist/
 set -eu
-VERSION="${1:-v0.3.0}"
+VERSION="${1:-v0.4.0}"
 mkdir -p dist
 export CGO_ENABLED=0
 GOOS=linux  GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/herdingcats-linux-amd64 ./cmd/herdingcats

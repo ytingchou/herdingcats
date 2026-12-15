@@ -1,10 +1,16 @@
-# Status — v0.3.0 (2026-12-15)
+# Status — v0.4.0 (2026-12-15)
 
 Classification per spec section 31. Environment: Linux VM, Go 1.27.5,
 Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- v0.4 company LiteLLM setup wizard: web UI (welcome lead + Settings
+  page) and `herdingcats setup` CLI; URL normalize, key only in Pi
+  models.json (merge/backup/0600/masked), /v1/models test with zh-TW
+  errors, model picker + cheap model + thinking, test message,
+  doctor --online, Pi RPC --provider litellm wiring. Mock-LiteLLM
+  httptest-tested; live Pi/company LiteLLM unverified.
 - v0.3 original five: interrupt stack (checkpoint push/pop/resume,
   depth 5), trust ladder (supervised default, promote/demote/revoke,
   propose-only prompt+gate), evidence gate (diff/command/waiver,

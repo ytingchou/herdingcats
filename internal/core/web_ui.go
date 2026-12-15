@@ -37,6 +37,12 @@ button.secondary{background:#efe6db;color:var(--ink)}button.green{background:var
 #mention{position:relative}#mentionList{position:absolute;background:#fff;border:2px solid var(--line);border-radius:14px;z-index:9;min-width:260px;display:none}
 #mentionList div{padding:12px 16px;cursor:pointer;font-size:19px}#mentionList div:hover{background:#fff1e2}
 img.preview{max-width:220px;border-radius:12px;margin:8px 0}
+input[type=text],input[type=password],input[type=url]{width:100%;font-size:21px;padding:15px;border:2px solid var(--line);border-radius:14px;font-family:inherit;margin:6px 0 14px}
+.wiz label{font-size:20px;font-weight:700}.wiz .step{background:#fff;border:2px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+.modelList{max-height:320px;overflow:auto;border:2px solid var(--line);border-radius:14px;padding:8px}
+.modelList label{display:block;font-weight:400;padding:12px;border-radius:10px;cursor:pointer}
+.modelList label:hover{background:#fff1e2}.warn{background:#fff1d6;border-radius:12px;padding:12px 16px}
+.okbox{background:#e7f6ef;border-radius:12px;padding:12px 16px}.errbox{background:#ffe3e3;border-radius:12px;padding:12px 16px}
 pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-radius:12px;overflow:auto}
 @media(max-width:640px){body{font-size:18px}h1{font-size:28px}textarea{font-size:20px}.bubble{max-width:95%}}
 </style>
@@ -46,12 +52,15 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <h1>🐱 HerdingCats 貓咪團隊</h1>
 <div id="health">載入中…</div>
 <div id="welcome" style="display:none">
-<h2>👋 歡迎來到貓咪團隊！三步驟開始</h2>
+<h2>👋 歡迎來到貓咪團隊！先連上公司 AI</h2>
+<div id="setupLead"><b>第一步：設定公司 AI 連線</b>（填 LiteLLM 網址和金鑰、選模型，約一分鐘）
+<br><button onclick="show('settings')" style="margin:10px 0">🔌 設定公司 AI 連線</button>
+<div class="hint">網址和金鑰通常由公司 IT 提供。金鑰只存在這台電腦，不會上傳或分享。</div></div>
 <div>1️⃣ 先點你的工作，團隊會自動設定好（不用管 Bot）</div>
 <div class="chips" id="presetChips"></div>
 <div>2️⃣ 點一個範例，或在下面用中文打你想請 Bot 幫忙的事</div>
 <div>3️⃣ 需要你核准時，會出現在「🔔 需要你」，點按鈕就好</div>
-<div id="piBanner" style="display:none">ℹ️ 目前是<b>練習模式（DEMO）</b>：Bot 會示範流程，但還不會真的改你的檔案。想啟用真的 Bot，請同事幫你安裝 Pi，裝好後重新雙擊開啟就好，不用打任何指令。</div>
+<div id="piBanner" style="display:none">ℹ️ 目前是<b>練習模式（DEMO）</b>：Bot 會示範流程，但還不會真的改你的檔案。想啟用真的 Bot，請同事幫你安裝 Pi，並完成上面的公司 AI 連線設定，裝好後重新雙擊開啟就好，不用打任何指令。</div>
 <button class="secondary" onclick="dismissWelcome()">知道了，開始用</button>
 </div>
 <div class="tabs">
@@ -59,6 +68,7 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button id="tab-chat" onclick="show('chat')">💬 對話</button>
 <button id="tab-inbox" onclick="show('inbox')">🔔 需要你</button>
 <button id="tab-tasks" onclick="show('tasks')">📋 任務</button>
+<button id="tab-settings" onclick="show('settings')">⚙️ 設定</button>
 </div>
 </header>
 <main>
@@ -99,6 +109,45 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 </section>
 <section id="view-inbox" style="display:none"><h2>🔔 需要你決定的事</h2><div id="inboxList"></div></section>
 <section id="view-tasks" style="display:none"><h2>📋 任務</h2><div id="taskList"></div><div id="taskDetail"></div></section>
+
+<section id="view-settings" style="display:none">
+<h2>⚙️ 設定公司 AI 連線（LiteLLM）</h2>
+<div id="setupSummary" class="item">載入中…</div>
+<div class="wiz">
+<div class="step"><label>1️⃣ 公司 LiteLLM 網址</label>
+<div class="hint">通常由公司 IT 提供，例如 https://litellm.company.com（結尾有沒有 /v1 都可以）</div>
+<input type="url" id="setupUrl" placeholder="https://litellm.company.com" autocomplete="off"></div>
+<div class="step"><label>2️⃣ API Key（金鑰）</label>
+<div class="hint">向公司 IT 索取。只存在這台電腦的 Pi 設定檔，不會上傳、分享或出現在紀錄裡。</div>
+<input type="password" id="setupKey" placeholder="貼上金鑰" autocomplete="off">
+<button class="secondary" onclick="toggleKey()">👁 顯示/隱藏</button>
+<div style="margin-top:12px"><label style="font-weight:400"><input type="checkbox" id="setupInsecure"> 進階：公司憑證有問題時略過驗證</label>
+<div class="warn" style="display:none" id="insecureWarn">⚠️ 略過驗證會降低安全性，只在 IT 確認憑證有問題時才勾。</div></div>
+<button onclick="testSetup()">🔌 測試連線</button>
+<div id="setupTestResult" style="margin-top:12px"></div></div>
+<div class="step" id="modelStep" style="display:none"><label>3️⃣ 選擇模型</label>
+<input type="text" id="modelSearch" placeholder="搜尋模型…" oninput="renderModels()">
+<div class="modelList" id="modelList"></div>
+<div class="hint">清單裡沒有想要的？直接打模型名稱：</div>
+<input type="text" id="manualModel" placeholder="手動輸入模型名稱（選填）">
+<label>快速/便宜模型（選填，簡單任務先用它）</label>
+<input type="text" id="cheapModel" placeholder="例如清單裡較小、較快的模型">
+<label>思考深度</label>
+<div class="chips" id="thinkingChips">
+<button class="chip" data-th="low" onclick="pickThinking(this)">⚡ 快速</button>
+<button class="chip" data-th="medium" onclick="pickThinking(this)">⚖️ 平衡</button>
+<button class="chip" data-th="high" onclick="pickThinking(this)">🧠 深入</button>
+</div>
+<button class="green" onclick="saveSetup()">💾 儲存設定</button>
+<div id="setupSaveResult" style="margin-top:12px"></div></div>
+<div class="step" id="doneStep" style="display:none"><label>4️⃣ 完成！</label>
+<div id="setupDoneSummary"></div>
+<button onclick="testMessage()">💬 送一則測試訊息</button>
+<div id="testMsgResult" style="margin-top:12px"></div></div>
+</div>
+<div class="item"><b>移除設定</b><div class="hint">移除公司 AI 連線與金鑰（會先自動備份 Pi 設定檔）。</div>
+<button class="secondary" onclick="removeSetup()">移除公司 AI 連線</button></div>
+</section>
 </main>
 <script>
 var token=new URLSearchParams(location.search).get('token')||'';
@@ -106,10 +155,10 @@ var currentBot='',currentGroup='',attachments=[],botsCache=[];
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':token,'Content-Type':'application/json'},opts.headers||{});
  return fetch('/api/'+path,opts).then(function(r){return r.json()})}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function show(v){['home','chat','inbox','tasks'].forEach(function(x){
+function show(v){['home','chat','inbox','tasks','settings'].forEach(function(x){
  document.getElementById('view-'+x).style.display=(x===v?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
- if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); loadHealth()}
+ if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='settings')loadSetup(); loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 function loadHealth(){api('health').then(function(h){var el=document.getElementById('health');
  if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
@@ -204,6 +253,7 @@ function loadWelcome(){api('welcome').then(function(w){
  if(!w.show)return;
  document.getElementById('welcome').style.display='block';
  if(!w.pi)document.getElementById('piBanner').style.display='block';
+ if(w.litellm)document.getElementById('setupLead').innerHTML='✅ 公司 AI 連線已設定好，可以開始了！';
  document.getElementById('presetChips').innerHTML=(w.presets||[]).map(function(p){
   return '<button class="chip" onclick="usePreset(\''+p.Name+'\',this)">'+esc(p.Label)+'</button>'}).join('')})}
 function usePreset(name,btn){btn.textContent='設定中…';
@@ -212,6 +262,76 @@ function usePreset(name,btn){btn.textContent='設定中…';
   loadBots();loadHealth()})}
 function dismissWelcome(){api('welcome/dismiss',{method:'POST',body:'{}'}).then(function(){
  document.getElementById('welcome').style.display='none'})}
+
+var setupModels=[],setupThinking='medium',setupConfigured=false;
+function toggleKey(){var el=document.getElementById('setupKey');el.type=(el.type==='password'?'text':'password')}
+document.getElementById('setupInsecure').addEventListener('change',function(e){
+ document.getElementById('insecureWarn').style.display=e.target.checked?'block':'none'});
+function pickThinking(btn){setupThinking=btn.getAttribute('data-th');
+ Array.prototype.forEach.call(document.getElementById('thinkingChips').children,function(b){b.style.borderColor=''});
+ btn.style.borderColor='#e8762d'}
+function loadSetup(){api('setup').then(function(s){setupConfigured=s.configured;
+ var el=document.getElementById('setupSummary');
+ if(s.configured){el.innerHTML='✅ 已設定：<b>'+esc(s.base_url)+'</b><br>模型：<b>'+esc(s.model)+'</b>'+
+  (s.cheap_model?'（快速模型 '+esc(s.cheap_model)+'）':'')+'<br>金鑰：'+esc(s.key_masked)+'（只存在這台電腦）'+
+  '<br><button class="secondary" onclick="retestSetup()">🔌 重新測試連線</button> <span id="retestResult"></span>'}
+ else{el.innerHTML='尚未設定公司 AI 連線。照下面三步驟填好，Bot 就能真的開始工作。'}
+ if(s.base_url)document.getElementById('setupUrl').value=s.base_url;
+ if(s.key_set)document.getElementById('setupKey').placeholder='已設定（'+s.key_masked+'），留空保留原本金鑰';
+ if(s.cheap_model)document.getElementById('cheapModel').value=s.cheap_model;
+ if(s.insecure){document.getElementById('setupInsecure').checked=true;
+  document.getElementById('insecureWarn').style.display='block'}
+ if(s.model)document.getElementById('manualModel').value=s.model;
+ setupThinking=s.thinking||'medium';
+ Array.prototype.forEach.call(document.getElementById('thinkingChips').children,function(b){
+  if(b.getAttribute('data-th')===setupThinking)b.style.borderColor='#e8762d'});
+})}
+function retestSetup(){var el=document.getElementById('retestResult');el.textContent='測試中…';
+ api('setup/test',{method:'POST',body:JSON.stringify({url:document.getElementById('setupUrl').value,
+  key:document.getElementById('setupKey').value,insecure:document.getElementById('setupInsecure').checked})})
+ .then(function(r){el.textContent=r.ok?('✅ 連線正常，找到 '+r.models.length+' 個模型'):('❌ '+r.error)})}
+function testSetup(){var el=document.getElementById('setupTestResult');el.innerHTML='連線測試中…';
+ api('setup/test',{method:'POST',body:JSON.stringify({url:document.getElementById('setupUrl').value,
+  key:document.getElementById('setupKey').value,insecure:document.getElementById('setupInsecure').checked})})
+ .then(function(r){
+  if(!r.ok){el.innerHTML='<div class="errbox">❌ '+esc(r.error)+'</div>';return}
+  setupModels=r.models||[];
+  el.innerHTML='<div class="okbox">✅ 連線成功！找到 '+setupModels.length+' 個模型，請在下面選一個。</div>';
+  document.getElementById('modelStep').style.display='block';renderModels();
+  document.getElementById('modelStep').scrollIntoView()})
+ .catch(function(){el.innerHTML='<div class="errbox">❌ 連線出問題，請確認 HerdingCats 視窗還開著。</div>'})}
+function renderModels(){var q=(document.getElementById('modelSearch').value||'').toLowerCase();
+ var hits=setupModels.filter(function(m){return m.id.toLowerCase().indexOf(q)>=0});
+ var el=document.getElementById('modelList');
+ if(!setupModels.length){el.innerHTML='<div style="padding:12px">伺服器沒有回傳模型清單，請在下面手動輸入模型名稱。</div>';return}
+ if(!hits.length){el.innerHTML='<div style="padding:12px">找不到符合的模型，換個關鍵字試試。</div>';return}
+ el.innerHTML=hits.map(function(m,i){
+  return '<label><input type="radio" name="setupModel" value="'+esc(m.id)+'"'+(i===0?' checked':'')+'> '+esc(m.id)+(m.recommended?' ⭐ 推薦':'')+'</label>'}).join('')}
+function chosenModel(){var manual=document.getElementById('manualModel').value.trim();
+ var sel=document.querySelector('input[name=setupModel]:checked');
+ return manual||(sel?sel.value:'')}
+function saveSetup(){var model=chosenModel();var el=document.getElementById('setupSaveResult');
+ if(!model){el.innerHTML='<div class="errbox">請先選一個模型，或手動輸入模型名稱。</div>';return}
+ api('setup/save',{method:'POST',body:JSON.stringify({url:document.getElementById('setupUrl').value,
+  key:document.getElementById('setupKey').value,model:model,
+  cheap_model:document.getElementById('cheapModel').value.trim(),thinking:setupThinking,
+  insecure:document.getElementById('setupInsecure').checked})})
+ .then(function(r){
+  if(!r.ok){el.innerHTML='<div class="errbox">❌ '+esc(r.error)+'</div>';return}
+  document.getElementById('setupKey').value='';
+  el.innerHTML='<div class="okbox">✅ 設定已儲存。</div>';
+  document.getElementById('doneStep').style.display='block';
+  document.getElementById('setupDoneSummary').innerHTML='網址：<b>'+esc(r.base_url)+'</b><br>模型：<b>'+esc(r.model)+'</b><br>金鑰：'+esc(r.key_masked);
+  document.getElementById('doneStep').scrollIntoView();loadSetup();loadHealth()})}
+function testMessage(){var el=document.getElementById('testMsgResult');el.textContent='送出測試訊息中…';
+ api('setup/test-message',{method:'POST',body:JSON.stringify({model:chosenModel()})})
+ .then(function(r){el.innerHTML=r.ok?('<div class="okbox">✅ 模型回覆：「'+esc(r.reply)+'」可以開始用了！</div>')
+  :('<div class="errbox">❌ '+esc(r.error)+'</div>')})}
+function removeSetup(){if(!confirm('確定要移除公司 AI 連線和金鑰嗎？'))return;
+ api('setup/remove',{method:'POST',body:'{}'}).then(function(){loadSetup();loadHealth();
+  document.getElementById('doneStep').style.display='none';
+  document.getElementById('modelStep').style.display='none'})}
+
 loadHealth();loadBots();loadWelcome();
 setInterval(loadHealth,15000);
 </script>

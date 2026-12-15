@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.3.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.4.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -109,6 +109,11 @@ delegate work to another Bot without you copy-pasting between terminals.
   models, extensions, and skills are inherited; HerdingCats never asks
   you to duplicate credentials, and Bot definitions containing credential
   literals are rejected
+- **Company LiteLLM setup wizard** — first run guides you through URL +
+  API key + model selection (web UI or `herdingcats setup`); the key is
+  stored only in Pi's own `models.json` (0600, backed up), never in
+  HerdingCats state, logs, or share packs. See
+  [docs/litellm-setup.zh-TW.md](docs/litellm-setup.zh-TW.md)
 
 ### 🌿 Worktrees & review (v0.2)
 - **Parallel worktrees** — `run <bot> --worktree --repo <path>` gives the

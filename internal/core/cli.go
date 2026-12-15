@@ -26,7 +26,8 @@ var boolFlags = map[string]bool{
 	"json": true, "yes": true, "force-external": true, "demo": true,
 	"once": true, "help": true, "h": true, "no-session": true,
 	"worktree": true, "commit-message": true, "force": true,
-	"no-open": true, "no-browser": true, "lan": true,
+	"no-open": true, "no-browser": true, "lan": true, "test-only": true,
+	"insecure": true, "online": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -58,6 +59,8 @@ Usage: herdingcats <command> [args] [--json]
 
 Getting started:
   init                     Initialize ~/.herdingcats and install 12 Bots + 6 Groups
+  setup                    公司 AI 連線精靈：LiteLLM 網址 + API Key + 選模型（key 不上指令列）
+  setup show | setup remove --yes
   doctor                   Check Git, Herdr, Pi, SSH capabilities (never fakes success)
   version                  Print version
   status                   Bots, groups, tasks, workers summary
@@ -194,7 +197,9 @@ func (a *app) dispatch(cmd string, args []string) error {
 	case "init":
 		return a.cmdInit(args)
 	case "doctor":
-		return a.cmdDoctor()
+		return a.cmdDoctor(args)
+	case "setup":
+		return a.cmdSetup(args)
 	case "status":
 		return a.cmdStatus()
 	case "tui":
@@ -359,8 +364,9 @@ func (a *app) runRuntimeModel(bot *Bot, objective, workDir string, forceDemo boo
 	pi := PiCapability()
 	usePi := pi.Installed && !forceDemo && os.Getenv("HERDINGCATS_DEMO") != "1"
 	if usePi {
+		provider, piModel := a.piProviderModel(model)
 		res, err := RunPiRPC(BotInstructions(bot)+"\n\n## Task\n\n"+objective,
-			PiOptions{Model: model, Name: "herdingcats-" + bot.ID, WorkDir: workDir})
+			PiOptions{Provider: provider, Model: piModel, Name: "herdingcats-" + bot.ID, WorkDir: workDir})
 		if res != nil {
 			return res.Text, res.Usage, "pi-rpc", err
 		}
@@ -530,8 +536,19 @@ func (a *app) runTaskSync(bot *Bot, t *Task, forceDemo bool) error {
 			"propose the change with evidence for human approval.\n\n" + objective
 	}
 	models := []string{bot.Model}
-	if t.Route == "cheap-first" && len(bot.Models) > 1 {
-		models = bot.Models
+	if t.Route == "cheap-first" {
+		if cfg, _, _ := a.effectiveLiteLLM(); cfg.Configured() && cfg.CheapModel != "" {
+			main := bot.Model
+			if main == "" || main == "inherit" {
+				main = cfg.Model
+			}
+			models = []string{cfg.CheapModel}
+			if main != cfg.CheapModel {
+				models = append(models, main)
+			}
+		} else if len(bot.Models) > 1 {
+			models = bot.Models
+		}
 	}
 	var result string
 	var usage *Usage

@@ -43,6 +43,7 @@ herdingcats ask "產生週報"
 - 在 Git repo 裡，改 code 的任務自動開隔離 worktree，
   不碰你的工作目錄。`herdingcats review <task>` 看 diff。
 - 沒裝 Pi？DEMO 模式也能看完整流程，不花 token。
+- 第一次先完成「設定公司 AI 連線」：填公司 LiteLLM 網址與金鑰、選模型（[litellm-setup.zh-TW.md](litellm-setup.zh-TW.md)）；金鑰只存在這台電腦。
 - 同事分享了團隊包？一句搞定：
   `herdingcats import-pack <pack>`，然後 `herdingcats`。
 - `herdingcats tour` — 2 分鐘導覽。

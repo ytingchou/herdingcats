@@ -47,6 +47,7 @@ herdingcats ask "weekly report"
 - In a Git repo, code tasks automatically run in an isolated worktree;
   your checkout is never touched. `herdingcats review <task>` shows diffs.
 - No Pi installed? DEMO mode still shows the full workflow, no tokens.
+- First run: complete the company AI setup wizard (LiteLLM URL + API key + model; see [litellm-setup.zh-TW.md](litellm-setup.zh-TW.md)). The key stays on this computer only.
 - A colleague shared a team pack? One command:
   `herdingcats import-pack <pack>` then `herdingcats`.
 - `herdingcats tour` — 2-minute guided tour.

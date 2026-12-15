@@ -12,7 +12,8 @@ import (
 	"time"
 )
 
-func (a *app) cmdDoctor() error {
+func (a *app) cmdDoctor(args []string) error {
+	_, doctorFlags := parseArgs(args)
 	bots, botErrs := LoadBots(a.store.Home)
 	groups, _ := LoadGroups(a.store.Home)
 	git := LookPath("git")
@@ -21,10 +22,24 @@ func (a *app) cmdDoctor() error {
 	}
 	ssh := LookPath("ssh")
 	caps := []Capability{git, HerdrCapability(), PiCapability(), ssh}
+	cfg, liteKey, liteKeySet := a.effectiveLiteLLM()
+	liteReport := map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
+		"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
+		"key_set": liteKeySet, "key_masked": maskKey(liteKey)}
+	if doctorFlags["online"] == "true" && cfg.Configured() {
+		if models, err := fetchLiteLLMModels(cfg.BaseURL, a.resolveSetupKey(""), cfg.InsecureSkipVerify); err != nil {
+			liteReport["online"] = false
+			liteReport["online_error"] = redactExact(err.Error(), liteKey)
+		} else {
+			liteReport["online"] = true
+			liteReport["online_models"] = len(models)
+		}
+	}
 	report := map[string]any{
 		"herdingcats": Version, "os": runtime.GOOS, "arch": runtime.GOARCH,
 		"home": a.store.Home, "bots": len(bots), "groups": len(groups),
 		"capabilities": caps, "demo_mode": os.Getenv("HERDINGCATS_DEMO") == "1",
+		"litellm": liteReport,
 	}
 	if a.json {
 		a.printJSON(report)
@@ -44,6 +59,18 @@ func (a *app) cmdDoctor() error {
 			}
 		}
 		a.printf("%-8s %s %s", c.Name, status, c.Detail)
+	}
+	if cfg.Configured() {
+		a.printf("litellm  公司 AI 連線已設定：%s 模型 %s 金鑰 %s（herdingcats setup show）", cfg.BaseURL, cfg.Model, maskKey(liteKey))
+		if doctorFlags["online"] == "true" {
+			if liteReport["online"] == true {
+				a.printf("litellm  線上測試成功：伺服器回傳 %v 個模型", liteReport["online_models"])
+			} else {
+				a.printf("litellm  線上測試失敗：%v", liteReport["online_error"])
+			}
+		}
+	} else {
+		a.printf("litellm  尚未設定公司 AI 連線：執行 herdingcats setup，或在網頁介面點「⚙️ 設定」填 LiteLLM 網址與金鑰")
 	}
 	if !PiCapability().Installed {
 		a.printf("Pi not detected: chat/run use the labeled DEMO runtime (no tokens). Install Pi to enable real execution.")
