@@ -72,6 +72,7 @@ Bot 需要核准或回答時，上面會出現「🔔 需要你」，點進去�
 - **我要學指令嗎？** 不用。想用終端機的人可以打 `herdingcats ask "…"`，效果一樣。
 - **Bot 會亂改我的檔案嗎？** 改 code 的任務在隔離的 worktree 裡做，不碰你正在用的檔案；重要動作要你核准。
 - **我的資料會上傳嗎？** 任務、記憶、設定都存在你電腦的 `~/.herdingcats`。
-- **怎麼分享給其他同事？** 把整個資料夾給他，Windows 叫他雙擊 `start.bat`、Linux 雙擊 `HerdingCats.desktop`。進階：`herdingcats share` 匯出你的團隊設定。
+- **怎麼分享給其他同事？** 把整個資料夾給他，Windows 叫他雙擊 `start.bat`、Linux 雙擊 `HerdingCats.desktop`。
+- **某個 Bot 很好用，想分享給同事？** 點 Bot 卡片「📤 分享」，先看去敏預覽（金鑰/密碼/個人路徑會被移除並列給你看），下載分享檔或複製分享碼給同事；同事按「📥 匯入 Bot」拖放或貼上，預覽後選建立新的或更新現有（先備份）。詳見 [docs/bot-sharing.zh-TW.md](docs/bot-sharing.zh-TW.md)。
 
 更完整的說明：[docs/for-colleagues.zh-TW.md](docs/for-colleagues.zh-TW.md)

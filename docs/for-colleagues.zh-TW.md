@@ -46,6 +46,10 @@ herdingcats ask "產生週報"
 - 第一次先連上 AI：這台電腦已設定好 Pi 的話，點「✅ 使用現有的 Pi 設定（推薦）」一鍵沿用，不用填金鑰、Pi 設定不會被修改；還沒設定 Pi 的話，完成「設定公司 AI 連線」填公司 LiteLLM 網址與金鑰、選模型（[litellm-setup.zh-TW.md](litellm-setup.zh-TW.md)），金鑰只存在這台電腦。隨時可在「⚙️ 設定」切換來源或換模型。
 - 同事分享了團隊包？一句搞定：
   `herdingcats import-pack <pack>`，然後 `herdingcats`。
+- 同事分享了某個 Bot？首頁按「📥 匯入 Bot」拖放檔案或貼上分享碼，
+  先預覽差異，再選建立新的或更新現有（會先備份，可還原）。
+  你有好用的 Bot 也一樣：卡片按「📤 分享」，去敏檢查後把檔案或
+  分享碼給同事——金鑰、密碼、個人資料不會被分享出去。
 - `herdingcats tour` — 2 分鐘導覽。
 
 預設都開好了：巡邏檢查、預算守門、自動重試、supervised 信任等級。

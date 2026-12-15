@@ -50,6 +50,11 @@ herdingcats ask "weekly report"
 - First run: connect AI either way — if Pi is already configured on this computer, one-click "use existing Pi settings" (recommended; no key entry, Pi files untouched); otherwise complete the company LiteLLM wizard (URL + API key + model; see [litellm-setup.zh-TW.md](litellm-setup.zh-TW.md)). The key stays on this computer only. Switch source or model anytime in Settings.
 - A colleague shared a team pack? One command:
   `herdingcats import-pack <pack>` then `herdingcats`.
+- A colleague shared a Bot? Click "📥 匯入 Bot" (Import Bot) on the home
+  page, drag-drop the file or paste the share code, preview the diff,
+  then create new or update existing (backed up first, rollback ready).
+  Share yours the same way: **Share** on the Bot card — a sanitization
+  preview removes keys/passwords/personal data before anything leaves.
 - `herdingcats tour` — 2-minute guided tour.
 
 Defaults are already on: patrol checks, budget guardrail, auto-retry,

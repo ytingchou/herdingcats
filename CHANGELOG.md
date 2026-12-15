@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased — per-Bot quick sharing (sanitized)
+
+- Share one/many Bots or a Group (with member Bots) as a single
+  `*.herdingcats-bot.json` file (schema `herdingcats/bot-share/v1`,
+  SHA-256 checksum) or a copy-paste `HC-BOT-1:` code:
+  `bot share <id>[,<id>] [--out file] [--code] [--author name]`,
+  `bot share --all-custom`, `group share <id>`, plus Web UI Share
+  buttons with multi-select.
+- Sanitization: structural allowlist export (definition, prompt,
+  skills/permissions, provider/model names only, thinking, group
+  memberships) plus a secret scanner over every string (known key
+  formats, Bearer/Authorization, `password=`/`api_key=` assignments,
+  URL credentials/query keys, private keys, emails, personal paths,
+  high-entropy tokens, exact local secret values). Credentials, env
+  values, MCP secrets/args/headers, LiteLLM URL/key, memory, tasks,
+  trust level, schedules/patrols and usage never leave; every
+  redaction is reported in the preview and the user confirms first.
+- Import (`bot import <file|HC-BOT-1:...>`, Web drag-drop/paste):
+  always previews (summary, author, checksum, secret re-scan, diff vs
+  existing), then create-new (auto-rename on collision) or
+  update-existing (backup first, local memory/trust history/schedules/
+  private files preserved, trust capped at supervised, no schedules
+  created). Rollback via `bot restore-backup <id>` / Web button.
+  Tampered packs (checksum mismatch) are rejected.
+
 ## Unreleased — reuse existing Pi provider
 
 - Setup wizard now detects an already-configured local Pi

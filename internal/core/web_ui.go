@@ -43,6 +43,13 @@ input[type=text],input[type=password],input[type=url]{width:100%;font-size:21px;
 .modelList label{display:block;font-weight:400;padding:12px;border-radius:10px;cursor:pointer}
 .modelList label:hover{background:#fff1e2}.warn{background:#fff1d6;border-radius:12px;padding:12px 16px}
 .okbox{background:#e7f6ef;border-radius:12px;padding:12px 16px}.errbox{background:#ffe3e3;border-radius:12px;padding:12px 16px}
+.modal{display:none;position:fixed;inset:0;background:rgba(43,33,24,.55);z-index:50;overflow:auto}
+.modalbox{background:#fff;max-width:720px;margin:40px auto;border-radius:20px;padding:24px}
+.modalbox textarea{min-height:90px;font-size:18px}
+#toast{display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#2b2118;color:#ffe9d6;padding:16px 22px;border-radius:16px;z-index:60;font-size:19px;max-width:92vw}
+#toast button{margin-left:12px;padding:8px 16px;min-height:44px;font-size:18px}
+.dropzone{border:3px dashed var(--accent);border-radius:18px;padding:22px;text-align:center;background:#fff;margin:12px 0}
+.card .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.card .row button{padding:10px 16px;min-height:48px;font-size:18px}
 pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-radius:12px;overflow:auto}
 @media(max-width:640px){body{font-size:18px}h1{font-size:28px}textarea{font-size:20px}.bubble{max-width:95%}}
 </style>
@@ -101,6 +108,17 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <div class="cards" id="bots"></div>
 <h2>團隊群組</h2>
 <div class="cards" id="groups"></div>
+<h2>📤 分享 / 📥 匯入 Bot</h2>
+<div class="item">
+<div>把好用的 Bot 分享給同事：點 Bot 卡片上的「分享」，或勾選多位一起分享。分享前會先檢查並移除金鑰、密碼、個人路徑等機密，並列給你看。</div>
+<button class="secondary" onclick="shareSelected()">📤 分享勾選的 Bot</button>
+<button onclick="document.getElementById('importFile').click()">📥 匯入 Bot</button>
+<input type="file" id="importFile" accept=".json,.herdingcats-bot.json" style="display:none">
+<div class="dropzone" id="importDrop">把同事給的 <b>.herdingcats-bot.json</b> 檔案拖到這裡，或在下面貼上分享碼</div>
+<textarea id="importCode" placeholder="貼上同事給的分享碼（HC-BOT-1: 開頭）"></textarea>
+<button class="green" onclick="previewImportCode()">👀 預覽匯入</button>
+<div class="hint">匯入前一定先預覽：可以建立新的，或更新現有的（會先自動備份）。</div>
+</div>
 </section>
 <section id="view-chat" style="display:none">
 <h2 id="chatTitle">對話</h2>
@@ -174,6 +192,8 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button class="secondary" onclick="removeSetup()">移除公司 AI 連線</button></div>
 </section>
 </main>
+<div class="modal" id="shareModal"><div class="modalbox" id="shareModalBox"></div></div>
+<div id="toast"></div>
 <script>
 var token=new URLSearchParams(location.search).get('token')||'';
 var currentBot='',currentGroup='',attachments=[],botsCache=[];
@@ -190,9 +210,14 @@ function loadHealth(){api('health').then(function(h){var el=document.getElementB
  else{el.className='';el.textContent='✅ 一切正常，Bot 團隊待命中（'+h.bots+' 位）'}})}
 function loadBots(){api('bots').then(function(bots){botsCache=bots;
  document.getElementById('bots').innerHTML=bots.map(function(b){
-  return '<button class="card" onclick="openChat(\''+b.ID+'\',\''+esc(b.Name)+'\')"><div class="emoji">'+b.Emoji+'</div><div class="name">'+esc(b.Name)+'</div><div class="job">'+esc(b.Description||b.Role)+'</div></button>'}).join('')});
+  return '<div class="card"><div class="emoji">'+b.Emoji+'</div><div class="name">'+esc(b.Name)+'</div><div class="job">'+esc(b.Description||b.Role)+'</div>'+
+  '<div class="row"><button onclick="openChat(\''+b.ID+'\',\''+esc(b.Name)+'\')">💬 聊聊</button>'+
+  '<button class="secondary" onclick="shareBots([\''+b.ID+'\'],\'\')">📤 分享</button>'+
+  '<label style="align-self:center"><input type="checkbox" class="sharePick" value="'+b.ID+'"> 勾選</label></div></div>'}).join('')});
  api('groups').then(function(gs){document.getElementById('groups').innerHTML=(gs||[]).map(function(g){
-  return '<button class="card" onclick="openGroup(\''+g.id+'\',\''+esc(g.name)+'\')"><div class="emoji">👥</div><div class="name">'+esc(g.name)+'</div><div class="job">'+esc((g.members||[]).join('、'))+'</div></button>'}).join('')})}
+  return '<div class="card"><div class="emoji">👥</div><div class="name">'+esc(g.name)+'</div><div class="job">'+esc((g.members||[]).join('、'))+'</div>'+
+  '<div class="row"><button onclick="openGroup(\''+g.id+'\',\''+esc(g.name)+'\')">💬 群聊</button>'+
+  '<button class="secondary" onclick="shareBots([],\''+g.id+'\')">📤 分享群組</button></div></div>'}).join('')})}
 function openChat(id,name){currentBot=id;currentGroup='';document.getElementById('chatTitle').textContent='💬 '+name;show('chat');document.getElementById('chatText').focus()}
 function openGroup(id,name){currentGroup=id;currentBot='';document.getElementById('chatTitle').textContent='👥 '+name;show('chat');document.getElementById('chatText').focus()}
 function addBubble(text,who){var d=document.createElement('div');d.className='bubble '+who;d.textContent=text;
@@ -270,7 +295,8 @@ document.getElementById('fileInput').addEventListener('change',function(e){
  if(e.target.files[0])uploadFile(e.target.files[0])});
 document.addEventListener('dragover',function(e){e.preventDefault()});
 document.addEventListener('drop',function(e){e.preventDefault();
- if(e.dataTransfer.files[0])uploadFile(e.dataTransfer.files[0])});
+ var f=e.dataTransfer.files[0];if(!f)return;
+ if(/\.herdingcats-bot\.json$/.test(f.name)||/\.json$/.test(f.name)){readImportFile(f)}else{uploadFile(f)}});
 document.addEventListener('paste',function(e){
  var items=(e.clipboardData||{}).items||[];
  for(var i=0;i<items.length;i++){if(items[i].kind==='file'){uploadFile(items[i].getAsFile())}}});
@@ -416,6 +442,96 @@ function removeSetup(){if(!confirm('確定要移除公司 AI 連線和金鑰嗎�
  api('setup/remove',{method:'POST',body:'{}'}).then(function(){loadSetup();loadHealth();
   document.getElementById('doneStep').style.display='none';
   document.getElementById('modelStep').style.display='none'})}
+
+// ---------- Bot 分享 / 匯入 ----------
+var shareReq=null,importContent='';
+function toast(html){var t=document.getElementById('toast');t.innerHTML=html;t.style.display='block';
+ clearTimeout(t._timer);t._timer=setTimeout(function(){t.style.display='none'},12000)}
+function closeModal(){document.getElementById('shareModal').style.display='none'}
+function openModal(html){document.getElementById('shareModalBox').innerHTML=html;
+ document.getElementById('shareModal').style.display='block'}
+function redactionHTML(rs){if(!rs||!rs.length)return '<div class="okbox">🛡️ 去敏檢查：沒有發現機密或個人資料。</div>';
+ return '<div class="warn"><b>🛡️ 以下內容已移除／未匯出：</b><ul>'+rs.map(function(r){
+  return '<li>['+esc(r.field)+'] '+esc(r.kind)+'：'+esc(r.detail)+' ×'+r.count+'</li>'}).join('')+'</ul></div>'}
+function shareSelected(){var ids=Array.prototype.map.call(
+ document.querySelectorAll('.sharePick:checked'),function(c){return c.value});
+ if(!ids.length){toast('先勾選要分享的 Bot，再按「分享勾選的 Bot」。');return}
+ shareBots(ids,'')}
+function shareBots(ids,groupId){shareReq={bot_ids:ids,group_id:groupId,author:''};
+ api('bot-share/preview',{method:'POST',body:JSON.stringify(shareReq)}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  var bots=r.bots.map(function(b){return '<li>🤖 <b>'+esc(b.name)+'</b>（'+esc(b.id)+'）模型 '+esc(b.model||'繼承')+'、提示詞 '+b.prompt_chars+' 字</li>'}).join('');
+  var grp=r.group?'<li>👥 群組 <b>'+esc(r.group.name)+'</b>（成員 '+esc((r.group.members||[]).join('、'))+'）</li>':'';
+  openModal('<h2>📤 分享預覽</h2><ul>'+bots+grp+'</ul>'+
+   '<p><b>會分享：</b>'+esc((r.included||[]).join('、'))+'</p>'+
+   '<p><b>不會分享：</b>'+esc((r.excluded||[]).join('、'))+'</p>'+redactionHTML(r.redactions)+
+   '<label>你的顯示名稱（選填，讓同事知道誰分享的）</label>'+
+   '<input type="text" id="shareAuthor" placeholder="例如：小明">'+
+   '<div class="chips"><button class="green" onclick="confirmShare()">✅ 確認分享</button>'+
+   '<button class="secondary" onclick="closeModal()">取消</button></div>')})}
+function confirmShare(){shareReq.author=document.getElementById('shareAuthor').value.trim();
+ api('bot-share/export',{method:'POST',body:JSON.stringify(shareReq)}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  window._shareFile=r;
+  openModal('<h2>✅ 分享檔準備好了</h2><p>檔案：<b>'+esc(r.filename)+'</b></p>'+
+   '<div class="chips"><button onclick="downloadShare()">⬇️ 下載分享檔</button>'+
+   '<button class="green" onclick="copyShareCode()">📋 複製分享碼</button>'+
+   '<button class="secondary" onclick="closeModal()">完成</button></div>'+
+   '<div class="hint">下載的檔案或分享碼貼給同事都可以。同事在 HerdingCats 按「匯入 Bot」拖放檔案或貼上分享碼，先預覽再建立/更新。</div>'+
+   '<textarea readonly onclick="this.select()">'+esc(r.code)+'</textarea>')})}
+function downloadShare(){var r=window._shareFile;
+ var a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([r.content],{type:'application/json'}));
+ a.download=r.filename;a.click();toast('✅ 已下載 '+esc(r.filename))}
+function copyShareCode(){var code=window._shareFile.code;
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(code).then(function(){toast('✅ 分享碼已複製，貼給同事就好')},
+   function(){toast('複製失敗，請手動選取下方文字複製')})}
+ else{toast('請手動選取下方文字複製')}}
+function readImportFile(file){var rd=new FileReader();
+ rd.onload=function(){importContent=String(rd.result||'');previewImport()};
+ rd.readAsText(file)}
+function previewImportCode(){importContent=document.getElementById('importCode').value.trim();
+ if(!importContent){toast('先貼上分享碼，或拖放分享檔進來。');return}
+ previewImport()}
+function previewImport(){api('bot-import/preview',{method:'POST',body:JSON.stringify({content:importContent})})
+ .then(function(r){
+  if(r.error){openModal('<h2>📥 匯入預覽</h2><div class="errbox">❌ '+esc(r.error)+'</div>'+
+   '<div class="chips"><button class="secondary" onclick="closeModal()">關閉</button></div>');return}
+  var bots=r.bots.map(function(p){var b=p.brief;
+   var h='<li>🤖 <b>'+esc(b.name)+'</b>（'+esc(b.id)+'）模型 '+esc(b.model||'繼承')+'、思考 '+esc(b.thinking||'')+'、提示詞 '+b.prompt_chars+' 字';
+   if(p.exists){h+='<br>本機已有同 id 的 Bot，差異：<ul>'+(p.diff||[]).map(function(d){
+     return '<li>'+esc(d)+'</li>'}).join('')+'</ul>'}
+   return h+'</li>'}).join('');
+  var grp=r.group?'<p>👥 群組 <b>'+esc(r.group.name)+'</b>（成員 '+esc((r.group.members||[]).join('、'))+'）'+
+   ((r.group_diff&&r.group_diff.length)?'<br>差異：'+esc(r.group_diff.join('；')):'')+'</p>':'';
+  var warns=(r.warnings||[]).map(function(w){return '<div class="warn">⚠️ '+esc(w)+'</div>'}).join('');
+  openModal('<h2>📥 匯入預覽</h2><p>校驗碼 ✓'+(r.author?'　分享者：'+esc(r.author):'')+'</p><ul>'+bots+'</ul>'+grp+warns+
+   redactionHTML(r.redactions)+
+   '<p class="hint">匯入後信任等級為 supervised（需要核准），不會建立排程；你的記憶與本機設定不會被動到。</p>'+
+   '<div class="chips"><button class="green" onclick="applyImport(\\'create\\')">➕ 建立新的 Bot</button>'+
+   '<button onclick="applyImport(\\'update\\')">🔄 更新現有 Bot（先備份）</button>'+
+   '<button class="secondary" onclick="closeModal()">取消</button></div>')})}
+function applyImport(mode){api('bot-import/apply',{method:'POST',body:JSON.stringify({content:importContent,mode:mode})})
+ .then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  closeModal();loadBots();loadHealth();
+  var res=r.result,html='✅ '+esc(res.message);
+  if(res.first_bot_id){html+='<button onclick="openChat(\\''+res.first_bot_id+'\\',\\''+esc(res.first_bot_name||res.first_bot_id)+'\\')">💬 使用這個 Bot</button>'}
+  if(res.updated&&res.updated.length){html+='<button onclick="restoreBackup(\\''+res.updated[0]+'\\')">↩️ 還原備份</button>'}
+  toast(html)})}
+function restoreBackup(botId){api('bot-import/restore',{method:'POST',body:JSON.stringify({bot_id:botId})})
+ .then(function(r){if(r.error){toast('❌ '+esc(r.error));return}
+  loadBots();toast('✅ '+esc(r.message))})}
+document.getElementById('importFile').addEventListener('change',function(e){
+ if(e.target.files[0])readImportFile(e.target.files[0])});
+var importDrop=document.getElementById('importDrop');
+importDrop.addEventListener('dragover',function(e){e.preventDefault();importDrop.style.background='#fff1e2'});
+importDrop.addEventListener('dragleave',function(){importDrop.style.background='#fff'});
+importDrop.addEventListener('drop',function(e){e.preventDefault();importDrop.style.background='#fff';
+ if(e.dataTransfer.files[0])readImportFile(e.dataTransfer.files[0])});
+document.getElementById('shareModal').addEventListener('click',function(e){
+ if(e.target===this)closeModal()});
 
 loadHealth();loadBots();loadWelcome();
 setInterval(loadHealth,15000);

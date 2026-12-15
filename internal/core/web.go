@@ -448,6 +448,69 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		default:
 			writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})
 		}
+	case strings.HasPrefix(path, "bot-share/") && r.Method == "POST":
+		var body struct {
+			BotIDs  []string `json:"bot_ids"`
+			GroupID string   `json:"group_id"`
+			Author  string   `json:"author"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+		pack, redactions, err := a.buildSharePack(body.BotIDs, body.GroupID, body.Author)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
+			return
+		}
+		if strings.TrimPrefix(path, "bot-share/") == "preview" {
+			writeJSON(w, 200, summarizePack(pack, redactions))
+			return
+		}
+		code, err := pack.code()
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
+			return
+		}
+		a.store.Audit("bot.share.web", fmt.Sprintf("kind=%s bots=%d redactions=%d", pack.Kind, len(pack.Bots), len(redactions)))
+		writeJSON(w, 200, map[string]any{
+			"ok": true, "filename": pack.filename(), "content": string(pack.bytes()),
+			"code": code, "summary": summarizePack(pack, redactions),
+		})
+	case strings.HasPrefix(path, "bot-import/") && r.Method == "POST":
+		var body struct {
+			Content string `json:"content"`
+			Mode    string `json:"mode"`
+			BotID   string `json:"bot_id"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, maxShareBytes*2)).Decode(&body)
+		action := strings.TrimPrefix(path, "bot-import/")
+		if action == "restore" {
+			ts, err := a.restoreBotBackup(body.BotID)
+			if err != nil {
+				writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "bot_id": body.BotID, "backup": ts,
+				"message": "已還原備份（" + ts + "），目前版本也已先備份。"})
+			return
+		}
+		pack, redactions, err := parseShareInput(a, body.Content)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		if action == "preview" {
+			writeJSON(w, 200, a.previewImport(pack, redactions))
+			return
+		}
+		if action == "apply" {
+			res, err := a.applyImport(pack, body.Mode)
+			if err != nil {
+				writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "result": res})
+			return
+		}
+		writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})
 	case path == "upload" && r.Method == "POST":
 		r.ParseMultipartForm(20 << 20)
 		file, header, err := r.FormFile("file")

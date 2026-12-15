@@ -29,6 +29,7 @@ var boolFlags = map[string]bool{
 	"no-open": true, "no-browser": true, "lan": true, "test-only": true,
 	"insecure": true, "online": true, "use-existing-pi": true,
 	"use-pi-default": true, "refresh": true,
+	"code": true, "all-custom": true, "create": true, "update": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -70,6 +71,11 @@ Getting started:
 Bots:
   bot list|show <id>|create|clone <src> <dst>|validate <id|path>
   bot export <id> <dest.zip|dir>|import <path>|remove <id> --yes|install <registry>/<bot>
+  bot share <id>[,<id>...] [--out file] [--code] [--author "name"] [--yes]
+  bot share --all-custom|--group <group-id>   Sanitized share file/code (preview + redaction report)
+  bot import <file.herdingcats-bot.json|HC-BOT-1:...> [--create|--update]
+  bot restore-backup <id>                     Roll back last import update
+  group share <id> [--out file] [--code] [--yes] | group restore-backup <id>
   chat <bot> [message]     Direct conversation (demo runtime if Pi absent, labeled)
   run <bot> "<task>"       Run one task headlessly
   run <bot> --worktree --repo <path> "<task>"   Run in an isolated Git worktree

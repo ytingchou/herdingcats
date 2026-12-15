@@ -13,7 +13,7 @@ import (
 
 func (a *app) cmdBot(args []string) error {
 	if len(args) == 0 {
-		return usageErr("bot list|show|create|clone|validate|export|import|remove|install")
+		return usageErr("bot list|show|create|clone|validate|export|import|share|restore-backup|remove|install")
 	}
 	pos, flags := parseArgs(args[1:])
 	switch args[0] {
@@ -143,9 +143,24 @@ func (a *app) cmdBot(args []string) error {
 		}
 		a.printf("exported bot %s to %s (share via Git; contains no credentials by validation)", b.ID, dest)
 		return nil
+	case "share":
+		return a.cmdBotShare(pos, flags)
+	case "restore-backup":
+		if len(pos) < 1 {
+			return usageErr("bot restore-backup <id>")
+		}
+		ts, err := a.restoreBotBackup(pos[0])
+		if err != nil {
+			return err
+		}
+		a.printf("✅ 已還原 Bot %s 的備份（%s）。目前版本也已先備份，可再次還原切換。", pos[0], ts)
+		return nil
 	case "import":
 		if len(pos) < 1 {
-			return usageErr("bot import <path-to-bot-dir-or-zip>")
+			return usageErr("bot import <path-to-bot-dir-or-zip|file.herdingcats-bot.json|HC-BOT-1:...>")
+		}
+		if isShareInput(pos[0]) {
+			return a.cmdBotImportShare(pos[0], flags)
 		}
 		return a.botImport(pos[0], flags["yes"] == "true")
 	case "install":
@@ -154,7 +169,7 @@ func (a *app) cmdBot(args []string) error {
 		}
 		return a.botInstall(pos[0])
 	}
-	return usageErr("bot list|show|create|clone|validate|export|import|remove|install")
+	return usageErr("bot list|show|create|clone|validate|export|import|share|restore-backup|remove|install")
 }
 
 func zipDir(src, dest string) error {
@@ -355,7 +370,7 @@ func titleCase(s string) string {
 
 func (a *app) cmdGroup(args []string) error {
 	if len(args) == 0 {
-		return usageErr("group list|show|create|chat|install")
+		return usageErr("group list|show|create|chat|share|restore-backup|install")
 	}
 	pos, flags := parseArgs(args[1:])
 	switch args[0] {
@@ -460,8 +475,24 @@ func (a *app) cmdGroup(args []string) error {
 			a.reportMentions(a.processResultMentionsExcluding(coord, t, userMsg, flags["demo"] == "true"))
 		}
 		return err
+	case "share":
+		if len(pos) < 1 {
+			return usageErr("group share <group-id> [--out file] [--code] [--yes]")
+		}
+		flags["group"] = pos[0]
+		return a.cmdBotShare(nil, flags)
+	case "restore-backup":
+		if len(pos) < 1 {
+			return usageErr("group restore-backup <group-id>")
+		}
+		ts, err := a.restoreGroupBackup(pos[0])
+		if err != nil {
+			return err
+		}
+		a.printf("✅ 已還原群組 %s 的備份（%s）。", pos[0], ts)
+		return nil
 	case "install":
 		return fmt.Errorf("group install from registry is partial: add the registry (herdingcats registry add), then copy groups/<id>.yaml into %s and install member bots with `herdingcats bot install <registry>/<bot>`", filepath.Join(a.store.Home, "groups"))
 	}
-	return usageErr("group list|show|create|chat|install")
+	return usageErr("group list|show|create|chat|share|restore-backup|install")
 }

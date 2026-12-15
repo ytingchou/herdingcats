@@ -33,7 +33,7 @@ herdingcats ask "修這個 bug"   # 終端機也可以，自動派工
 
 新同事先看 [QUICKSTART.zh-TW.md](QUICKSTART.zh-TW.md) 與 [docs/for-colleagues.zh-TW.md](docs/for-colleagues.zh-TW.md)
 或跑 `herdingcats tour`。依工作一鍵設定：`herdingcats preset list`。
-分享你的設定：`herdingcats share`，同事一句 import 就好。
+分享 Bot：點卡片「分享」（先去敏預覽）→ 同事拖放檔案或貼上 `HC-BOT-1:` 分享碼即可建立/更新，見 [docs/bot-sharing.zh-TW.md](docs/bot-sharing.zh-TW.md)。分享整個設定：`herdingcats share`，同事一句 import 就好。
 
 HerdingCats 讓每位工程師建立、管理、分享與協調自己的持久 AI Bot 團隊：
 會把工作委派給前端／Python／Java 工程師的架構師、獨立的 code reviewer、

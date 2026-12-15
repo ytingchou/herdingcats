@@ -33,7 +33,7 @@ herdingcats ask "fix this bug"   # terminal works too, routing is automatic
 
 New colleague? Read [QUICKSTART.md](QUICKSTART.md) and [docs/for-colleagues.md](docs/for-colleagues.md) or run
 `herdingcats tour`. Setup by job: `herdingcats preset list`.
-Share your setup: `herdingcats share` → colleagues run one import command.
+Share a Bot: click **Share** on its card (sanitized preview first) → colleagues drag-drop the file or paste the `HC-BOT-1:` code to create/update it. See [docs/bot-sharing.zh-TW.md](docs/bot-sharing.zh-TW.md). Team setup: `herdingcats share` → one import command.
 
 ---
 
@@ -96,6 +96,12 @@ delegate work to another Bot without you copy-pasting between terminals.
 - **Ease of use** (v0.3) — bare `herdingcats` home screen, `ask`
   auto-routing, presets by job, `health`, team-pack `share`/`import-pack`,
   guided `tour` — colleagues never manage Bots
+- **Per-Bot quick sharing** — share one/many Bots or a Group as a
+  sanitized `*.herdingcats-bot.json` file or `HC-BOT-1:` code (secret
+  scanner + redaction report before export; credentials, env values,
+  MCP secrets, personal paths/emails, memory, trust and schedules
+  never leave). Import always previews a diff, then creates new
+  (auto-rename) or updates existing with backup + rollback
 
 ### ⚙️ Execution: Herdr + Pi
 - **Interactive workers** — Pi TUI inside a Herdr workspace/pane; jump in
