@@ -43,6 +43,23 @@ light/dark follows the system or a manual toggle.
 
 A project skill for coding agents lives at `skills/herdingcats/SKILL.md` (`.pi/skills/` for Pi); see [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md).
 
+
+## 🎨 One-prompt restyle + 🏢 office scene
+
+Type one sentence on the home page ("deep sea night, bigger cards,
+office scene") and the whole layout changes instantly. The preset
+gallery ships cat cafe, space station, spring notebook, newspaper and
+game-board layouts plus named style packs — one prompt like
+"use Muse style", "use Grok Bot style", "use Orca style" or
+"use herdr app style" restyles the whole UI (inspired-by original
+palettes, no third-party assets). The office is a Gather-Town-like
+top-down map: 17 Bots walk around, type at their desks when busy,
+lounge when idle, raise a hand when they need you, and gather in the
+meeting room to speak; drag to pan, scroll to zoom.
+See [docs/customization.zh-TW.md](docs/customization.zh-TW.md).
+
+![Bot office top-down map, demo data](docs/screenshots/office-gather.svg)
+
 ## 🚀 Start in 3 steps (no Bot management)
 
 ```sh
@@ -169,10 +186,12 @@ delegate work to another Bot without you copy-pasting between terminals.
   models, extensions, and skills are inherited; HerdingCats never asks
   you to duplicate credentials, and Bot definitions containing credential
   literals are rejected
+- **Autonomous Bot meetings** — give a topic and Bots meet on their own: chair agenda → proposals → critique → revision → vote → decision, streamed live in the meeting room (speaking highlight, proposal cards, vote tally) and around the office meeting table; interject/stop/veto anytime, low-risk decision actions auto-run as tasks, high-risk ones (destructive/cost/external) wait for your approval, minutes are versioned artifacts. Bots can also propose a meeting into your needs-you inbox. See [docs/meetings.zh-TW.md](docs/meetings.zh-TW.md)
 - **Team collaboration** — give a Bot group one goal; the coordinator decomposes it onto a shared task board, independent tasks run in parallel, dependent ones wait for handoffs (summary+artifacts+evidence); @bot interjection, pause/reassign, budget/duplicate/file-conflict rails. See [docs/team-collaboration.zh-TW.md](docs/team-collaboration.zh-TW.md)
 - **Project binding + triggers** — bind a folder, Bots work there (worktree default); file/Jira/git/schedule/webhook auto-dispatch with cooldown/caps/dry-run
 - **Streaming replies + stuck detection** — web chat streams word by
-- **Bot growth** — visible/editable Bot memory (SOUL.md/MEMORY.md) learned from tasks + feedback with your confirmation, daily read-only look-around 今日建議 suggestions, and teach-once skills distilled from successful tasks (see docs/bot-growth.zh-TW.md)
+- **MCP tool pool** — every Bot shares MCP server tools (stdio / streamable HTTP / legacy SSE, Claude-Desktop-compatible `mcp.json`, secrets via `$ENV` refs never logged); settings page add/test/enable, per-Bot allowlists (or bot.yaml `mcp_tools`), destructive-looking tools need human approval before a Bot calls them (autonomous trust excepted) — see [docs/mcp.zh-TW.md](docs/mcp.zh-TW.md)
+- **Bot growth** — visible/editable Bot memory (SOUL.md/MEMORY.md) learned from tasks + feedback with your confirmation, daily read-only look-around 今日建議 suggestions, and skills mined from continuous conversation (multi-select timeline, capture mode, repeated-pattern suggestions; drafts are test-runnable and mergeable — see docs/skill-mining.zh-TW.md and docs/bot-growth.zh-TW.md)
 - **Context management + Goal Mode** — long chats auto-trim, checkpoint (decisions/files/questions/next steps), and rotate segments with handoff so Bots don't get dumb; five labeled memory layers; state an outcome and Bots work to acceptance criteria with budgets, checkpoints, and an evidence report (see docs/context-goal.zh-TW.md)
   word (SSE) with plain-language tool progress, elapsed timer, stop
   button, and reload reattach; a quiet Bot triggers a stuck banner with

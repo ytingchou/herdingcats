@@ -56,6 +56,35 @@ herdingcats task list|show <id>|cancel <id>|retry <id>|logs <id>
 `@<bot-id>` mentions in group chat / Bot replies hand off a delegated task.
 Delegation depth/cycle/fan-out limits are enforced in code.
 
+## Autonomous Bot meetings
+
+Bots meet on a topic and decide by vote; watch live in the web meeting
+room （左側邊欄 🗣️ Bot 會議） or CLI. Phases: agenda (chair, default
+`chief-of-staff`) → proposals → critique → revision → vote → decision.
+Every speech is a real Bot task (source `meeting`); DEMO speeches are
+labeled simulated. Majority decides; tie → chair tiebreak speech;
+tie+high-risk or chair abstains → escalates to needs-you (approve runs
+the decision actions, reject cancels). Decision action items are
+risk-tiered: low-risk auto-create+run tasks, high-risk
+(destructive/cost/external/credential keywords) are created held
+(`WaitingForHuman`) with a needs-you approval before running. Minutes
+are versioned artifacts. Limits: ≤8 participants, ≤3 critique/revision
+rounds, speech/time/budget caps, loop detection.
+
+```sh
+herdingcats meeting start "<topic>" [--bots a,b,c] [--chair chief-of-staff] [--agenda "a;b"] [--max-rounds N] [--budget tokens] [--time-limit sec] [--async]
+herdingcats meeting list|show <id>|watch <id>     # watch streams speeches (cross-process ok)
+herdingcats meeting propose "<topic>" [--by <bot>] [--bots a,b]  # Bot proposes -> needs-you; approve starts it
+herdingcats meeting interject <id> "<text>"       # injected into next speech
+herdingcats meeting stop <id> | veto <id>         # veto cancels pending/held decision actions
+```
+
+Participants omitted = auto-selected by topic keyword/role. Vote parsing
+accepts `VOTE: approve|reject|abstain` plus zh/en keywords
+（贊成/反對/棄權）; unparseable = abstain. Inbox kinds:
+`meeting-proposal`, `meeting-escalation`, `meeting-action` — approve/
+reject via the normal inbox flow (web or CLI).
+
 ## Needs-you inbox (human in the loop)
 
 ```sh
@@ -145,18 +174,75 @@ Loopback only, token required: `herdingcats open` prints/opens
 - `POST inbox/<id>/approve|reject|answer` — returns immediately, job_id included
 - `POST help {text, page}` — 貓咪小幫手： FAQ answer instantly (works
   before AI setup), else streams a cat-helper job
+- `GET/POST meetings {topic, participants?, chair?, max_rounds?}`,
+  `POST meetings/propose`, `GET meetings/<id>`,
+  `GET meetings/<id>/events` SSE (replay stored speeches, then
+  speech/phase/vote/decision/action/interjection/heartbeat/done),
+  `POST meetings/<id>/interject|stop|veto`
 - `POST team`, `GET/POST goals`, `GET artifacts`, `GET cost`,
   `GET/POST projects`, `GET/POST triggers`, `POST setup/*`
 
 Never hold a request open for a whole task: start a job and follow SSE.
 Approve/health must stay fast even while Bots run.
 
+## Skills: mine from conversation, don't just teach once
+
+Skills live across a conversation (ask → correct → refine → confirm),
+not in one reply. Three capture paths, one draft-review flow:
+
+- CLI: `herdingcats skill mine <task-id> <task-id> ...` or
+  `skill mine --topic 週報 --bot assistant --days 30` (add `--merge`
+  to fold into a similar existing skill); `skill suggest` lists
+  repeated-request patterns (≥3 similar asks) worth saving;
+  `skill teach <task>` remains the single-task shortcut.
+- Web: 技能工坊 timeline multi-select (Shift-click a span) →
+  `POST /api/skills/mine {task_ids|bot/topic/days, use_model}` returns
+  a structured draft (name, when_to_use, inputs, steps, output_format,
+  pitfalls from user corrections, examples, provenance task ids) plus
+  `similar`/`diff` for merge-vs-new. `use_model:true` also starts an
+  async refinement job (`job_id`); rule draft is the honest fallback.
+- Capture mode: `POST /api/skills/capture/start {bot}` → chat naturally
+  → `POST /api/skills/capture/stop {bot}` returns a draft from that span.
+- `GET /api/skills/timeline?bot=&topic=&days=`,
+  `GET /api/skills/suggestions`, `POST /api/skills/suggestions/dismiss`,
+  `POST /api/skills/draft/test {draft, sample}` (async job, test before
+  save), `POST /api/skills/merge {existing_id, draft}`,
+  `GET /api/skills?q=` library search (runs/last_used_at on each skill).
+- Apply in chat: message text `/skill <name-or-id> <input>` via
+  `POST /api/jobs`. Skills share inside bot packs (output_format and
+  pitfalls included, sanitized; examples/provenance never shared).
+
+
+## MCP tools (shared pool for every Bot)
+
+Config: `~/.herdingcats/mcp.json`, Claude-Desktop shape
+`{"mcpServers": {"name": {"command": "...", "args": [...], "env": {"K": "$VAR"}} | {"url": "https://...", "headers": {...}, "type": "http|sse"}}}`.
+Secrets only as `$VAR` refs — expanded at runtime, never logged/shared.
+Transports: stdio subprocess, streamable HTTP, legacy HTTP+SSE.
+
+- CLI: `herdingcats mcp list|add <name> --command <cmd> --args-json '[...]'|--url <url>|remove|enable|disable|test <name>|tools [--bot <id>]|call <server> <tool> [--bot <id>] [--args-json '{...}'] [--approved <inbox-id>]` (all `--json`).
+- Web API: `GET /api/mcp`, `POST /api/mcp/servers {name,config}`,
+  `POST /api/mcp/servers/<name>/test|enable|disable|delete`,
+  `GET /api/mcp/tools?bot=<id>`, `POST /api/mcp/call {server,tool,args,bot,approved_id}`,
+  `POST /api/mcp/bot-tools {bot, tools[]|null}` (null clears restriction).
+- Per-Bot allowlist: patterns `server/tool`, `server/*`, `tool`, `*`;
+  empty = all. Set via web override or bot.yaml `spec.mcp_tools: [...]`.
+- Approval gate: destructive-looking tool names (delete/write/exec/run/
+  send/pay...; get/list/read/search prefixes are read-ish) called by a
+  Bot below `autonomous` trust return `needs_approval` + `inbox_id`
+  WITHOUT executing. Human approves in needs-you inbox, then retry the
+  call with `--approved <inbox-id>` / `approved_id`. Never bypass.
+- Pi extension tools: `mcp_list {bot}`, `mcp_call {bot,server,tool,args,approved_id?}`.
+  Task prompts auto-list configured MCP servers for the Bot.
+- Audit records bot/server/tool only, never argument values.
+
 ## Pi extension
 
 `extensions/pi-herdingcats` bridges Pi to HerdingCats with tools
 `list_bots`, `get_bot_info`, `send_message`, `delegate_task`,
 `get_task_status`, `request_review`, `report_progress`, `request_human`,
-`complete_task`, `create_checkpoint`, `publish_artifact`, `read_artifact`.
+`complete_task`, `create_checkpoint`, `publish_artifact`, `read_artifact`,
+`mcp_list`, `mcp_call` (see MCP section).
 Every tool shells out to `herdingcats ... --json` so limits/audit stay central.
 If the Pi extension API is unrecognized it throws loudly — never pretends.
 
@@ -176,3 +262,22 @@ If the Pi extension API is unrecognized it throws loudly — never pretends.
 Full CLI reference: `herdingcats --help`. Docs in repo `docs/` (zh-TW):
 `bot-sharing.zh-TW.md`, `projects-triggers.zh-TW.md`,
 `litellm-setup.zh-TW.md`, `agent-skill.zh-TW.md` (install this skill).
+
+## Customization / office scene
+
+- `GET /api/theme`; `POST /api/theme/prompt {prompt}` one-sentence restyle
+  (zh/en keywords: 深海/暖色/粉彩/黑白/緊湊/舒適/大卡片/辦公室/海邊小屋/夜晚開燈；
+  named style packs: 使用 Muse 風格 / 使用 Grok Bot 風格 / 使用 Orca 風格 /
+  使用 herdr app 風格, preset ids muse-style|grok-style|orca-style|herdr-style,
+  inspired-by original palettes, theme.font sans|serif|mono),
+  `theme/preset {preset_id}`, `theme/apply|undo|reset|save|export|import`.
+- Theme is presentation-only data in state; mod pack kind
+  `herdingcats-theme-mod`, all values validated/clamped on import.
+- Office scene is a Gather-Town-like top-down canvas map (rooms, desks,
+  meeting room, lounge, pantry; bots walk between them, pan/zoom, click
+  bot = chat, click meeting room = live meeting). It renders from
+  `GET /api/home` bots state + `meeting`
+  (bot ids at the meeting table: live autonomous meeting first, else
+  active team run) + `meeting_goal`; live meetings also carry
+  `meeting_id`, `meeting_speaker`, `meeting_speech`, `meeting_phase`
+  for the speaker bubble.

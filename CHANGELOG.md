@@ -1,5 +1,68 @@
 # Changelog
 
+## v0.7.0 — skill mining, MCP, meetings, office mod
+
+- Autonomous Bot meetings + live viewing: persisted phased meetings
+  (agenda/proposals/critique/revision/vote/decision, chair default
+  chief-of-staff, auto-selected participants), every speech a real Bot
+  task (DEMO speeches clearly labeled), majority vote with chair
+  tiebreak, tie+high-risk/chair-abstain escalates to needs-you,
+  risk-tiered decision actions (low auto-run, high held for approval),
+  versioned minutes artifacts, round/speech/time/budget/loop limits,
+  human interject/stop/veto, Bot-proposed meetings via needs-you inbox,
+  meeting room page with SSE live speeches/proposals/tally + replay,
+  office-scene meeting table with speaker bubble, CLI
+  `meeting start|list|show|watch|propose|interject|stop|veto`.
+  Docs: docs/meetings.zh-TW.md.
+
+- Customization: one-prompt homepage restyle (palette/density/layout/
+  avatar/scene), preset gallery with editable prompts （貓咪咖啡館/太空站/
+  春日手帳/報紙編輯室/遊戲任務板）, 3-step onboarding, named themes,
+  theme mod pack export/import, undo/reset.
+- Office scene REDO, Gather-Town-like top-down canvas map: rooms
+  (open desks / meeting room / lounge / pantry / focus corner), walls
+  with door gaps, furniture, Bot characters that walk between places
+  (busy -> desk typing + screen glow, idle -> lounge wander, needs-you
+  -> raised hand, meeting -> walk in, sit around table, speaker bubble
+  + ring), pan/zoom/fit, click bot = chat, click meeting room = live
+  meeting, DPR-crisp, reduced-motion static, tab-hidden pause.
+- Named style packs via prompt + gallery: 使用 Muse 風格 (warm paper),
+  使用 Grok Bot 風格 (dark high-contrast), 使用 Orca 風格 (team-board
+  vivid/dense), 使用 herdr app 風格 (terminal panes, monospace, mod
+  office); inspired-by original palettes incl. office map variants,
+  theme.font sans|serif|mono.
+
+## Unreleased — skill mining, unified composer, MCP tool pool
+
+- Unified chat composer: @mention autocomplete (Chinese name + id search,
+  keyboard nav) and attachments (button / paste image with preview /
+  drag-drop / multiple files / removable chips) now work identically on
+  home and in Bot chat (previously home-only; chat placeholder promised
+  @ but had no handler). Images pass by path with an honest vision note.
+- MCP integration for all Bots: Claude-Desktop-compatible mcp.json
+  (stdio / streamable HTTP / legacy SSE), $ENV secret refs never logged
+  or shared, shared tool pool with per-Bot allowlists (settings UI or
+  bot.yaml spec.mcp_tools), destructive-tool approval gate via needs-you
+  inbox (autonomous trust excepted), CLI mcp list/add/test/tools/call,
+  Pi extension mcp_list/mcp_call bridge tools, settings-page MCP manager.
+  Docs: docs/mcp.zh-TW.md.
+
+## Unreleased — skill mining from continuous conversation
+
+- 技能工坊： per-Bot conversation timeline with multi-select (Shift-click
+  spans, cross-session) or topic/time-range mining into a structured
+  draft (trigger, inputs, steps, output format, pitfalls from user
+  corrections, examples, provenance). Rule extraction instantly;
+  optional AI refinement as async job with honest fallback.
+- Capture mode （錄製技能） while chatting; corrections become pitfalls.
+- Repeated-pattern suggestion: >=3 similar requests proactively offered
+  on home/技能工坊， one-click draft, dismissible, covered skills don't nag.
+- Draft review: editable structured preview, similar-skill diff with
+  merge/update/new, test-run on sample input before save, versioning.
+- Skill library search with usage/last-used; apply via /skill in chat
+  or chips; skills share in bot packs with output format + pitfalls.
+- CLI: skill mine / skill suggest. Cat helper FAQ + docs/skill-mining.zh-TW.md.
+
 ## v0.6.3 — unified needs-you
 
 - Fix needs-you count mismatch: sidebar badge/home counted pending

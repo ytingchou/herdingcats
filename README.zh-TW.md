@@ -33,6 +33,7 @@
 
 - **需要你**：所有要你核准/回答的事集中分診，鍵盤 j/k 選、a 核准、r 拒絕
 - **對話**：串流回覆、白話工具進度、附件拖放、注音組字不誤送
+- **Bot 自主會議** — 給一個議題，Bot 自己開會：主席議程 → 提案 → 批判 → 修訂 → 投票 → 決策，會議室即時觀看（發言高亮、提案卡、票數），辦公室場景圍會議桌；隨時插話/停止/否決，低風險行動自動建任務執行、高風險（刪除/花費/對外）先進「需要你」核准，會議紀錄存成果庫（版本化）。Bot 也能提議開會進你的收件匣等核准，詳見 [docs/meetings.zh-TW.md](docs/meetings.zh-TW.md)
 - **團隊協作**：共享任務板平行分工，隨時 @Bot 插話
 - **成果庫／成本中心**：版本化成果、每週額度與用量
 - **🐱 貓咪小幫手**：右下角浮動貓咪，任何使用問題隨叫隨到；還沒連 AI 也能用內建常見問題回答
@@ -40,6 +41,22 @@
 ![貓咪小幫手面板（示範資料）](docs/screenshots/cat-helper.svg)
 
 給 coding agent 的專案 Skill 在 `skills/herdingcats/SKILL.md`（Pi 用 `.pi/skills/`），安裝方式見 [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md)。
+
+
+## 🎨 一句話換版面＋🏢 辦公室場景
+
+首頁打一句 prompt（「深海夜晚、卡片大一點、辦公室場景」）整個版面
+立刻變；預設畫廊有貓咪咖啡館、太空站、春日手帳、報紙編輯室、
+遊戲任務板，還有風格包：一句「使用 Muse 風格」「使用 Grok Bot 風格」
+「使用 Orca 風格」「使用 herdr app 風格」整站換裝（受啟發的原創配色，
+無第三方素材）。辦公室是 Gather Town 風俯視地圖：17 位 Bot 在地圖上
+走動，忙碌回座位打字、閒置去休息區、需要你舉手、開會走進會議室
+圍桌發言，可拖曳平移/滾輪縮放。主題可存檔、匯出 mod 包分享。
+詳見 [docs/customization.zh-TW.md](docs/customization.zh-TW.md)。
+
+![Bot 辦公室俯視地圖（示範資料）](docs/screenshots/office-gather.svg)
+
+![預設畫廊](docs/screenshots/preset-gallery.svg)
 
 ## 🚀 三步驟開始（不用管 Bot）
 
@@ -127,7 +144,8 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 - **專案綁定 + 觸發器** — 綁定資料夾 Bot 自動在那工作（worktree 預設、規範注入）；檔案/Jira/Git/排程/webhook 自動派工，見 [docs/projects-triggers.zh-TW.md](docs/projects-triggers.zh-TW.md)
 - **串流回覆 + 卡住偵測** — 網頁對話逐字串流（SSE）、白話工具進度
 - **團隊協作** — 給一群 Bot 一個目標，協調者拆成共享任務板：獨立任務平行、相依任務等交接（摘要＋成果＋證據），隨時 @Bot 插話、暫停、改派，預算/重複/檔案衝突都有上限把關，詳見 [docs/team-collaboration.zh-TW.md](docs/team-collaboration.zh-TW.md)
-- **Bot 養成** — 個性與記憶看得見改得動、任務後自動學（待你確認）、每日主動巡視給「今日建議」（只看不動）、成功任務一鍵存成技能重複用，詳見 [docs/bot-growth.zh-TW.md](docs/bot-growth.zh-TW.md)
+- **Bot 養成** — 個性與記憶看得見改得動、任務後自動學（待你確認）、每日主動巡視給「今日建議」（只看不動）、技能從連續對話萃取（技能工坊多選對話／聊天錄製／重複模式主動建議，草稿可試跑、可合併），詳見 [docs/skill-mining.zh-TW.md](docs/skill-mining.zh-TW.md) 與 [docs/bot-growth.zh-TW.md](docs/bot-growth.zh-TW.md)
+- **MCP 工具池** — 所有 Bot 共用 MCP server 工具（stdio／streamable HTTP／legacy SSE，`mcp.json` Claude Desktop 相容、金鑰 `$環境變數` 引用不外洩）；設定頁加入/測試/啟停、每 Bot 白名單（或 bot.yaml `mcp_tools`），刪除/寫入/執行類工具 Bot 呼叫前需你核准（autonomous 除外），詳見 [docs/mcp.zh-TW.md](docs/mcp.zh-TW.md)
 - **Context 管理＋Goal Mode** — 對話太長自動清理/交接摘要/開新段落（防變笨，你永遠跟同一位 Bot 聊）、五層記憶標籤；交代成果 Bot 自己做到驗收（條件/子任務/預算/證據報告），詳見 [docs/context-goal.zh-TW.md](docs/context-goal.zh-TW.md)
   （正在讀檔案/跑指令…）、計時、中止按鈕、重整接回；Bot 太久沒消息
   跳提醒，一鍵繼續等/輕推（Pi steer）/換 Bot 接手（帶上下文）/
