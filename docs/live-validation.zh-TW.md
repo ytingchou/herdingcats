@@ -47,6 +47,18 @@ herdingcats review <task-id>
 
 通過：全程不用終端機、中文不誤送、回覆不是 DEMO。
 
+### A4. 成果庫 / 評測 / 成本 / 統籌
+```sh
+herdingcats bot list | tail -1        # 應為 (16 bots)
+herdingcats ask --chief "幫我看今天有哪些事情需要處理"
+herdingcats artifact list             # 剛完成的任務應自動進成果庫
+herdingcats bot eval run jira-pm      # 起始案例；真 Pi 下應多數通過
+herdingcats cost                      # 本週用量；金額有 provider 回報才顯示
+```
+Web：📦 成果庫預覽/交給 Bot 改進變新版、💰 成本中心長條圖、
+Bot 卡片 🧪 評測、匯入預覽「在本機驗證」。
+通過：成果版本遞增、評測結果誠實（DEMO 明標）、成本不編造金額。
+
 ## B. 同事試用腳本（找一位不愛終端機的同事，5 分鐘，你只觀察不教學）
 
 只給他一句話：「雙擊桌面那隻貓，用中文請它幫你做一件事。」

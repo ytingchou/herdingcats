@@ -13,13 +13,15 @@ import (
 
 func (a *app) cmdBot(args []string) error {
 	if len(args) == 0 {
-		return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback")
+		return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback|eval")
 	}
 	pos, flags := parseArgs(args[1:])
 	if handled, err := a.cmdBotGrowth(args[0], pos, flags); handled {
 		return err
 	}
 	switch args[0] {
+	case "eval":
+		return a.cmdBotEval(pos, flags)
 	case "new":
 		return a.cmdBotNew(pos, flags)
 	case "list":
@@ -177,7 +179,7 @@ func (a *app) cmdBot(args []string) error {
 		}
 		return a.botInstall(pos[0])
 	}
-	return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback")
+	return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback|eval")
 }
 
 func zipDir(src, dest string) error {
@@ -382,6 +384,8 @@ func (a *app) cmdGroup(args []string) error {
 	}
 	pos, flags := parseArgs(args[1:])
 	switch args[0] {
+	case "eval":
+		return a.cmdBotEval(pos, flags)
 	case "new":
 		return a.cmdBotNew(pos, flags)
 	case "list":

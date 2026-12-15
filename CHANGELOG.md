@@ -1,6 +1,32 @@
 # Changelog
 
-## Unreleased — Context management + Goal Mode
+## v0.5.0 — Artifacts + Bot Evaluation + Cost Center + Chief of Staff
+
+- 📦 Artifacts library (web 📦 tab + CLI `artifact`): every completed Bot
+  output auto-saved versioned with kind detection (markdown/mermaid/
+  api-spec/sql/report/diff/test-report/html), bot/task/project/time.
+  Preview (safe markdown; mermaid source + note), copy, download,
+  version diff, restore (appends new version), handoff to another Bot
+  (@bot review this artifact vN -> new version), continue editing via Bot.
+  Eval/temporary outputs never pollute the library.
+- 🧪 Bot evaluation (CLI `bot eval add|list|run|history`, web card button):
+  per-Bot cases with contains/not-contains/regex/field/no-secret/
+  no-unauthorized-write/manual assertions, local DEMO/real runs, history
+  comparison table, regression warnings. Starter cases for jira-pm,
+  weekly-reporter, code-reviewer. Share packs carry cases + last results
+  (sanitized); import preview shows them with 在本機驗證 (verify locally
+  before update, CLI `--verify`). Echoed prompts cannot cheat assertions.
+- 💰 Cost center (web 💰 tab + CLI `cost`): weekly token quota (default
+  5M, adjustable), per-Bot/per-model/per-project usage bars, remaining
+  quota, 70/90% alerts, smart-routing suggestions + apply (cheap-first),
+  CSV export. Measured vs estimated labeled separately; USD only from
+  provider-reported cost or a user-entered rate — never invented.
+- 🧭 Chief of Staff template （統籌 single entry: `ask --chief`, web
+  button, optional ask default; delegation + morning briefing +
+  needs-you aggregation with live snapshot) plus incident-doctor,
+  meeting-assistant, pr-reviewer — 16 built-in Bots total.
+
+### Context management + Goal Mode
 
 - 🧠 Anti-Dumb-Zone context management: per bot+project conversation
   segments with a plain-zh usage meter in the chat header (Pi-reported
@@ -20,7 +46,7 @@
   (command/diff/manual/result — never faked), pause/resume across
   restart, final ✅/❌ verification report with evidence.
 
-## Unreleased — Team collaboration （共享任務板＋平行分工）
+### Team collaboration （共享任務板＋平行分工）
 
 - 👥 Group chat room (web 團隊協作 tab + CLI `team`): pick a Group or
   custom Bot set, post a goal in Chinese; the coordinator decomposes it
@@ -40,7 +66,7 @@
   [--budget tokens] [--plan|--async]`, `team board|list|pause|resume
   [--confirm-budget]|cancel|say|reassign`.
 
-## Unreleased — Bot creation wizard + Bot home page
+### Bot creation wizard + Bot home page
 
 - ✨ Create-Bot wizard (web + `bot new` CLI): describe the job in plain
   Chinese (example chips) → rule-based draft (name, avatar emoji/color,
@@ -67,7 +93,7 @@
   clone,from-template,test-drive,appearance}, /api/home,
   /api/home/action. Docs: docs/bot-wizard-home.zh-TW.md.
 
-## Unreleased — Bot growth pack （記憶＋主動巡視＋教一次就會）
+### Bot growth pack （記憶＋主動巡視＋教一次就會）
 
 - Bot memory: per-Bot SOUL.md + MEMORY.md (one fact per line) + memory/
   topics, visible/editable in web （個性與記憶） and CLI (`bot memory
@@ -91,7 +117,7 @@
   input form, success/failure stats, version history, shareable via
   sanitized bot-share packs (`skill teach|list|show|run|share|attach`).
 
-## Unreleased — project binding + triggers
+### project binding + triggers
 
 - Project binding: `project add|list|use|remove|pin|note|default` + web
   header selector / 📁 專案 tab (paste path or drag-drop hint). Detects
@@ -113,7 +139,7 @@
   add|list|enable|disable|test|history|remove`, `watch` foreground;
   web server + daemon poll while open. Honest: no OS service/tray yet.
 
-## Unreleased — streaming replies + stuck detection
+### streaming replies + stuck detection
 
 - Web chat/ask/group are async jobs: `POST /api/jobs` +
   `GET /api/jobs/<id>/events` (SSE, token auth, Last-Event-ID replay,
@@ -138,7 +164,7 @@
   marks still-running jobs interrupted honestly, with retry/cheap
   rerun offered. Cancel transitions the task to Cancelled.
 
-## Unreleased — per-Bot quick sharing (sanitized)
+### per-Bot quick sharing (sanitized)
 
 - Share one/many Bots or a Group (with member Bots) as a single
   `*.herdingcats-bot.json` file (schema `herdingcats/bot-share/v1`,
@@ -163,7 +189,7 @@
   created). Rollback via `bot restore-backup <id>` / Web button.
   Tampered packs (checksum mismatch) are rejected.
 
-## Unreleased — reuse existing Pi provider
+### reuse existing Pi provider
 
 - Setup wizard now detects an already-configured local Pi
   (`pi --list-models` cached with timestamp, settings defaults,
@@ -196,7 +222,7 @@
   insecure-skip-verify is an explicit warned opt-in.
 - Settings page: view masked config, re-test, change model, remove.
 
-## Unreleased — colleague quick start (out of the box)
+### colleague quick start (out of the box)
 
 - Windows+Linux parity: repo-root `HerdingCats.desktop` double-click
   launcher (no exec-bit dependency, `sh start.sh` fallback); start/install

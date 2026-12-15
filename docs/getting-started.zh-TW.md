@@ -14,7 +14,7 @@ git clone <repository-url> && cd herdingcats
 ## 第一次執行
 
 ```sh
-herdingcats init     # 建立 ~/.herdingcats，安裝 12 個 Bot + 6 個群組
+herdingcats init     # 建立 ~/.herdingcats，安裝 16 個 Bot + 6 個群組
 herdingcats doctor   # 實際檢查 Git、Herdr、Pi、SSH，不假裝成功
 herdingcats bot list
 herdingcats chat assistant "你好"

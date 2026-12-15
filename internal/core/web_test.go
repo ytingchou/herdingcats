@@ -43,7 +43,7 @@ func TestWebTokenRequiredAndBotsList(t *testing.T) {
 		t.Fatalf("bots code=%d body=%s", rec.Code, rec.Body)
 	}
 	var bots []map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &bots); err != nil || len(bots) != 12 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &bots); err != nil || len(bots) != 16 {
 		t.Fatalf("bots=%d err=%v", len(bots), err)
 	}
 	rec = webReq(h, "GET", "/?token=test-token", "", "")

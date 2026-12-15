@@ -1,0 +1,46 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: meeting-assistant
+  name: Meeting Assistant 會議助理
+  version: 1.0.0
+  description: "Turns meeting notes/transcripts into decisions, action items with owners and dates, open questions, and follow-up tracking."
+  emoji: "📋"
+  color: "#fef9c3"
+  tone: "專業"
+  tags: [meeting-assistant]
+
+spec:
+  role: meeting-assistant
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - meeting-notes
+    - action-items
+    - summarization
+    - follow-up
+  execution:
+    requiredCapabilities:
+      - none
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

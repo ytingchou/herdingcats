@@ -42,6 +42,7 @@ var boolFlags = map[string]bool{
 	"code": true, "all-custom": true, "create": true, "update": true, "stream": true, "no-stream": true,
 	"no-worktree": true, "no-project": true, "enable": true, "current": true, "pin": true, "include-memory": true,
 	"suffix": true, "automation": true, "plan": true, "async": true, "confirm-budget": true, "temporary": true, "run": true,
+	"chief": true, "no-chief": true, "verify": true, "no-secret": true, "no-unauthorized-write": true, "csv": true, "apply-routing": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -72,7 +73,7 @@ const usageText = `HerdingCats — local-first multi-agent AI Bot platform (Herd
 Usage: herdingcats <command> [args] [--json]
 
 Getting started:
-  init                     Initialize ~/.herdingcats and install 12 Bots + 6 Groups
+  init                     Initialize ~/.herdingcats and install 16 Bots + 6 Groups
   setup                    AI 連線精靈：沿用現有 Pi 設定，或設定公司 LiteLLM
   setup --use-existing-pi [--provider X --model Y] | setup show | setup remove --yes
   doctor                   Check Git, Herdr, Pi, SSH capabilities (never fakes success)
@@ -100,6 +101,11 @@ Bots:
   chat <bot> "..." --temporary                暫時對話（不寫入記憶）
   goal new "<成果>" [--bot X] [--group Y] [--budget-tokens N] [--time-limit 分鐘] [--run]
   goal list|show|run|pause|resume|cancel|confirm|report <id>  目標模式（驗收+證據）
+  artifact list|show <id>|diff <id> [v1 v2]|restore <id> <v>  成果庫（版本化成果）
+  artifact handoff <id> <bot> ["指示"]        交給另一位 Bot 審查/改進，產出新版
+  bot eval add|list|run|history <bot>         Bot 評測（測試案例+回歸警告）
+  cost [--quota tokens] [--rate model=usd] [--cheap model] [--csv]  成本中心
+  ask --chief "<anything>"                    交給統籌 Chief of Staff 分派
   group share <id> [--out file] [--code] [--yes] | group restore-backup <id>
   chat <bot> [message] [--stream]  Direct conversation, replies stream live on a tty
   run <bot> "<task>" [--stream]    Run one task headlessly (live deltas with --stream)
@@ -341,6 +347,10 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdPi(args)
 	case "goal":
 		return a.cmdGoal(args)
+	case "artifact":
+		return a.cmdArtifact(args)
+	case "cost":
+		return a.cmdCost(args)
 	case "context":
 		return a.cmdContext(args)
 	}
@@ -421,6 +431,7 @@ type execOptions struct {
 	noWorktree        bool // opt out of project git worktree default
 	temporary         bool // 暫時對話: no memory/session write
 	goalID            string
+	artifactID        string // result becomes a new version of this artifact
 }
 
 // runRuntime executes one Bot objective via Pi RPC (cwd = worktree when set)
@@ -502,7 +513,7 @@ func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID stri
 		CreatedAt: now, UpdatedAt: now, Model: bot.Model,
 		Source: opts.source, RaceID: opts.raceID,
 		EvidenceCmd: opts.evidenceCmd, EvidenceWaiver: opts.waiveEvidence, Route: opts.route,
-		Temporary: opts.temporary, GoalID: opts.goalID,
+		Temporary: opts.temporary, GoalID: opts.goalID, ArtifactID: opts.artifactID,
 	}
 	if proj != nil {
 		t.ProjectID, t.ProjectName = proj.ID, proj.Name
@@ -585,6 +596,9 @@ func (a *app) applyResult(bot *Bot, t *Task, w *Worker, result string, usage *Us
 	} else {
 		a.store.Transition(t, "Completed")
 		a.syncInbox()
+	}
+	if t.Status == "Completed" {
+		a.captureArtifact(bot, t, result) // 成果庫：版本化保存
 	}
 	a.store.Audit("task.complete", fmt.Sprintf("%s bot=%s status=%s", t.ID, bot.ID, t.Status))
 	a.recordContextTurn(bot, t, result, usage) // context 管理：用量/門檻/交接

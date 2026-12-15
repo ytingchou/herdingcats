@@ -174,7 +174,7 @@ func TestRedact(t *testing.T) {
 	}
 }
 
-func TestTemplatesInstall12And6(t *testing.T) {
+func TestTemplatesInstall16And6(t *testing.T) {
 	home := t.TempDir()
 	if _, _, err := InstallTemplates(home); err != nil {
 		t.Fatal(err)
@@ -183,8 +183,8 @@ func TestTemplatesInstall12And6(t *testing.T) {
 	if len(errs) > 0 {
 		t.Fatalf("bot errors: %v", errs)
 	}
-	if len(bots) != 12 {
-		t.Fatalf("want 12 bots, got %d", len(bots))
+	if len(bots) != 16 {
+		t.Fatalf("want 16 bots, got %d", len(bots))
 	}
 	groups, errs := LoadGroups(home)
 	if len(errs) > 0 {
@@ -193,7 +193,7 @@ func TestTemplatesInstall12And6(t *testing.T) {
 	if len(groups) != 6 {
 		t.Fatalf("want 6 groups, got %d", len(groups))
 	}
-	want := map[string]bool{"assistant": true, "architect": true, "uiux-designer": true, "frontend-engineer": true, "python-engineer": true, "java-engineer": true, "airflow-engineer": true, "jira-pm": true, "weekly-reporter": true, "code-reviewer": true, "verification-engineer": true, "automation": true}
+	want := map[string]bool{"assistant": true, "architect": true, "uiux-designer": true, "frontend-engineer": true, "python-engineer": true, "java-engineer": true, "airflow-engineer": true, "jira-pm": true, "weekly-reporter": true, "code-reviewer": true, "verification-engineer": true, "automation": true, "chief-of-staff": true, "incident-doctor": true, "meeting-assistant": true, "pr-reviewer": true}
 	for _, b := range bots {
 		if !want[b.ID] {
 			t.Fatalf("unexpected bot %s", b.ID)

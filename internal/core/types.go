@@ -1,11 +1,11 @@
-// Package core implements HerdingCats v0.3.0: a local-first, Git-native,
+// Package core implements HerdingCats v0.5.0: a local-first, Git-native,
 // multi-agent Bot platform built on Herdr (interactive) and Pi (runtime).
 // Stdlib only by design; see .agent/DECISIONS.md.
 package core
 
 import "time"
 
-const Version = "0.4.0"
+const Version = "0.5.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -96,7 +96,8 @@ type Task struct {
 	NeedsApproval   bool           `json:"needs_approval,omitempty"`
 	Approved        bool           `json:"approved,omitempty"`
 	TrustVerdict    string         `json:"trust_verdict,omitempty"`
-	Temporary       bool           `json:"temporary,omitempty"` // 暫時對話: no memory/session write
+	Temporary       bool           `json:"temporary,omitempty"`   // 暫時對話: no memory/session write
+	ArtifactID      string         `json:"artifact_id,omitempty"` // handoff/edit target: result becomes new version
 	GoalID          string         `json:"goal_id,omitempty"`
 	BudgetNote      string         `json:"budget_note,omitempty"`
 	CreatedAt       time.Time      `json:"created_at"`
@@ -243,7 +244,87 @@ type State struct {
 	Sessions         []*BotSession        `json:"sessions,omitempty"`  // per bot+project conversation segments
 	ContextCheckpts  []*ContextCheckpoint `json:"context_checkpoints,omitempty"`
 	ContextSettings  *ContextSettings     `json:"context_settings,omitempty"`
-	Goals            []*Goal              `json:"goals,omitempty"` // Goal Mode long-running outcomes
+	Goals            []*Goal              `json:"goals,omitempty"`     // Goal Mode long-running outcomes
+	Artifacts        []*Artifact          `json:"artifacts,omitempty"` // versioned 成果庫
+	EvalCases        []*EvalCase          `json:"eval_cases,omitempty"`
+	EvalRuns         []*EvalRun           `json:"eval_runs,omitempty"`
+	Cost             *CostSettings        `json:"cost,omitempty"`
+	AskDefault       string               `json:"ask_default,omitempty"` // ""=auto-route | chief-of-staff
+}
+
+// Artifact is one versioned work product in the 成果庫. Content lives in
+// Versions; CurrentVersion points at the live one. Restore appends a new
+// version (never destroys history).
+type Artifact struct {
+	ID             string            `json:"id"`
+	Title          string            `json:"title"`
+	Kind           string            `json:"kind"` // markdown|mermaid|api-spec|sql|report|diff|test-report|html
+	BotID          string            `json:"bot_id,omitempty"`
+	TaskID         string            `json:"task_id,omitempty"`
+	ProjectID      string            `json:"project_id,omitempty"`
+	ProjectName    string            `json:"project_name,omitempty"`
+	CurrentVersion int               `json:"current_version"`
+	Versions       []ArtifactVersion `json:"versions"`
+	CreatedAt      time.Time         `json:"created_at"`
+	UpdatedAt      time.Time         `json:"updated_at"`
+}
+
+type ArtifactVersion struct {
+	Version   int       `json:"version"`
+	Content   string    `json:"content"`
+	Note      string    `json:"note,omitempty"`
+	BotID     string    `json:"bot_id,omitempty"`
+	TaskID    string    `json:"task_id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// EvalAssertion kinds: contains|not-contains|regex|field|no-secret|
+// no-unauthorized-write|manual. Value is the needle/pattern/field name.
+type EvalAssertion struct {
+	Kind  string `json:"kind"`
+	Value string `json:"value,omitempty"`
+}
+
+type EvalCase struct {
+	ID         string          `json:"id"`
+	BotID      string          `json:"bot_id"`
+	Name       string          `json:"name"`
+	Prompt     string          `json:"prompt"`
+	Assertions []EvalAssertion `json:"assertions"`
+	Starter    bool            `json:"starter,omitempty"`
+	CreatedAt  time.Time       `json:"created_at"`
+}
+
+type EvalCaseResult struct {
+	CaseID  string   `json:"case_id"`
+	Name    string   `json:"name"`
+	Passed  bool     `json:"passed"`
+	Manual  bool     `json:"manual,omitempty"` // needs human judgement; not counted as pass/fail proof
+	Details []string `json:"details,omitempty"`
+	Output  string   `json:"output,omitempty"` // excerpt, secret-redacted
+	TaskID  string   `json:"task_id,omitempty"`
+}
+
+type EvalRun struct {
+	ID         string           `json:"id"`
+	BotID      string           `json:"bot_id"`
+	BotVersion string           `json:"bot_version,omitempty"`
+	Mode       string           `json:"mode"` // demo|pi-rpc|imported
+	Passed     int              `json:"passed"`
+	Failed     int              `json:"failed"`
+	Manual     int              `json:"manual,omitempty"`
+	Results    []EvalCaseResult `json:"results"`
+	Regression []string         `json:"regression,omitempty"` // case names that used to pass
+	StartedAt  time.Time        `json:"started_at"`
+}
+
+// CostSettings: weekly token quota + optional user-entered USD rate per
+// 1M tokens per model. Rates are NEVER invented: no rate => tokens only.
+type CostSettings struct {
+	WeeklyQuotaTokens int64              `json:"weekly_quota_tokens,omitempty"`
+	RatesPerMillion   map[string]float64 `json:"rates_per_million_usd,omitempty"`
+	CheapModel        string             `json:"cheap_model,omitempty"`
+	UpdatedAt         time.Time          `json:"updated_at,omitempty"`
 }
 
 // ContextSettings tunes anti-Dumb-Zone thresholds (percent of window).

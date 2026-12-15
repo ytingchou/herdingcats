@@ -705,6 +705,10 @@ func (a *app) resolveAskTarget(path string, req askRequest) (bot *Bot, groupID, 
 			return bot, "", "", err
 		}
 	}
+	if req.Chief || a.store.State.AskDefault == "chief-of-staff" {
+		bot, err = FindBot(a.store.Home, "chief-of-staff")
+		return bot, "", "統籌 Chief of Staff", err
+	}
 	rule := routeAsk(req.Text)
 	bot, err = FindBot(a.store.Home, rule.bot)
 	return bot, rule.group, pick(rule.labelZh, rule.labelEn), err
@@ -745,6 +749,9 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 			kind = "chat"
 		}
 		bot, groupID, label, err := a.resolveAskTarget(kind, req)
+		if err == nil && bot != nil && bot.ID == "chief-of-staff" && kind == "ask" {
+			text = a.chiefObjective(text)
+		}
 		if err != nil || bot == nil {
 			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
 			return

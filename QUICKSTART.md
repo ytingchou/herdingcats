@@ -102,3 +102,10 @@ More: [docs/for-colleagues.md](docs/for-colleagues.md) · [繁體中文](QUICKST
 
 - Long chats are managed automatically (meter in chat header, handoff summaries, segment rotation) — you always talk to the same Bot.
 - Big outcomes: 🎯 Goals tab — state the result, confirm criteria/plan, Bots work to an evidence-backed acceptance report. See docs/context-goal.zh-TW.md
+
+## 📦 Artifacts, 🧪 evaluation, 💰 cost, 🧭 Chief of Staff
+
+- 📦 成果庫 tab: Bot outputs saved versioned — preview/copy/download/diff/restore, or hand to another Bot for review.
+- 🧪 評測 on a Bot card runs its test cases; import preview offers 在本機驗證 (verify locally) before updating.
+- 💰 成本中心 tab: weekly quota, per-Bot/model usage, 70/90% alerts; USD never invented.
+- 🧭 交給統籌分派 on the home page: one entry point that delegates and briefs you. See docs/artifacts-eval-cost.zh-TW.md

@@ -187,6 +187,10 @@ type routeRule struct {
 }
 
 var routeRules = []routeRule{
+	{[]string{"統籌", "chief of staff", "今天有哪些", "晨報", "早安", "幫我看一下今天"}, "chief-of-staff", "", "統籌 Chief of Staff", "Chief of Staff"},
+	{[]string{"incident", "事故", "log 分析", "錯誤原因", "postmortem", "一直失敗", "500 錯誤"}, "incident-doctor", "", "事故醫生", "Incident Doctor"},
+	{[]string{"會議記錄", "會議紀錄", "逐字稿", "meeting notes", "待辦追蹤"}, "meeting-assistant", "", "會議助理", "Meeting Assistant"},
+	{[]string{"pr review", "pull request", "merge request", "review 這個 pr", "review 這個 mr", "azure repos"}, "pr-reviewer", "", "PR Reviewer", "PR Reviewer"},
 	{[]string{"jira", "工單", "ticket", "issue", "sprint", "backlog"}, "jira-pm", "", "Jira 專案經理", "Jira PM"},
 	{[]string{"週報", "weekly report", "report", "報表", "彙報"}, "weekly-reporter", "", "週報 Bot", "Weekly Reporter"},
 	{[]string{"airflow", "dag", "data pipeline", "etl", "資料管線"}, "airflow-engineer", "", "Airflow 工程師", "Airflow Engineer"},
@@ -231,6 +235,10 @@ func (a *app) cmdAsk(args []string) error {
 	a.ensureDefaults()
 	question := strings.Join(pos, " ")
 	rule := routeAsk(question)
+	if flags["chief"] == "true" || (a.store.State.AskDefault == "chief-of-staff" && flags["no-chief"] != "true") {
+		rule = routeRule{bot: "chief-of-staff", labelZh: "統籌 Chief of Staff", labelEn: "Chief of Staff"}
+		question = a.chiefObjective(question)
+	}
 	if proj := a.currentProject(); proj != nil && flags["project"] == "" {
 		if proj.DefaultGroup != "" {
 			if g, gerr := FindGroup(a.store.Home, proj.DefaultGroup); gerr == nil {
@@ -332,7 +340,7 @@ var presets = []preset{
 	{"python-dev", "Python 後端：Python + 架構 + review + 驗證", "Python backend", []string{"python-engineer", "architect", "code-reviewer", "verification-engineer"}, "python-fullstack-team", "", "", ""},
 	{"data", "資料工程：Airflow + Python + 架構 + 驗證，含每日巡邏", "Data engineering", []string{"airflow-engineer", "python-engineer", "architect", "verification-engineer"}, "data-engineering-team", "", "", ""},
 	{"pm", "專案管理：Jira + 週報 + 自動化 + 助理，週五自動週報", "Project management", []string{"jira-pm", "weekly-reporter", "automation", "assistant"}, "project-management-team", "weekly-reporter", "0 9 * * 5", "Summarize my engineering work this week"},
-	{"full-team", "完整工程團隊（12 Bot 全開）", "Full engineering team", []string{"assistant", "architect", "uiux-designer", "frontend-engineer", "python-engineer", "java-engineer", "airflow-engineer", "jira-pm", "weekly-reporter", "code-reviewer", "verification-engineer", "automation"}, "engineering-team", "weekly-reporter", "0 9 * * 5", "Summarize my engineering work this week"},
+	{"full-team", "完整工程團隊（16 Bot 全開）", "Full engineering team", []string{"chief-of-staff", "assistant", "architect", "uiux-designer", "frontend-engineer", "python-engineer", "java-engineer", "airflow-engineer", "jira-pm", "weekly-reporter", "code-reviewer", "verification-engineer", "automation", "incident-doctor", "meeting-assistant", "pr-reviewer"}, "engineering-team", "weekly-reporter", "0 9 * * 5", "Summarize my engineering work this week"},
 }
 
 func (a *app) cmdPreset(args []string) error {
@@ -698,4 +706,52 @@ func (a *app) cmdQuickstart(args []string) error {
 		return nil
 	}
 	return a.cmdOpen(nil)
+}
+
+// chiefObjective wraps a request for the Chief of Staff: delegation
+// instructions plus a live needs-you / briefing snapshot so morning
+// aggregation works without the user gathering anything.
+func (a *app) chiefObjective(question string) string {
+	var b strings.Builder
+	b.WriteString("你是統籌 Chief of Staff。使用者只跟你說話，你負責分派給專家 Bot（用 @bot-id 提及交棒）、追蹤、彙整成一份清楚的回報。簡單問題直接回答；專門工作委派並說明交給誰。結尾固定三段：已完成 / 需要你決定 / 下一步。\n\n")
+	b.WriteString("## 使用者需求\n\n" + question + "\n")
+	// Live snapshot: needs-you + suggestions + running work.
+	var needs []string
+	for _, it := range a.store.State.Inbox {
+		if it.Status == "open" {
+			needs = append(needs, "- ["+it.BotID+"] "+it.Title)
+		}
+	}
+	var sugg []string
+	for _, s := range a.store.State.Suggestions {
+		if s.Status == "open" {
+			sugg = append(sugg, "- "+s.Title+"（建議交給 "+s.BotID+"）")
+		}
+	}
+	running := 0
+	for _, t := range a.store.State.Tasks {
+		if t.Status == "Running" || t.Status == "Queued" {
+			running++
+		}
+	}
+	if len(needs) > 0 || len(sugg) > 0 || running > 0 {
+		b.WriteString("\n## 目前團隊狀態（系統即時彙整）\n")
+		if len(needs) > 0 {
+			b.WriteString(fmt.Sprintf("\n### 🔔 需要使用者決定（%d 件）\n%s\n", len(needs), strings.Join(capLines(needs, 10), "\n")))
+		}
+		if len(sugg) > 0 {
+			b.WriteString(fmt.Sprintf("\n### 🌅 今日建議（%d 件，尚未核准）\n%s\n", len(sugg), strings.Join(capLines(sugg, 10), "\n")))
+		}
+		if running > 0 {
+			b.WriteString(fmt.Sprintf("\n### ▶️ 進行中任務：%d 件\n", running))
+		}
+	}
+	return b.String()
+}
+
+func capLines(in []string, n int) []string {
+	if len(in) <= n {
+		return in
+	}
+	return append(append([]string{}, in[:n]...), fmt.Sprintf("…還有 %d 件", len(in)-n))
 }

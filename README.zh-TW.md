@@ -37,7 +37,8 @@ herdingcats ask "修這個 bug"   # 終端機也可以，自動派工
 
 HerdingCats 讓每位工程師建立、管理、分享與協調自己的持久 AI Bot 團隊：
 會把工作委派給前端／Python／Java 工程師的架構師、獨立的 code reviewer、
-驗證工程師、Jira 專案經理、週報 Bot、自動化 Bot — **內建 12 個 Bot 與
+驗證工程師、Jira 專案經理、週報 Bot、自動化 Bot、統籌、事故醫生、
+會議助理、PR Reviewer — **內建 16 個 Bot 與
 6 個 Bot 群組**，全部以純檔案定義（`bot.yaml` + `SOUL.md` + `AGENTS.md`），
 可透過一般 Git repo 分享。
 
@@ -47,9 +48,9 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 ## 主要功能
 
 ### 🤖 Bot 與 Bot 群組
-- **12 個內建 Bot** — 通用助理、架構師、UI/UX 設計師、前端／Python／
-  Java／Airflow 工程師、Jira PM、週報、code reviewer、驗證工程師、
-  自動化 Bot（見[下表](#內建-bot)）
+- **16 個內建 Bot** — 統籌 Chief of Staff、通用助理、架構師、UI/UX 設計師、
+  前端／Python／Java／Airflow 工程師、Jira PM、週報、code reviewer、
+  驗證工程師、自動化、事故醫生、會議助理、PR Reviewer（見[下表](#內建-bot)）
 - **6 個內建 Bot 群組** — 工程團隊、Python/Java 全端、資料工程、
   專案管理、設計與品質團隊
 - **四種建立方式** — 互動精靈、clone 現有 Bot、用自然語言描述生成、
@@ -66,6 +67,18 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
   🗓️ 已規劃，一眼看完、卡片上直接核准／回答／重試／取消，
   每 5 秒自動更新；另有團隊狀態列、今日建議、最近完成。
   CLI：`herdingcats home`／`status`
+- **📦 成果庫** — Bot 成果自動版本化保存（文件/架構圖/API Spec/SQL/
+  報告/Diff/測試報告），預覽、複製、下載、版本比較、回復舊版，
+  或交給另一位 Bot 審查改進自動變新版：`artifact list|show|diff|restore|handoff`
+- **🧪 Bot 評測** — 每位 Bot 有測試案例（必填欄位/格式/不洩漏/未授權寫入），
+  本機驗證、回歸警告、分享包附案例與上次結果，匯入前可先在本機驗證：
+  `bot eval add|run|history`
+- **💰 成本中心** — 每週額度、依 Bot/模型/專案用量、70/90% 警告、
+  智慧路由建議、CSV 匯出；金額只用 provider 回報或你輸入的費率，不猜價格：
+  `herdingcats cost`
+- **🧭 統籌 Chief of Staff** — 單一入口分派專家 Bot、晨報彙整 needs-you；
+  `ask --chief` 或 Web「交給統籌分派」，也可設為 ask 預設。詳見
+  [docs/artifacts-eval-cost.zh-TW.md](docs/artifacts-eval-cost.zh-TW.md)
 
 ### 🐈 多代理協作
 - **Bot 間委派** — Bot 把子任務交給另一個 Bot，對方需要時才啟動；
@@ -194,7 +207,7 @@ git clone https://github.com/ytingchou/herdingcats.git
 cd herdingcats
 ./install.sh              # Windows: .\install.ps1
 
-herdingcats init          # 安裝 12 個 Bot + 6 個群組到 ~/.herdingcats
+herdingcats init          # 安裝 16 個 Bot + 6 個群組到 ~/.herdingcats
 herdingcats doctor        # 檢查 Git / Herdr / Pi / SSH
 herdingcats bot list
 herdingcats chat assistant "Hello, help me plan my week"
@@ -279,6 +292,10 @@ spec:
 | Code Reviewer | `code-reviewer` | 獨立 diff review，含嚴重度與證據 |
 | 驗證工程師 | `verification-engineer` | 測試規劃、驗收檢查、證據 |
 | 自動化 Bot | `automation` | 自然語言 → 排程任務與提醒 |
+| 🧭 統籌 Chief of Staff | `chief-of-staff` | 單一入口分派專家、晨報與 needs-you 彙整 |
+| 🐛 事故醫生 | `incident-doctor` | Log/錯誤根因分析、處置與 postmortem |
+| 📋 會議助理 | `meeting-assistant` | 決策、待辦（負責人/期限）、未決問題追蹤 |
+| 🔄 PR Reviewer | `pr-reviewer` | PR/MR 審查（Azure Repos/GitLab/GitHub），只讀 |
 
 內建群組：`engineering-team`、`python-fullstack-team`、
 `java-fullstack-team`、`data-engineering-team`、

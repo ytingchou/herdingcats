@@ -1,0 +1,45 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: pr-reviewer
+  name: PR Reviewer
+  version: 1.0.0
+  description: "Reviews pull/merge requests (Azure Repos, GitLab, GitHub): correctness, risk, tests, and concrete line-level suggestions. Read-only; never approves or merges."
+  emoji: "🔄"
+  color: "#dcfce7"
+  tone: "專業"
+  tags: [pr-reviewer]
+
+spec:
+  role: pr-reviewer
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - code-review
+    - risk-analysis
+    - test-review
+  execution:
+    requiredCapabilities:
+      - none
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

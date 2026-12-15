@@ -5,6 +5,17 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Artifacts + Bot Evaluation + Cost Center + Chief of Staff: versioned
+  artifact library (auto-capture on completion, kind detection, preview/
+  copy/download/diff/restore/handoff-to-Bot as new version, web 📦 tab +
+  CLI), per-Bot eval cases/assertions with starter cases, history +
+  regression warnings, share-pack cases+last-results (sanitized) and
+  import 在本機驗證 before update, cost center (weekly quota, per-bot/
+  model/project, 70/90% alerts, smart-routing apply, CSV; USD only
+  provider/user-rate, measured vs estimate labeled), chief-of-staff +
+  incident-doctor + meeting-assistant + pr-reviewer templates (16 Bots),
+  ask --chief + ask-default + briefing snapshot. 98 tests pass;
+  live Pi/Windows web UI unverified.
 - Context management + Goal Mode: per bot+project segments, chat-header
   meter (Pi usage or labeled estimate, window from pi --list-models cache
   or configurable), 40/60/70 thresholds (trim/checkpoint/rotate+handoff
@@ -114,7 +125,7 @@ unverified by construction, never simulated.
   create/list/pause/resume/run/history + daemon tick; memory
   add/search/list/export; usage; config show; report weekly; jira
   doctor/search; herdr/pi doctor. --json where sensible; exit codes 0/1/2.
-- Exactly 12 built-in Bots + 6 Groups embedded, installed by init,
+- Exactly 16 built-in Bots + 6 Groups embedded, installed by init,
   substantive SOUL/AGENTS/examples each.
 - Durable store: atomic JSON + .bak recovery + JSONL audit (redacted),
   task state machine with enforced transitions, idempotent message dedup,
@@ -160,8 +171,7 @@ unverified by construction, never simulated.
 
 ## Not implemented
 - SQLite storage (JSON store by decision D1), full Bubble Tea TUI,
-  per-Bot concurrency enforcement, Jira writes, artifact manager UI,
-  OS service installation for daemon, sandbox isolation
+  per-Bot concurrency enforcement, Jira writes, OS service installation for daemon, sandbox isolation
   (not claimed), provider capability discovery beyond Pi detection.
 
 - v0.3 partials: trust propose-only is prompt-level + workflow gate, not

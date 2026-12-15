@@ -170,6 +170,7 @@ type askRequest struct {
 	Bot         string   `json:"bot"`
 	Group       string   `json:"group"`
 	Attachments []string `json:"attachments"`
+	Chief       bool     `json:"chief"` // 交給統籌 Chief of Staff 分派
 }
 
 func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
@@ -204,6 +205,11 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(path, "context/") || path == "goals" || strings.HasPrefix(path, "goals/") {
 		ws.contextGoalAPI(w, r, path)
+		return
+	}
+	if path == "artifacts" || strings.HasPrefix(path, "artifacts/") ||
+		strings.HasPrefix(path, "eval/") || path == "cost" || strings.HasPrefix(path, "cost/") {
+		ws.packAPI(w, r, path)
 		return
 	}
 	if strings.HasPrefix(path, "growth/") || path == "skills" || strings.HasPrefix(path, "skills/") ||
@@ -346,6 +352,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			if bot != nil {
 				label = bot.Name
 			}
+		} else if req.Chief || a.store.State.AskDefault == "chief-of-staff" {
+			bot, err = FindBot(a.store.Home, "chief-of-staff")
+			label = "統籌 Chief of Staff"
+			text = a.chiefObjective(text)
 		} else {
 			rule := routeAsk(req.Text)
 			bot, err = FindBot(a.store.Home, rule.bot)
@@ -654,6 +664,7 @@ func botEmoji(id string) string {
 		"frontend-engineer": "🖥️", "python-engineer": "🐍", "java-engineer": "☕",
 		"airflow-engineer": "🌬️", "jira-pm": "📋", "weekly-reporter": "📰",
 		"code-reviewer": "🔍", "verification-engineer": "✅", "automation": "⏰",
+		"chief-of-staff": "🧭", "incident-doctor": "🐛", "meeting-assistant": "📋", "pr-reviewer": "🔄",
 	}
 	if e, ok := m[id]; ok {
 		return e

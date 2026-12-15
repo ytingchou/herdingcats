@@ -40,12 +40,13 @@ const (
 	maxPromptBytes  = 512 << 10
 )
 
-// builtinBotIDs are the 12 template Bots; --all-custom shares the rest.
+// builtinBotIDs are the 16 template Bots; --all-custom shares the rest.
 var builtinBotIDs = map[string]bool{
 	"assistant": true, "architect": true, "uiux-designer": true,
 	"frontend-engineer": true, "python-engineer": true, "java-engineer": true,
 	"airflow-engineer": true, "jira-pm": true, "weekly-reporter": true,
 	"code-reviewer": true, "verification-engineer": true, "automation": true,
+	"chief-of-staff": true, "incident-doctor": true, "meeting-assistant": true, "pr-reviewer": true,
 }
 
 type Redaction struct {
@@ -63,26 +64,45 @@ type SharedModel struct {
 }
 
 type SharedBot struct {
-	ID                 string            `json:"id"`
-	Name               string            `json:"name"`
-	Version            string            `json:"version,omitempty"`
-	Description        string            `json:"description,omitempty"`
-	Role               string            `json:"role,omitempty"`
-	Emoji              string            `json:"emoji,omitempty"`
-	Color              string            `json:"color,omitempty"`
-	Tone               string            `json:"tone,omitempty"`
-	Tags               []string          `json:"tags,omitempty"`
-	Model              SharedModel       `json:"model,omitempty"`
-	Skills             []string          `json:"skills,omitempty"`
-	Capabilities       []string          `json:"capabilities,omitempty"`
-	MaxConcurrency     int               `json:"max_concurrency,omitempty"`
-	MaxDelegationDepth int               `json:"max_delegation_depth,omitempty"`
-	Permissions        map[string]string `json:"permissions,omitempty"`
-	PromptSoul         string            `json:"prompt_soul"`
-	PromptAgents       string            `json:"prompt_agents"`
-	Examples           string            `json:"examples,omitempty"`
-	GroupMemberships   []string          `json:"group_memberships,omitempty"`
-	Memory             []string          `json:"memory,omitempty"` // opt-in only, sanitized
+	ID                 string             `json:"id"`
+	Name               string             `json:"name"`
+	Version            string             `json:"version,omitempty"`
+	Description        string             `json:"description,omitempty"`
+	Role               string             `json:"role,omitempty"`
+	Emoji              string             `json:"emoji,omitempty"`
+	Color              string             `json:"color,omitempty"`
+	Tone               string             `json:"tone,omitempty"`
+	Tags               []string           `json:"tags,omitempty"`
+	Model              SharedModel        `json:"model,omitempty"`
+	Skills             []string           `json:"skills,omitempty"`
+	Capabilities       []string           `json:"capabilities,omitempty"`
+	MaxConcurrency     int                `json:"max_concurrency,omitempty"`
+	MaxDelegationDepth int                `json:"max_delegation_depth,omitempty"`
+	Permissions        map[string]string  `json:"permissions,omitempty"`
+	PromptSoul         string             `json:"prompt_soul"`
+	PromptAgents       string             `json:"prompt_agents"`
+	Examples           string             `json:"examples,omitempty"`
+	GroupMemberships   []string           `json:"group_memberships,omitempty"`
+	Memory             []string           `json:"memory,omitempty"` // opt-in only, sanitized
+	Evals              []SharedEvalCase   `json:"evals,omitempty"`  // test cases (sanitized)
+	LastEval           *SharedEvalSummary `json:"last_eval,omitempty"`
+}
+
+// SharedEvalCase is one Bot evaluation case in a share pack.
+type SharedEvalCase struct {
+	Name       string          `json:"name"`
+	Prompt     string          `json:"prompt"`
+	Assertions []EvalAssertion `json:"assertions"`
+}
+
+// SharedEvalSummary is the exporter's last eval result (counts only).
+type SharedEvalSummary struct {
+	Mode       string   `json:"mode"`
+	Passed     int      `json:"passed"`
+	Failed     int      `json:"failed"`
+	Manual     int      `json:"manual,omitempty"`
+	Regression []string `json:"regression,omitempty"`
+	At         string   `json:"at,omitempty"`
 }
 
 // SharedSkill is a teach-once skill in a share pack (sanitized).
@@ -520,7 +540,23 @@ func (a *app) buildSharePackOpts(botIDs []string, groupID, author string, includ
 				s.add(b.ID, "未匯出記憶", "Bot 記憶預設不分享（要分享請勾選包含記憶）", len(mems))
 			}
 		}
+		var sharedEvals []SharedEvalCase
+		for _, c := range a.evalCasesFor(b.ID) {
+			assertions := make([]EvalAssertion, 0, len(c.Assertions))
+			for _, as := range c.Assertions {
+				assertions = append(assertions, EvalAssertion{Kind: as.Kind, Value: s.clean(b.ID+".eval", as.Value)})
+			}
+			sharedEvals = append(sharedEvals, SharedEvalCase{
+				Name: s.clean(b.ID+".eval", c.Name), Prompt: s.clean(b.ID+".eval", c.Prompt), Assertions: assertions,
+			})
+		}
+		var lastEval *SharedEvalSummary
+		if lr := a.lastEvalRun(b.ID); lr != nil {
+			lastEval = &SharedEvalSummary{Mode: lr.Mode, Passed: lr.Passed, Failed: lr.Failed,
+				Manual: lr.Manual, Regression: lr.Regression, At: lr.StartedAt.Format(time.RFC3339)}
+		}
 		bots = append(bots, SharedBot{
+			Evals: sharedEvals, LastEval: lastEval,
 			Memory: sharedMemory,
 			ID:     b.ID, Name: s.clean(b.ID+".name", b.Name),
 			Version: b.Version, Description: s.clean(b.ID+".description", b.Description),
@@ -684,7 +720,7 @@ func (a *app) cmdBotShare(pos []string, flags map[string]string) error {
 			}
 		}
 		if len(ids) == 0 {
-			return fmt.Errorf("還沒有自訂 Bot 可以分享（內建 12 個不算）。先建立或匯入一個 Bot 再分享。")
+			return fmt.Errorf("還沒有自訂 Bot 可以分享（內建 16 個不算）。先建立或匯入一個 Bot 再分享。")
 		}
 	}
 	for _, p := range pos {
@@ -821,6 +857,22 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 			b.Permissions[k] = s.clean(b.ID+".permissions."+k, v)
 		}
 	}
+	for i := range pack.Bots {
+		b := &pack.Bots[i]
+		if len(b.Evals) > 50 {
+			b.Evals = b.Evals[:50]
+		}
+		for j := range b.Evals {
+			b.Evals[j].Name = s.clean(b.ID+".eval", b.Evals[j].Name)
+			b.Evals[j].Prompt = s.clean(b.ID+".eval", b.Evals[j].Prompt)
+			for k := range b.Evals[j].Assertions {
+				if !validAssertionKinds[b.Evals[j].Assertions[k].Kind] {
+					b.Evals[j].Assertions[k].Kind = "manual"
+				}
+				b.Evals[j].Assertions[k].Value = s.clean(b.ID+".eval", b.Evals[j].Assertions[k].Value)
+			}
+		}
+	}
 	for i := range pack.Skills {
 		sk := &pack.Skills[i]
 		sk.Name = s.clean("skill."+sk.ID+".name", sk.Name)
@@ -839,11 +891,13 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 }
 
 type importBotPreview struct {
-	Brief      botBrief `json:"brief"`
-	Exists     bool     `json:"exists"`
-	ExistingID string   `json:"existing_id,omitempty"`
-	SameNameID string   `json:"same_name_id,omitempty"`
-	Diff       []string `json:"diff,omitempty"`
+	Brief      botBrief           `json:"brief"`
+	Exists     bool               `json:"exists"`
+	ExistingID string             `json:"existing_id,omitempty"`
+	SameNameID string             `json:"same_name_id,omitempty"`
+	Diff       []string           `json:"diff,omitempty"`
+	EvalCases  int                `json:"eval_cases,omitempty"`
+	LastEval   *SharedEvalSummary `json:"last_eval,omitempty"`
 }
 
 type importPreview struct {
@@ -905,7 +959,7 @@ func (a *app) previewImport(pack *BotSharePack, redactions []Redaction) importPr
 		byName[b.Name] = b
 	}
 	for _, sb := range pack.Bots {
-		p := importBotPreview{Brief: briefOf(sb)}
+		p := importBotPreview{Brief: briefOf(sb), EvalCases: len(sb.Evals), LastEval: sb.LastEval}
 		if ex, ok := byID[sb.ID]; ok {
 			p.Exists, p.ExistingID = true, ex.ID
 			cmp := func(label, oldV, newV string) {
@@ -1294,6 +1348,32 @@ func (a *app) applyImport(pack *BotSharePack, mode string) (*importResult, error
 				}
 			}
 		}
+		// Eval cases travel with the Bot; last-result summary is recorded
+		// as an imported baseline (labeled, never as local proof).
+		targetBotID := memberMap[sb.ID]
+		for _, se := range sb.Evals {
+			found := false
+			for _, c := range a.store.State.EvalCases {
+				if c.BotID == targetBotID && c.Name == se.Name {
+					c.Prompt, c.Assertions = se.Prompt, se.Assertions
+					found = true
+				}
+			}
+			if !found {
+				a.store.State.EvalCases = append(a.store.State.EvalCases, &EvalCase{
+					ID: a.store.NextID("eval"), BotID: targetBotID, Name: se.Name,
+					Prompt: se.Prompt, Assertions: se.Assertions, CreatedAt: time.Now(),
+				})
+			}
+		}
+		if sb.LastEval != nil {
+			at, _ := time.Parse(time.RFC3339, sb.LastEval.At)
+			a.store.State.EvalRuns = append(a.store.State.EvalRuns, &EvalRun{
+				ID: a.store.NextID("evalrun"), BotID: targetBotID, Mode: "imported",
+				Passed: sb.LastEval.Passed, Failed: sb.LastEval.Failed, Manual: sb.LastEval.Manual,
+				Regression: sb.LastEval.Regression, StartedAt: at,
+			})
+		}
 		if res.FirstBotID == "" {
 			res.FirstBotID = memberMap[sb.ID]
 			res.FirstBot = sb.Name
@@ -1440,6 +1520,14 @@ func (a *app) cmdBotImportShare(arg string, flags map[string]string) error {
 		a.printf("   🤖 %s（%s）模型=%s 思考=%s 技能=%s 提示詞 %d 字",
 			p.Brief.Name, p.Brief.ID, p.Brief.Model, p.Brief.Thinking,
 			strings.Join(p.Brief.Skills, ","), p.Brief.PromptChars)
+		if p.EvalCases > 0 {
+			line := fmt.Sprintf("      🧪 附 %d 個評測案例", p.EvalCases)
+			if p.LastEval != nil {
+				line += fmt.Sprintf("，分享者上次結果：✅%d ❌%d 👀%d（%s）", p.LastEval.Passed, p.LastEval.Failed, p.LastEval.Manual, p.LastEval.Mode)
+			}
+			line += "；加 --verify 可先在本機驗證再決定更新"
+			a.printf("%s", line)
+		}
 		if p.Exists {
 			a.printf("      本機已有同 id 的 Bot，差異：")
 			for _, d := range p.Diff {
@@ -1457,6 +1545,38 @@ func (a *app) cmdBotImportShare(arg string, flags map[string]string) error {
 		a.printf("   ⚠️  %s", w)
 	}
 	printRedactions(a, redactions)
+	if flags["verify"] == "true" {
+		// 在本機驗證：用分享包的評測案例跑目前本機的 Bot（更新前先看品質）。
+		for _, sb := range pack.Bots {
+			if len(sb.Evals) == 0 {
+				continue
+			}
+			local, ferr := FindBot(a.store.Home, sb.ID)
+			if ferr != nil {
+				a.printf("🧪 %s：本機還沒有這個 Bot，先 --create 建立後再 bot eval run %s 驗證。", sb.ID, sb.ID)
+				continue
+			}
+			var cases []*EvalCase
+			for i, se := range sb.Evals {
+				cases = append(cases, &EvalCase{ID: fmt.Sprintf("pack-%d", i), BotID: sb.ID, Name: se.Name, Prompt: se.Prompt, Assertions: se.Assertions})
+			}
+			run, rerr := a.runEvalCases(local, cases, flags["demo"] == "true", false)
+			if rerr != nil {
+				a.printf("🧪 %s 本機驗證失敗：%v", sb.ID, rerr)
+				continue
+			}
+			a.printf("🧪 %s 本機驗證（%s）：✅%d ❌%d 👀%d", sb.ID, run.Mode, run.Passed, run.Failed, run.Manual)
+			for _, r := range run.Results {
+				if !r.Passed {
+					a.printf("   ❌ %s：%s", r.Name, strings.Join(r.Details, "；"))
+				}
+			}
+		}
+		if flags["create"] != "true" && flags["update"] != "true" && flags["yes"] != "true" {
+			a.printf("（只驗證、未匯入。確認後加 --create 或 --update）")
+			return nil
+		}
+	}
 	mode := ""
 	switch {
 	case flags["create"] == "true":

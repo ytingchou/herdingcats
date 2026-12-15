@@ -1,0 +1,46 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: incident-doctor
+  name: Incident Doctor 事故醫生
+  version: 1.0.0
+  description: "Analyzes logs, errors and anomalies: timeline, root-cause hypotheses ranked by evidence, immediate mitigation, and prevention actions."
+  emoji: "🐛"
+  color: "#fee2e2"
+  tone: "專業"
+  tags: [incident-doctor]
+
+spec:
+  role: incident-doctor
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - log-analysis
+    - root-cause
+    - triage
+    - postmortem
+  execution:
+    requiredCapabilities:
+      - none
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

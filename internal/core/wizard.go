@@ -157,7 +157,7 @@ var wizardIntents = []wizardIntent{
 			Cron:        "0 9 * * 5", Prompt: "整理我這週完成的工作，產生週報草稿：完成事項、進行中、下週計畫。"},
 	},
 	{
-		id: "pr-review", label: "Review PR / Code", botID: "pr-reviewer",
+		id: "pr-review", label: "Review PR / Code", botID: "pr-review-bot",
 		name: "PR 審查員", role: "code-reviewer", tone: "專業", thinking: "high",
 		groupID: "engineering-team", groupName: "工程團隊",
 		keywords: []string{"review", "pr", "pull request", "審查", "code review", "看 code"},

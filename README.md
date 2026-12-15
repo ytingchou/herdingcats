@@ -41,7 +41,7 @@ HerdingCats lets every software engineer create, manage, share, and
 orchestrate their own persistent AI Bot team: an architect that delegates
 to frontend / Python / Java engineers, an independent code reviewer, a
 verification engineer, a Jira project manager, a weekly reporter, an
-automation bot — **12 built-in Bots and 6 Bot Groups out of the box**,
+automation bot — **16 built-in Bots and 6 Bot Groups out of the box**,
 all defined as plain files (`bot.yaml` + `SOUL.md` + `AGENTS.md`) and
 shareable through ordinary Git repositories.
 
@@ -52,7 +52,7 @@ delegate work to another Bot without you copy-pasting between terminals.
 ## Features
 
 ### 🤖 Bots & Bot Groups
-- **12 built-in Bots** — assistant, architect, UI/UX designer, frontend /
+- **16 built-in Bots** — chief of staff （統籌 single entry), assistant, architect, UI/UX designer, frontend /
   Python / Java / Airflow engineers, Jira PM, weekly reporter, code
   reviewer, verification engineer, automation (see [table](#built-in-bots))
 - **6 built-in Bot Groups** — engineering, Python/Java full-stack, data
@@ -73,6 +73,23 @@ delegate work to another Bot without you copy-pasting between terminals.
   🗓️ planned on one screen, inline approve/answer/retry/cancel,
   auto-refresh every 5s, plus roster strip, daily suggestions and
   recent completions. CLI: `herdingcats home` / `status`
+
+- **📦 Artifacts library** — every Bot output saved versioned (docs/
+  diagrams/API specs/SQL/reports/diffs/test reports): preview, copy,
+  download, version diff, restore, hand to another Bot for review:
+  `artifact list|show|diff|restore|handoff`
+- **🧪 Bot evaluation** — per-Bot test cases (required fields/format/
+  no-secret/no-unauthorized-write), local runs, regression warnings,
+  cases + last results travel in share packs with 在本機驗證 before update:
+  `bot eval add|run|history`
+- **💰 Cost center** — weekly quota, per-Bot/model/project usage,
+  70/90% alerts, smart-routing suggestions, CSV export; USD only from
+  provider-reported cost or your own entered rate, never invented:
+  `herdingcats cost`
+- **🧭 Chief of Staff** — single entry that delegates to specialists and
+  aggregates the morning briefing/needs-you: `ask --chief`, web button,
+  or set as the ask default. See
+  [docs/artifacts-eval-cost.zh-TW.md](docs/artifacts-eval-cost.zh-TW.md)
 
 ### 🐈 Multi-agent collaboration
 - **Bot-to-Bot delegation** — a Bot hands a child task to another Bot,
@@ -227,7 +244,7 @@ git clone https://github.com/ytingchou/herdingcats.git
 cd herdingcats
 ./install.sh              # Windows: .\install.ps1
 
-herdingcats init          # installs 12 Bots + 6 Groups into ~/.herdingcats
+herdingcats init          # installs 16 Bots + 6 Groups into ~/.herdingcats
 herdingcats doctor        # capability-check Git / Herdr / Pi / SSH
 herdingcats bot list
 herdingcats chat assistant "Hello, help me plan my week"
@@ -312,6 +329,10 @@ spec:
 | Code Reviewer | `code-reviewer` | Independent diff review with severity + evidence |
 | Verification Engineer | `verification-engineer` | Test planning, acceptance checks, evidence |
 | Automation Bot | `automation` | Natural language → scheduled tasks & reminders |
+| 🧭 Chief of Staff | `chief-of-staff` | Single entry: delegates to specialists, morning/needs-you briefing |
+| 🐛 Incident Doctor | `incident-doctor` | Log/error root-cause, mitigation, postmortems |
+| 📋 Meeting Assistant | `meeting-assistant` | Decisions, action items, open-question tracking |
+| 🔄 PR Reviewer | `pr-reviewer` | PR/MR review (Azure Repos/GitLab/GitHub), read-only |
 
 Built-in Groups: `engineering-team`, `python-fullstack-team`,
 `java-fullstack-team`, `data-engineering-team`,

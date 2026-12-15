@@ -114,6 +114,8 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button id="tab-tasks" onclick="show('tasks')">📋 任務</button>
 <button id="tab-projects" onclick="show('projects')">📁 專案</button>
 <button id="tab-triggers" onclick="show('triggers')">⚡ 觸發器</button>
+<button id="tab-artifacts" onclick="show('artifacts')">📦 成果庫</button>
+<button id="tab-cost" onclick="show('cost')">💰 成本中心</button>
 <button id="tab-settings" onclick="show('settings')">⚙️ 設定</button>
 </div>
 </header>
@@ -136,6 +138,7 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button class="secondary" onclick="document.getElementById('fileInput').click()">📎 附加檔案</button>
 <input type="file" id="fileInput" style="display:none">
 <button onclick="sendAsk()">送出 ➤</button>
+<button class="secondary" onclick="sendChief()">🧭 交給統籌分派</button>
 <div class="hint">Enter 送出（中文選字時不會誤送），Shift+Enter 換行。可以拖放檔案或直接貼上圖片。</div>
 </div>
 <div id="homeBanner"></div>
@@ -262,6 +265,22 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <div class="hint">Enter 送出（中文選字時不會誤送）。@某位 Bot 只調整它；不 @ 則是全隊調整；「@bot 新增…」會加一個任務。</div>
 <div id="teamSummary"></div></div>
 <h3>最近的團隊執行</h3><div id="teamHistory"></div></section>
+<section id="view-artifacts" style="display:none"><h2>📦 成果庫：Bot 的工作成果都在這裡</h2>
+<div class="hint">Bot 完成任務後成果自動保存、版本化。可以預覽、複製、下載、比較版本、回復舊版，或交給另一位 Bot 審查改進（自動變新版）。</div>
+<div id="artifactList"><div class="item">載入中…</div></div>
+<div id="artifactDetail"></div></section>
+<section id="view-cost" style="display:none"><h2>💰 成本中心：本週額度與用量</h2>
+<div id="costBody"><div class="item">載入中…</div></div>
+<div class="item"><h3>設定</h3>
+<div class="row"><input type="text" id="costQuota" placeholder="每週額度 tokens（例如 5000000）" style="flex:1">
+<input type="text" id="costCheap" placeholder="便宜模型名稱（智慧路由用）" style="flex:1"></div>
+<div class="row"><input type="text" id="costRateModel" placeholder="費率模型名稱" style="flex:1">
+<input type="text" id="costRateUSD" placeholder="每百萬 token 美元（你自己輸入，我們不猜價格）" style="flex:1"></div>
+<label><input type="checkbox" id="askChiefDefault"> 之後 ask 預設交給統籌 Chief of Staff 分派</label>
+<div class="row"><button class="green" onclick="saveCost(false)">儲存設定</button>
+<button onclick="saveCost(true)">⚡ 儲存並套用智慧路由</button>
+<button class="secondary" onclick="downloadCSV()">⬇️ 匯出 CSV</button></div>
+<div class="hint">金額只來自 provider 回報或你輸入的費率；沒有費率就只顯示 token，不猜價格。估算與實測分開標示。</div></div></section>
 <section id="view-settings" style="display:none">
 <h2>⚙️ AI 連線設定</h2>
 <div id="setupSummary" class="item">載入中…</div>
@@ -336,10 +355,10 @@ var currentBot='',currentGroup='',attachments=[],botsCache=[];
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':token,'Content-Type':'application/json'},opts.headers||{});
  return fetch('/api/'+path,opts).then(function(r){return r.json()})}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function show(v){['home','chat','team','goals','inbox','tasks','projects','triggers','settings'].forEach(function(x){
+function show(v){['home','chat','team','goals','inbox','tasks','projects','triggers','artifacts','cost','settings'].forEach(function(x){
  document.getElementById('view-'+x).style.display=(x===v?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
- if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='cost')loadCost(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 function loadHealth(){api('health').then(function(h){var el=document.getElementById('health');
  if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
@@ -350,6 +369,7 @@ function loadBots(){api('bots').then(function(bots){botsCache=bots;
   '<div class="row"><button onclick="openChat(\''+b.ID+'\',\''+esc(b.Name)+'\')">💬 聊聊</button>'+
   '<button class="secondary" onclick="shareBots([\''+b.ID+'\'],\'\')">📤 分享</button>'+
   '<button class="secondary" onclick="openBotGrowth(\''+b.ID+'\')">🧠 個性與記憶</button>'+
+  '<button class="secondary" onclick="runEval(\''+b.ID+'\',\''+esc(b.Name)+'\')">🧪 評測</button>'+
   '<button class="secondary" onclick="openAppearance(\''+b.ID+'\',\''+esc(b.Name)+'\',\''+b.Emoji+'\',\''+(b.Color||'#ffe3cc')+'\',\''+(b.Tone||'')+'\')">🎨 頭像</button>'+
   '<label style="align-self:center"><input type="checkbox" class="sharePick" value="'+b.ID+'"> 勾選</label></div></div>'}).join('')});
  api('groups').then(function(gs){document.getElementById('groups').innerHTML=(gs||[]).map(function(g){
@@ -439,8 +459,8 @@ function followJob(job,prefixText){
  ['text','tool','status','notice','done','error','heartbeat'].forEach(function(t){
   es.addEventListener(t,onEv)});
  es.onerror=function(){/* EventSource auto-reconnects with Last-Event-ID */}}
-function doSend(text){show('chat');addBubble(text,'me');setProgress('🤔 思考中…');
- var body={text:text,bot:currentBot,group:currentGroup,attachments:attachments};attachments=[];
+function doSend(text,chief){show('chat');addBubble(text,'me');setProgress('🤔 思考中…');
+ var body={text:text,bot:currentBot,group:currentGroup,attachments:attachments,chief:!!chief};attachments=[];
  document.getElementById('attachArea').innerHTML='';
  api('jobs',{method:'POST',body:JSON.stringify(body)}).then(function(r){
   if(r.error||!r.job){setProgress('');addBubble('出錯了：'+(r.error||'未知錯誤'),'bot');return}
@@ -725,6 +745,7 @@ function previewImport(){api('bot-import/preview',{method:'POST',body:JSON.strin
    '<div class="chips"><button class="secondary" onclick="closeModal()">關閉</button></div>');return}
   var bots=r.bots.map(function(p){var b=p.brief;
    var h='<li>🤖 <b>'+esc(b.name)+'</b>（'+esc(b.id)+'）模型 '+esc(b.model||'繼承')+'、思考 '+esc(b.thinking||'')+'、提示詞 '+b.prompt_chars+' 字';
+   if(p.eval_cases){h+='<br>🧪 附 '+p.eval_cases+' 個評測案例'+(p.last_eval?('，分享者上次結果 ✅'+p.last_eval.passed+' ❌'+p.last_eval.failed+' 👀'+(p.last_eval.manual||0)+'（'+esc(p.last_eval.mode)+'）'):'')}
    if(p.exists){h+='<br>本機已有同 id 的 Bot，差異：<ul>'+(p.diff||[]).map(function(d){
      return '<li>'+esc(d)+'</li>'}).join('')+'</ul>'}
    return h+'</li>'}).join('');
@@ -734,7 +755,9 @@ function previewImport(){api('bot-import/preview',{method:'POST',body:JSON.strin
   openModal('<h2>📥 匯入預覽</h2><p>校驗碼 ✓'+(r.author?'　分享者：'+esc(r.author):'')+'</p><ul>'+bots+'</ul>'+grp+warns+
    redactionHTML(r.redactions)+
    '<p class="hint">匯入後信任等級為 supervised（需要核准），不會建立排程；你的記憶與本機設定不會被動到。</p>'+
-   '<div class="chips"><button class="green" onclick="applyImport(\\'create\\')">➕ 建立新的 Bot</button>'+
+   '<div id="verifyResult"></div>'+
+   '<div class="chips"><button class="secondary" onclick="verifyPack()">🧪 在本機驗證</button>'+
+   '<button class="green" onclick="applyImport(\\'create\\')">➕ 建立新的 Bot</button>'+
    '<button onclick="applyImport(\\'update\\')">🔄 更新現有 Bot（先備份）</button>'+
    '<button class="secondary" onclick="closeModal()">取消</button></div>')})}
 function applyImport(mode){api('bot-import/apply',{method:'POST',body:JSON.stringify({content:importContent,mode:mode})})
@@ -1181,6 +1204,92 @@ function goalAct(id,act){api('goals/'+id+'/'+act,{method:'POST',body:'{}'}).then
  toast(r.message||r.error||'完成');loadGoals();
  if(act==='run'){var n=0;var iv=setInterval(function(){loadGoals();if(++n>40)clearInterval(iv)},3000)}})}
 function goalConfirm(id,cid){api('goals/'+id+'/confirm/'+cid,{method:'POST',body:'{}'}).then(function(){loadGoals();loadHealth()})}
+// ---- 成果庫 / 成本中心 / 評測 / 統籌 ----
+function sendChief(){var el=document.getElementById('askText');var t=el.value.trim();if(!t){t='幫我看今天有哪些事情需要處理，整理晨報給我'}el.value='';currentBot='';currentGroup='';doSend(t,true)}
+function loadArtifacts(){api('artifacts').then(function(rows){
+ var el=document.getElementById('artifactList');
+ if(!rows||!rows.length){el.innerHTML='<div class="item">📦 成果庫是空的。Bot 完成任務後，成果會自動保存到這裡。</div>';return}
+ el.innerHTML=rows.map(function(a){
+  return '<div class="item"><b>'+esc(a.kind_label)+' '+esc(a.title)+'</b> <span class="hint">v'+a.current_version+' · '+esc(a.bot_id||'')+(a.project_name?' · 📁 '+esc(a.project_name):'')+'</span>'+
+  '<div class="hint" style="white-space:pre-wrap">'+esc(a.preview)+'</div>'+
+  '<div class="row"><button onclick="openArtifact(\''+a.id+'\')">👀 預覽</button>'+
+  '<button class="secondary" onclick="handoffArtifact(\''+a.id+'\')">🤝 交給 Bot 審查/改進</button>'+
+  '<a href="/api/artifacts/'+a.id+'/download?token='+encodeURIComponent(token)+'"><button class="secondary">⬇️ 下載</button></a></div></div>'}).join('')})}
+var currentArtifact=null;
+function mdSafe(t){var h=esc(t);
+ h=h.replace(/^### (.*)$/gm,'<h4>$1</h4>').replace(/^## (.*)$/gm,'<h3>$1</h3>').replace(/^# (.*)$/gm,'<h2>$1</h2>');
+ h=h.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+ return h}
+function openArtifact(id){api('artifacts/'+id).then(function(r){
+ if(r.error){toast('❌ '+esc(r.error));return}
+ var a=r.artifact;currentArtifact=a;
+ var cur=(a.versions||[]).filter(function(v){return v.version===a.current_version})[0]||{};
+ var vers=(a.versions||[]).map(function(v){
+  return '<div class="hint">v'+v.version+' · '+esc(v.bot_id||'')+' · '+esc(v.note||'')+
+  ' <button class="secondary" onclick="artifactVersion(\''+a.id+'\','+v.version+')">看這版</button>'+
+  (v.version!==a.current_version?' <button class="secondary" onclick="artifactDiff(\''+a.id+'\','+v.version+','+a.current_version+')">與目前版比較</button>'+
+  ' <button class="secondary" onclick="artifactRestore(\''+a.id+'\','+v.version+')">↩️ 回復這版</button>':'（目前版）')+'</div>'}).join('');
+ var note=a.kind==='mermaid'?'<div class="hint">🗺️ Mermaid 圖：下方是原始碼，可貼到支援 Mermaid 的工具看圖；下載後也能在 VSCode 預覽。</div>':'';
+ document.getElementById('artifactDetail').innerHTML='<div class="item"><h3>'+esc(r.kind_label)+' '+esc(a.title)+'（v'+a.current_version+'）</h3>'+note+
+ '<div id="artifactBody" style="white-space:pre-wrap">'+mdSafe(cur.content||'')+'</div>'+
+ '<div class="row"><button onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(\'artifactBody\').innerText);toast(\'📋 已複製\')">📋 複製</button>'+
+ '<button class="secondary" onclick="handoffArtifact(\''+a.id+'\')">🤝 交給 Bot 繼續改</button></div>'+
+ '<h4>版本歷史</h4>'+vers+'<div id="artifactDiff"></div></div>';
+ document.getElementById('artifactDetail').scrollIntoView()})}
+function artifactVersion(id,v){api('artifacts/'+id).then(function(r){
+ var ver=(r.artifact.versions||[]).filter(function(x){return x.version===v})[0];
+ if(ver)document.getElementById('artifactBody').innerHTML=mdSafe(ver.content)})}
+function artifactDiff(id,from,to){api('artifacts/diff',{method:'POST',body:JSON.stringify({id:id,from:from,to:to})}).then(function(r){
+ document.getElementById('artifactDiff').innerHTML='<h4>🔀 v'+from+' → v'+to+'</h4><pre style="white-space:pre-wrap">'+esc((r.diff||[]).join('\n'))+'</pre>'})}
+function artifactRestore(id,v){if(!confirm('回復到 v'+v+'？目前版會保留在歷史裡，不會消失。'))return;
+ api('artifacts/restore',{method:'POST',body:JSON.stringify({id:id,version:v})}).then(function(r){
+  toast(r.error?'❌ '+esc(r.error):'✅ '+esc(r.message));loadArtifacts();openArtifact(id)})}
+function handoffArtifact(id){
+ var opts=botsCache.map(function(b){return b.ID}).join('、');
+ var bot=prompt('交給哪位 Bot 審查/改進？輸入 id（例如 code-reviewer、architect）\n可選：'+opts,'code-reviewer');
+ if(!bot)return;
+ var ins=prompt('指示（留空＝審查並產出改進新版）：','')||'';
+ api('artifacts/handoff',{method:'POST',body:JSON.stringify({id:id,bot:bot,instruction:ins})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  toast('✅ '+esc(r.message));show('chat');addBubble('🤝 成果交接給 '+bot,'me');followJob(r.job,'')})}
+function runEval(botId,name){toast('🧪 評測 '+name+' 中…');
+ api('eval/'+botId+'/run',{method:'POST',body:'{}'}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  var run=r.run;
+  var lines=(run.results||[]).map(function(x){return (x.passed?(x.manual?'👀':'✅'):'❌')+' '+esc(x.name)}).join('<br>');
+  openModal('<h2>🧪 '+esc(name)+' 評測結果</h2><p>✅ '+run.passed+' 通過、❌ '+run.failed+' 失敗、👀 '+run.manual+' 人工判斷（'+esc(run.mode)+(run.mode==='demo'?' 練習模式，僅驗證流程':'')+'）</p><div>'+lines+'</div>'+
+  ((run.regression&&run.regression.length)?'<div class="warn">⚠️ 回歸警告：'+esc(run.regression.join('、'))+' 上次通過這次失敗</div>':'')+
+  '<div class="chips"><button class="secondary" onclick="closeModal()">關閉</button></div>')})}
+function verifyPack(){document.getElementById('verifyResult').innerHTML='<div class="hint">🧪 在本機驗證中…</div>';
+ api('eval/verify-pack',{method:'POST',body:JSON.stringify({content:importContent})}).then(function(r){
+  if(r.error){document.getElementById('verifyResult').innerHTML='<div class="errbox">❌ '+esc(r.error)+'</div>';return}
+  document.getElementById('verifyResult').innerHTML=(r.results||[]).map(function(x){
+   return '<div class="item">🧪 '+esc(x.bot_id)+'：'+esc(x.message)+'</div>'}).join('')})}
+function costBars(title,rows){if(!rows||!rows.length)return '';
+ var max=Math.max.apply(null,rows.map(function(r){return r.total_tokens}).concat([1]));
+ return '<h3>'+title+'</h3>'+rows.map(function(r){
+  var pct=Math.round(r.total_tokens/max*100);
+  return '<div class="hint">'+esc(r.key)+'：'+r.total_tokens+' tokens（'+r.share_pct.toFixed(1)+'%）'+(r.usd!=null?' $'+r.usd.toFixed(2):'')+'</div>'+
+  '<div style="background:#efe6db;border-radius:6px;height:14px;margin:2px 0 8px"><div style="background:var(--accent);height:14px;border-radius:6px;width:'+pct+'%"></div></div>'}).join('')}
+function loadCost(){api('cost').then(function(r){document.getElementById('askChiefDefault').checked=(r.ask_default==='chief-of-staff');
+ if(r.error){document.getElementById('costBody').innerHTML=esc(r.error);return}
+ var alert=r.alert==='over'?'<div class="warn">🔴 已超過每週額度</div>':(r.alert==='warn90'?'<div class="warn">🟠 已用超過 90% 額度</div>':(r.alert==='warn70'?'<div class="warn">🟡 已用超過 70% 額度</div>':''));
+ document.getElementById('costBody').innerHTML='<div class="item"><b>本週額度 '+r.quota_tokens+' tokens，已用 '+r.total_tokens+'（'+r.used_pct.toFixed(1)+'%），剩餘 '+r.remaining_tokens+'</b>'+alert+
+ '<div class="hint">provider 實測 '+r.measured_tokens+'、估算 '+r.estimate_tokens+'（'+r.unmeasured_tasks+' 個任務無用量回報）</div>'+
+ '<div class="hint">'+(r.usd!=null?('金額 $'+r.usd.toFixed(2)+'（'+esc(r.usd_note)+'）'):esc(r.usd_note))+'</div>'+
+ costBars('依 Bot',r.by_bot)+costBars('依模型',r.by_model)+costBars('依專案',r.by_project)+
+ (r.suggestions||[]).map(function(s){return '<div class="hint">💡 '+esc(s)+'</div>'}).join('')+'</div>'})}
+function saveCost(apply){
+ var body={quota_tokens:parseInt(document.getElementById('costQuota').value)||0,
+  cheap_model:document.getElementById('costCheap').value.trim(),
+  rate_model:document.getElementById('costRateModel').value.trim(),
+  rate_usd:parseFloat(document.getElementById('costRateUSD').value)||0,
+  ask_default:document.getElementById('askChiefDefault').checked?'chief-of-staff':'',
+  apply_routing:!!apply};
+ api('cost/settings',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  toast(r.error?'❌ '+esc(r.error):'✅ '+esc(r.message));loadCost()})}
+function downloadCSV(){window.location='/api/cost/csv?token='+encodeURIComponent(token)}
+
 </script>
 </body>
 </html>

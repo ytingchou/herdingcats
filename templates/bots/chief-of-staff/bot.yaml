@@ -1,0 +1,47 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: chief-of-staff
+  name: Chief of Staff 統籌
+  version: 1.0.0
+  description: "Single entry point: routes and delegates to specialist Bots, aggregates morning briefing and needs-you summary. Colleagues talk to one Bot; it coordinates the team."
+  emoji: "🧭"
+  color: "#dbeafe"
+  tone: "專業"
+  tags: [chief-of-staff]
+
+spec:
+  role: chief-of-staff
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - routing
+    - delegation
+    - briefing
+    - prioritization
+    - synthesis
+  execution:
+    requiredCapabilities:
+      - none
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

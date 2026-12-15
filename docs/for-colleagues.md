@@ -80,3 +80,11 @@ supervised trust. Nothing to configure unless you want to.
 ## 🎯 Goal Mode & conversation memory
 
 State the outcome (🎯 Goals tab): Bots draft acceptance criteria and a plan for your confirmation, only interrupt for decisions/over-budget, and finish with a criterion-by-criterion evidence report. Long chats stay sharp via automatic handoff summaries and segment rotation. See docs/context-goal.zh-TW.md
+
+## 📦 Artifacts, 🧪 evaluation, 💰 cost, 🧭 Chief of Staff
+
+Bot outputs live in the 📦 成果庫 tab, versioned: preview, diff, restore,
+or hand to another Bot. 🧪 評測 on a Bot card verifies quality; verify an
+imported Bot locally before updating. 💰 成本中心 shows weekly quota and
+per-Bot usage (USD never invented). 🧭 交給統籌分派 is the single entry
+point that delegates and briefs you. See artifacts-eval-cost.zh-TW.md.

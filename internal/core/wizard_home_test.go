@@ -17,7 +17,7 @@ func TestWizardDraftIntents(t *testing.T) {
 	}{
 		{"幫我盯 Airflow 有沒有失敗的 DAG", "airflow-watch", "airflow-watcher", "簡潔", true},
 		{"每週五幫我整理週報", "weekly-report", "weekly-helper", "親切", true},
-		{"幫我 review PR，找 bug 和風險", "pr-review", "pr-reviewer", "專業", false},
+		{"幫我 review PR，找 bug 和風險", "pr-review", "pr-review-bot", "專業", false},
 		{"盯 Jira 快到期的工單提醒我", "jira-watch", "jira-watcher", "簡潔", true},
 		{"幫我寫測試，補齊覆蓋率", "write-tests", "test-writer", "專業", false},
 		{"幫我整理會議記錄", "general", "my-helper", "親切", false},
@@ -141,7 +141,7 @@ func TestWizardCreateFlowAPI(t *testing.T) {
 		Bots      []map[string]any `json:"bots"`
 	}
 	json.Unmarshal(rec.Body.Bytes(), &tr)
-	if len(tr.Templates) != 12 || len(tr.Bots) != 1 {
+	if len(tr.Templates) != 16 || len(tr.Bots) != 1 {
 		t.Fatalf("templates=%d bots=%d", len(tr.Templates), len(tr.Bots))
 	}
 }
@@ -162,7 +162,7 @@ func TestWizardDuplicateAndClone(t *testing.T) {
 	// suffix mode auto-renames
 	d2 := a.draftFromDescription("幫我 review PR")
 	bot2, _, err := a.createBotFromDraft(d2, "suffix", false)
-	if err != nil || bot2.ID != "pr-reviewer-2" {
+	if err != nil || bot2.ID != "pr-review-bot-2" {
 		t.Fatalf("suffix bot=%v err=%v", bot2, err)
 	}
 	// clone existing + from template, with appearance
