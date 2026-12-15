@@ -1,0 +1,44 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: airflow-engineer
+  name: Airflow Engineer
+  version: 1.0.0
+  description: "Apache Airflow DAG development and debugging: scheduling, retries, backfills, idempotency, data quality, timezone and catchup behavior."
+  tags: [airflow-engineer]
+
+spec:
+  role: airflow-engineer
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - airflow
+    - dag-design
+    - data-quality
+    - scheduling
+  execution:
+    requiredCapabilities:
+      - git
+      - python
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: allow
+    gitPush: ask
+    externalWrite: ask

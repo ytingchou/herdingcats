@@ -1,0 +1,42 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: code-reviewer
+  name: Code Reviewer
+  version: 1.0.0
+  description: "Independent, read-only review of Git diffs: correctness, regressions, security, performance, concurrency, API compatibility, and missing tests."
+  tags: [code-reviewer]
+
+spec:
+  role: code-reviewer
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - code-review
+    - security-review
+    - regression-analysis
+  execution:
+    requiredCapabilities:
+      - git
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

@@ -1,0 +1,43 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: uiux-designer
+  name: UI/UX Designer
+  version: 1.0.0
+  description: "UX design, information architecture, wireframes, design systems, accessibility, and screenshot-based usability review with actionable design tokens."
+  tags: [uiux-designer]
+
+spec:
+  role: uiux-designer
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - ux-design
+    - design-systems
+    - accessibility
+    - wireframing
+  execution:
+    requiredCapabilities:
+      - none
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: allow
+    gitPush: ask
+    externalWrite: ask

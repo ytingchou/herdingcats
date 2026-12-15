@@ -1,0 +1,45 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: frontend-engineer
+  name: Frontend Engineer
+  version: 1.0.0
+  description: "React/Next.js/TypeScript/Tailwind implementation, component architecture, state, forms, performance, accessibility, and frontend testing."
+  tags: [frontend-engineer]
+
+spec:
+  role: frontend-engineer
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - react
+    - nextjs
+    - typescript
+    - tailwind
+    - frontend-testing
+  execution:
+    requiredCapabilities:
+      - git
+      - node
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: allow
+    gitPush: ask
+    externalWrite: ask

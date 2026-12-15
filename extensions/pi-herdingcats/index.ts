@@ -1,0 +1,103 @@
+// HerdingCats Pi extension bridge.
+//
+// IMPORTANT — verification status: the Pi extension API surface used here
+// (default-export factory receiving an extension API with registerTool)
+// MUST be verified against the installed Pi version before relying on it.
+// HerdingCats was developed in an environment without Pi installed, so this
+// bridge is written defensively: if the expected registration API is not
+// present, it throws loudly instead of silently pretending tools exist.
+//
+// Design: every tool shells out to the `herdingcats` CLI with --json, so all
+// state, delegation limits, dedup, and audit live in one place (the CLI /
+// daemon store), never duplicated in the extension. No credentials are
+// read or stored here; Pi's own provider configuration is reused.
+import { execFile } from "node:child_process";
+
+type ToolResult = { content: { type: "text"; text: string }[] };
+
+function runHerdingCats(args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile("herdingcats", [...args, "--json"], { timeout: 120_000 }, (err, stdout, stderr) => {
+      if (err) reject(new Error(`herdingcats ${args.join(" ")} failed: ${stderr || err.message}`));
+      else resolve(stdout.trim());
+    });
+  });
+}
+
+function text(s: string): ToolResult {
+  return { content: [{ type: "text", text: s }] };
+}
+
+const TOOLS: Record<string, { description: string; run: (p: any) => Promise<string> }> = {
+  list_bots: {
+    description: "List HerdingCats Bots available for collaboration/delegation.",
+    run: () => runHerdingCats(["bot", "list"]),
+  },
+  get_bot_info: {
+    description: "Show one Bot's role, skills, capabilities, and permissions. Params: {id}",
+    run: (p) => runHerdingCats(["bot", "show", String(p.id)]),
+  },
+  send_message: {
+    description: "Send a durable message to another Bot. Params: {from,to,body}",
+    run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", String(p.to), String(p.body)]),
+  },
+  delegate_task: {
+    description: "Delegate a child task to another Bot (depth/cycle/fan-out limits enforced). Params: {from,to,task,objective}",
+    run: (p) => runHerdingCats(["delegate", "--from", String(p.from), "--to", String(p.to), "--task", String(p.task), String(p.objective)]),
+  },
+  get_task_status: {
+    description: "Show a HerdingCats task's status and result. Params: {id}",
+    run: (p) => runHerdingCats(["task", "show", String(p.id)]),
+  },
+  request_review: {
+    description: "Ask code-reviewer to review. Params: {from,task,objective}",
+    run: (p) => runHerdingCats(["delegate", "--from", String(p.from), "--to", "code-reviewer", "--task", String(p.task), String(p.objective)]),
+  },
+  report_progress: {
+    description: "Record a progress message on a task. Params: {from,to,body}",
+    run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", String(p.to), `[progress] ${String(p.body)}`]),
+  },
+  request_human: {
+    description: "Escalate to the human via a durable message. Params: {from,body}",
+    run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", "assistant", `[human approval requested] ${String(p.body)}`]),
+  },
+  complete_task: {
+    description: "Report task completion status (evidence preserved in task record). Params: {id}",
+    run: (p) => runHerdingCats(["task", "show", String(p.id)]),
+  },
+  create_checkpoint: {
+    description: "Save a checkpoint memory for handoff. Params: {title,body}",
+    run: (p) => runHerdingCats(["memory", "add", "--scope", "task", "--title", String(p.title ?? "checkpoint"), String(p.body)]),
+  },
+  publish_artifact: {
+    description: "Publish an artifact note (file path reference) as a message. Params: {from,to,path}",
+    run: (p) => runHerdingCats(["message", "send", "--from", String(p.from), "--to", String(p.to), `[artifact] ${String(p.path)}`]),
+  },
+  read_artifact: {
+    description: "List recent messages/artifacts. (v0.1: message log is the artifact index.)",
+    run: () => runHerdingCats(["message", "list"]),
+  },
+};
+
+export default function herdingcatsExtension(pi: any): void {
+  const register =
+    pi?.registerTool?.bind(pi) ?? pi?.tools?.register?.bind(pi?.tools);
+  if (typeof register !== "function") {
+    throw new Error(
+      "herdingcats extension: Pi extension API not recognized (no registerTool). " +
+        "Verify against your installed Pi version; see docs/pi-integration.md. " +
+        "Tools were NOT registered."
+    );
+  }
+  for (const [name, tool] of Object.entries(TOOLS)) {
+    register({
+      name,
+      description: tool.description,
+      // Permissive schema: HerdingCats CLI validates arguments and errors clearly.
+      parameters: { type: "object", additionalProperties: true },
+      async execute(_id: string, params: any): Promise<ToolResult> {
+        return text(await tool.run(params ?? {}));
+      },
+    });
+  }
+}

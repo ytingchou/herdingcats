@@ -1,0 +1,42 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: weekly-reporter
+  name: Weekly Report Bot
+  version: 1.0.0
+  description: "Evidence-based weekly reports from Pi/OpenCode activity, Git history, HerdingCats tasks, and optional Jira — distinguishing requested, implemented, tested, verified, merged, and deployed work."
+  tags: [weekly-reporter]
+
+spec:
+  role: weekly-reporter
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - weekly-report
+    - activity-analysis
+    - git-history
+  execution:
+    requiredCapabilities:
+      - git
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

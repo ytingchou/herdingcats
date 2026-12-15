@@ -1,0 +1,23 @@
+apiVersion: herdingcats/v1
+kind: BotGroup
+
+metadata:
+  id: engineering-team
+  name: Engineering Team
+  version: 1.0.0
+  description: "Full engineering collaboration: architect coordinates, engineers implement, reviewer and verification stay independent."
+
+spec:
+  coordinator: architect
+  members:
+    - architect
+    - uiux-designer
+    - frontend-engineer
+    - python-engineer
+    - java-engineer
+    - code-reviewer
+    - verification-engineer
+  collaboration:
+    maxConcurrentWorkers: 4
+    maxDelegationDepth: 3
+    maxTaskRetries: 2

@@ -1,0 +1,19 @@
+# Next actions (priority order)
+
+1. Owner: create GitHub repo, push source, paste
+   .github/workflows/build-release.yml, verify dist-v0.1.0 tag appears.
+2. On a machine with Pi installed: `herdingcats pi doctor`, run a real task,
+   confirm RPC prompt/event/usage shapes; fix collectText/collectUsage if
+   needed; record verified Pi version in docs/integration-contracts.md.
+3. Inside a real Herdr pane: `herdingcats herdr doctor/status`, validate
+   workspace/agent commands; then wire interactive worker launch
+   (pane split + agent start pi + extension) and `worker attach`.
+4. Verify pi-herdingcats extension registration against installed Pi; adjust
+   registerTool shape if needed.
+5. SSH: add a real host, `host doctor`, then remote worker lifecycle with
+   lease + reconnect reconciliation.
+6. Registry pinning/rollback; group install; parallel workers with
+   per-Bot concurrency; acceptance-check configuration.
+7. Pi/OpenCode activity adapters for weekly-reporter (discover formats
+   from installed versions first).
+8. Decide on vendoring dependencies (SQLite/Bubble Tea/Cobra) — D1 review.

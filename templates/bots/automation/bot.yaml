@@ -1,0 +1,43 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: automation
+  name: Automation Bot
+  version: 1.0.0
+  description: "Turns natural language into deterministic, timezone-aware schedules and reminders; manages pause/resume, history, and duplicate prevention."
+  tags: [automation]
+
+spec:
+  role: automation
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - scheduling
+    - cron
+    - reminders
+    - workflow-automation
+  execution:
+    requiredCapabilities:
+      - none
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

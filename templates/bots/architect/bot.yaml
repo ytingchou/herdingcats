@@ -1,0 +1,44 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: architect
+  name: Software Architect
+  version: 1.0.0
+  description: "System and application architecture, API/database design, technology selection, ADRs, and engineering task decomposition. Can coordinate engineering Bots."
+  tags: [software-architect]
+
+spec:
+  role: software-architect
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - system-design
+    - api-design
+    - database-design
+    - adr
+    - mermaid
+  execution:
+    requiredCapabilities:
+      - git
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: allow
+    gitPush: ask
+    externalWrite: ask

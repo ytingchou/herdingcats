@@ -1,0 +1,20 @@
+apiVersion: herdingcats/v1
+kind: BotGroup
+
+metadata:
+  id: design-quality-team
+  name: Design and Quality Team
+  version: 1.0.0
+  description: "Design fidelity and quality: UX spec, frontend implementation, independent review and verification."
+
+spec:
+  coordinator: uiux-designer
+  members:
+    - uiux-designer
+    - frontend-engineer
+    - code-reviewer
+    - verification-engineer
+  collaboration:
+    maxConcurrentWorkers: 4
+    maxDelegationDepth: 3
+    maxTaskRetries: 2

@@ -1,0 +1,20 @@
+apiVersion: herdingcats/v1
+kind: BotGroup
+
+metadata:
+  id: project-management-team
+  name: Project Management Team
+  version: 1.0.0
+  description: "Project visibility: Jira analysis, evidence-based weekly reports, scheduled automation, general assistance."
+
+spec:
+  coordinator: jira-pm
+  members:
+    - jira-pm
+    - weekly-reporter
+    - automation
+    - assistant
+  collaboration:
+    maxConcurrentWorkers: 4
+    maxDelegationDepth: 3
+    maxTaskRetries: 2

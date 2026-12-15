@@ -1,0 +1,33 @@
+apiVersion: herdingcats/v1
+kind: Bot
+metadata:
+  id: release-manager
+  name: Release Manager
+  version: 1.0.0
+  description: "Coordinates releases: changelog, version bump, tag checklist, rollback plan."
+spec:
+  role: release-manager
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - release-engineering
+    - changelog
+  execution:
+    requiredCapabilities:
+      - git
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 2
+  workers:
+    maxConcurrency: 1
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

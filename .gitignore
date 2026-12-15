@@ -1,0 +1,6 @@
+dist/
+*.exe
+herdingcats
+.herdingcats/
+state.json*
+audit.jsonl

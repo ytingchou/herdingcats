@@ -1,0 +1,46 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: java-engineer
+  name: Java Backend Engineer
+  version: 1.0.0
+  description: "Java/Spring Boot services, Spring Security/Data, JPA, Maven/Gradle, OpenAPI, transactions, and JUnit integration tests."
+  tags: [java-backend-engineer]
+
+spec:
+  role: java-backend-engineer
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - java
+    - spring-boot
+    - jpa
+    - maven
+    - junit
+  execution:
+    requiredCapabilities:
+      - git
+      - java
+      - maven
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: allow
+    gitPush: ask
+    externalWrite: ask

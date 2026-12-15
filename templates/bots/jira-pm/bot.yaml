@@ -1,0 +1,43 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: jira-pm
+  name: Jira Project Manager
+  version: 1.0.0
+  description: "Jira Data Center backlog, sprint planning, issue refinement, blocker and workload analysis. Read-only by default; writes need preview and approval."
+  tags: [jira-project-manager]
+
+spec:
+  role: jira-project-manager
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - jira
+    - jql
+    - sprint-planning
+    - backlog-refinement
+  execution:
+    requiredCapabilities:
+      - none
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

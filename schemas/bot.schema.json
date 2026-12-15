@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HerdingCats Bot definition (bot.yaml)",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {"const": "herdingcats/v1"},
+    "kind": {"const": "Bot"},
+    "metadata": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$"},
+        "name": {"type": "string"},
+        "version": {"type": "string"},
+        "description": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "spec": {
+      "type": "object",
+      "properties": {
+        "role": {"type": "string"},
+        "runtime": {"type": "object", "properties": {
+          "type": {"const": "pi"},
+          "model": {"type": "string", "description": "inherit or a configured alias; never embed credentials"},
+          "thinking": {"enum": ["off", "low", "medium", "high"]}
+        }},
+        "skills": {"type": "array", "items": {"type": "string"}},
+        "execution": {"type": "object", "properties": {
+          "requiredCapabilities": {"type": "array", "items": {"type": "string"}}
+        }},
+        "collaboration": {"type": "object", "properties": {
+          "enabled": {"type": "boolean"},
+          "maxDelegationDepth": {"type": "integer", "minimum": 0, "maximum": 10}
+        }},
+        "workers": {"type": "object", "properties": {
+          "maxConcurrency": {"type": "integer", "minimum": 1}
+        }},
+        "permissions": {"type": "object", "additionalProperties": {"enum": ["allow", "ask", "deny", "workspace"]}}
+      }
+    }
+  }
+}

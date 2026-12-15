@@ -1,0 +1,22 @@
+apiVersion: herdingcats/v1
+kind: BotGroup
+
+metadata:
+  id: java-fullstack-team
+  name: Java Full-Stack Team
+  version: 1.0.0
+  description: "Java/Spring full-stack delivery from design to verified release."
+
+spec:
+  coordinator: architect
+  members:
+    - architect
+    - uiux-designer
+    - frontend-engineer
+    - java-engineer
+    - verification-engineer
+    - code-reviewer
+  collaboration:
+    maxConcurrentWorkers: 4
+    maxDelegationDepth: 3
+    maxTaskRetries: 2

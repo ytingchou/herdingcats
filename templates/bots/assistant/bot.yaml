@@ -1,0 +1,44 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: assistant
+  name: General Assistant
+  version: 1.0.0
+  description: "ChatGPT-like general conversation, writing, translation, summarization and brainstorming. No project required."
+  tags: [general-assistant]
+
+spec:
+  role: general-assistant
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - writing
+    - translation
+    - summarization
+    - brainstorming
+    - research
+  execution:
+    requiredCapabilities:
+      - none
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: ask
+    gitPush: ask
+    externalWrite: ask

@@ -1,0 +1,20 @@
+# HerdingCats installer (Windows PowerShell). Builds from source if Go is
+# available, otherwise installs prebuilt .\herdingcats-windows-amd64.exe.
+$ErrorActionPreference = "Stop"
+$Dest = if ($env:HERDINGCATS_INSTALL_DIR) { $env:HERDINGCATS_INSTALL_DIR } else { Join-Path $env:USERPROFILE ".herdingcats-bin" }
+New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+$Exe = Join-Path $Dest "herdingcats.exe"
+if (Get-Command go -ErrorAction SilentlyContinue) {
+    Write-Host "Building HerdingCats with $(go version)..."
+    $env:CGO_ENABLED = "0"
+    go build -trimpath -ldflags="-s -w" -o $Exe ./cmd/herdingcats
+} elseif (Test-Path .\herdingcats-windows-amd64.exe) {
+    Copy-Item .\herdingcats-windows-amd64.exe $Exe -Force
+} else {
+    Write-Error "Go not found and no prebuilt herdingcats-windows-amd64.exe present. Install Go, or sync the dist tag."
+    exit 1
+}
+Write-Host "Installed: $Exe"
+if ($env:PATH -notlike "*$Dest*") { Write-Host "Add $Dest to your PATH." }
+& $Exe init
+& $Exe doctor

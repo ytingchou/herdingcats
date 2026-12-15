@@ -1,0 +1,45 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: python-engineer
+  name: Python Backend Engineer
+  version: 1.0.0
+  description: "Python/FastAPI/Flask APIs, Pydantic, SQLAlchemy, async programming, observability, and pytest."
+  tags: [python-backend-engineer]
+
+spec:
+  role: python-backend-engineer
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - python
+    - fastapi
+    - pydantic
+    - sqlalchemy
+    - pytest
+  execution:
+    requiredCapabilities:
+      - git
+      - python
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: allow
+    gitPush: ask
+    externalWrite: ask

@@ -1,0 +1,20 @@
+apiVersion: herdingcats/v1
+kind: BotGroup
+
+metadata:
+  id: data-engineering-team
+  name: Data Engineering Team
+  version: 1.0.0
+  description: "Data pipelines: architecture, Python task code, Airflow orchestration, data-quality verification."
+
+spec:
+  coordinator: architect
+  members:
+    - architect
+    - python-engineer
+    - airflow-engineer
+    - verification-engineer
+  collaboration:
+    maxConcurrentWorkers: 4
+    maxDelegationDepth: 3
+    maxTaskRetries: 2

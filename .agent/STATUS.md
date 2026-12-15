@@ -1,0 +1,61 @@
+# Status — v0.1.0 (2026-12-15)
+
+Classification per spec section 31. Environment: Linux VM, Go 1.27.5,
+Git + SSH present, **Herdr and Pi NOT installed** — live integration is
+unverified by construction, never simulated.
+
+## Fully implemented and tested
+- CLI surface: init/doctor/version/status/tui; bot list/show/create
+  (wizard+flags+from-description)/clone/validate/export/import/remove/
+  install; group list/show/create/chat; chat/run; delegate; message
+  list/send; task list/show/cancel/retry/fork/logs; worker list; host
+  add/list/doctor/remove; registry add/list/search/sync; schedule
+  create/list/pause/resume/run/history + daemon tick; memory
+  add/search/list/export; usage; config show; report weekly; jira
+  doctor/search; herdr/pi doctor. --json where sensible; exit codes 0/1/2.
+- Exactly 12 built-in Bots + 6 Groups embedded, installed by init,
+  substantive SOUL/AGENTS/examples each.
+- Durable store: atomic JSON + .bak recovery + JSONL audit (redacted),
+  task state machine with enforced transitions, idempotent message dedup,
+  schedule duplicate prevention, delegation depth/cycle/fan-out limits.
+- YAML-subset parser + credential-literal rejection; cron parser with
+  timezone-aware next-run (Asia/Taipei default, embedded tzdata).
+- Demo runtime (labeled, deterministic); Pi RPC client and Herdr adapter
+  against fake fixtures; Jira Data Center client against mock server;
+  Git registry local-folder scan/install + lock file; SSH -G parsing and
+  BatchMode probe construction; secret redaction.
+- Docs EN + zh-TW quick starts and 18 topic docs; install.sh/.ps1;
+  cross-compiled windows/linux amd64 binaries with SHA256SUMS.
+
+## Implemented, requires live integration validation
+- Pi RPC against real Pi (prompt field name, event/usage shapes assumed
+  from documented contract; defensive parsing).
+- Herdr control (workspace/agent list/start/prompt) inside a real Herdr
+  pane; interactive worker attach.
+- Pi extension bridge registration API against installed Pi.
+- SSH probe against a real remote host; Git registry clone/pull against a
+  real remote (local folder path is tested).
+- Jira against a real Data Center instance (mock-tested only).
+- GitHub Actions workflow (prepared locally, not yet run).
+
+## Partially implemented
+- TUI: line-command dashboard, not full Bubble Tea UI (stdlib constraint).
+- Bot creation from description: local template generation, not Pi-assisted.
+- Group install from registry: manual copy + per-bot install.
+- Weekly report: HerdingCats tasks + Git evidence; Pi/OpenCode activity
+  adapters not yet (formats must be discovered from installed versions).
+- Memory: token search, no FTS5/embeddings; context handoff policy
+  documented, checkpoint tool exists, automation not wired.
+- Registry: no tag/SHA pinning, rollback, or version compare yet.
+- Acceptance verification: non-empty result + evidence preservation;
+  configurable acceptance checks are next.
+- Remote execution: host management/probe only; remote worker lifecycle
+  and reconnect reconciliation not yet.
+- First-run wizard: init + doctor guidance, not a full interactive wizard.
+
+## Not implemented
+- SQLite storage (JSON store by decision D1), full Bubble Tea TUI,
+  parallel worker pool/concurrency enforcement, Git worktree task
+  lifecycle wiring (helper exists), Jira writes, artifact manager UI,
+  web dashboard, OS service installation for daemon, sandbox isolation
+  (not claimed), provider capability discovery beyond Pi detection.

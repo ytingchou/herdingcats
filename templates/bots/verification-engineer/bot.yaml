@@ -1,0 +1,43 @@
+apiVersion: herdingcats/v1
+kind: Bot
+
+metadata:
+  id: verification-engineer
+  name: Verification Engineer
+  version: 1.0.0
+  description: "Independent acceptance verification: test planning, unit/integration/e2e tests, contract and UI validation, failure reproduction, and evidence-based reporting."
+  tags: [verification-engineer]
+
+spec:
+  role: verification-engineer
+  runtime:
+    type: pi
+    model: inherit
+    thinking: medium
+  instructions:
+    soul: SOUL.md
+    rules: AGENTS.md
+  skills:
+    - test-planning
+    - acceptance-testing
+    - e2e
+    - contract-testing
+  execution:
+    requiredCapabilities:
+      - git
+  memory:
+    enabled: true
+    scope: project
+  workspace:
+    strategy: git-worktree
+  collaboration:
+    enabled: true
+    maxDelegationDepth: 3
+  workers:
+    maxConcurrency: 2
+  permissions:
+    read: allow
+    write: workspace
+    gitCommit: allow
+    gitPush: ask
+    externalWrite: ask
