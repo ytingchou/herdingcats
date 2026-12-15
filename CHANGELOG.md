@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — Context management + Goal Mode
+
+- 🧠 Anti-Dumb-Zone context management: per bot+project conversation
+  segments with a plain-zh usage meter in the chat header (Pi-reported
+  usage when available, otherwise a labeled estimate; window from
+  `pi --list-models` cache or configurable default). Thresholds:
+  40% trim tool outputs, 60% checkpoint summary (decisions/files/open
+  questions/next steps), 70% rotate to a new segment with handoff
+  injected — user always talks to the same Bot, small notice +
+  viewable handoff. Manual 整理記憶/開新段落/暫時對話 (no memory write).
+  Five labeled memory layers (working/personal/project/team/skill);
+  personal never shared by default, project shared across Bots, team
+  via opt-in TEAM.md. CLI `context show|compact|rotate|handoff`.
+- 🎯 Goal Mode (web 🎯 tab + CLI `goal`): state an outcome -> editable
+  acceptance criteria + subtask plan, checkpoints per subtask,
+  budget/time limits (needs-you when exceeded), no-progress notice,
+  alternate-Bot retry once, per-criterion evidence gates
+  (command/diff/manual/result — never faked), pause/resume across
+  restart, final ✅/❌ verification report with evidence.
+
 ## Unreleased — Team collaboration （共享任務板＋平行分工）
 
 - 👥 Group chat room (web 團隊協作 tab + CLI `team`): pick a Group or

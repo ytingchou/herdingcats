@@ -41,7 +41,7 @@ var boolFlags = map[string]bool{
 	"use-pi-default": true, "refresh": true,
 	"code": true, "all-custom": true, "create": true, "update": true, "stream": true, "no-stream": true,
 	"no-worktree": true, "no-project": true, "enable": true, "current": true, "pin": true, "include-memory": true,
-	"suffix": true, "automation": true, "plan": true, "async": true, "confirm-budget": true,
+	"suffix": true, "automation": true, "plan": true, "async": true, "confirm-budget": true, "temporary": true, "run": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -96,6 +96,10 @@ Bots:
   look | briefing                             今日建議（主動巡視，只看不動）
   look approve|dismiss|snooze <id>            就這樣做/忽略/稍後
   skill list|show|teach <task>|run <id>|share <id>  教一次就會的技能
+  context show|compact|rotate|handoff <bot>   對話記憶儀表/整理/開新段落/交接摘要
+  chat <bot> "..." --temporary                暫時對話（不寫入記憶）
+  goal new "<成果>" [--bot X] [--group Y] [--budget-tokens N] [--time-limit 分鐘] [--run]
+  goal list|show|run|pause|resume|cancel|confirm|report <id>  目標模式（驗收+證據）
   group share <id> [--out file] [--code] [--yes] | group restore-backup <id>
   chat <bot> [message] [--stream]  Direct conversation, replies stream live on a tty
   run <bot> "<task>" [--stream]    Run one task headlessly (live deltas with --stream)
@@ -335,6 +339,10 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdHerdr(args)
 	case "pi":
 		return a.cmdPi(args)
+	case "goal":
+		return a.cmdGoal(args)
+	case "context":
+		return a.cmdContext(args)
 	}
 	return usageErr("unknown command %q", cmd)
 }
@@ -411,6 +419,8 @@ type execOptions struct {
 	projectID         string // explicit project; empty = current when useCurrentProject
 	useCurrentProject bool
 	noWorktree        bool // opt out of project git worktree default
+	temporary         bool // 暫時對話: no memory/session write
+	goalID            string
 }
 
 // runRuntime executes one Bot objective via Pi RPC (cwd = worktree when set)
@@ -492,6 +502,7 @@ func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID stri
 		CreatedAt: now, UpdatedAt: now, Model: bot.Model,
 		Source: opts.source, RaceID: opts.raceID,
 		EvidenceCmd: opts.evidenceCmd, EvidenceWaiver: opts.waiveEvidence, Route: opts.route,
+		Temporary: opts.temporary, GoalID: opts.goalID,
 	}
 	if proj != nil {
 		t.ProjectID, t.ProjectName = proj.ID, proj.Name
@@ -576,7 +587,10 @@ func (a *app) applyResult(bot *Bot, t *Task, w *Worker, result string, usage *Us
 		a.syncInbox()
 	}
 	a.store.Audit("task.complete", fmt.Sprintf("%s bot=%s status=%s", t.ID, bot.ID, t.Status))
-	a.onTaskCompleted(bot, t) // Bot 養成：萃取候選記憶（預設待確認）
+	a.recordContextTurn(bot, t, result, usage) // context 管理：用量/門檻/交接
+	if !t.Temporary && func() bool { s := a.activeSession(bot.ID, t.ProjectID); return s == nil || !s.Temporary }() {
+		a.onTaskCompleted(bot, t) // Bot 養成：萃取候選記憶（預設待確認）
+	}
 	a.store.Save()
 	return nil
 }
@@ -647,6 +661,11 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 	}
 	started := time.Now()
 	objective := t.Objective
+	if !t.Temporary {
+		if hp := a.handoffPrefix(bot.ID, t.ProjectID); hp != "" {
+			objective = hp + "\n## 任務\n\n" + objective
+		}
+	}
 	if mc := memoryContext(bot, objective); mc != "" {
 		objective = mc + "\n## 任務\n\n" + objective
 	}
@@ -757,7 +776,7 @@ func (a *app) cmdRun(args []string) error {
 	}
 	sink, stopStream := a.cliStream(flags)
 	t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, flags["group"],
-		execOptions{forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true", repo: flags["repo"], source: "run", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink, projectID: flags["project"], useCurrentProject: flags["no-project"] != "true", noWorktree: flags["no-worktree"] == "true"})
+		execOptions{forceDemo: flags["demo"] == "true", worktree: flags["worktree"] == "true", repo: flags["repo"], source: "run", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink, projectID: flags["project"], useCurrentProject: flags["no-project"] != "true", noWorktree: flags["no-worktree"] == "true", temporary: flags["temporary"] == "true"})
 	stopStream()
 	if a.json {
 		a.printJSON(t)
@@ -794,7 +813,7 @@ func (a *app) cmdChat(args []string) error {
 	}
 	if len(pos) >= 2 {
 		sink, stopStream := a.cliStream(flags)
-		t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink, projectID: flags["project"], useCurrentProject: flags["no-project"] != "true", noWorktree: flags["no-worktree"] == "true"})
+		t, err := a.executeTaskOpts(bot, strings.Join(pos[1:], " "), nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink, projectID: flags["project"], useCurrentProject: flags["no-project"] != "true", noWorktree: flags["no-worktree"] == "true", temporary: flags["temporary"] == "true"})
 		stopStream()
 		if a.json {
 			a.printJSON(t)
@@ -834,7 +853,7 @@ func (a *app) cmdChat(args []string) error {
 		}
 		sink, stopStream := a.cliStream(flags)
 		fmt.Fprintf(a.out, "%s> ", bot.ID)
-		t, err := a.executeTaskOpts(bot, line, nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink, projectID: flags["project"], useCurrentProject: flags["no-project"] != "true", noWorktree: flags["no-worktree"] == "true"})
+		t, err := a.executeTaskOpts(bot, line, nil, "", execOptions{forceDemo: flags["demo"] == "true", source: "chat", evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]), route: flags["route"], sink: sink, projectID: flags["project"], useCurrentProject: flags["no-project"] != "true", noWorktree: flags["no-worktree"] == "true", temporary: flags["temporary"] == "true"})
 		stopStream()
 		if err != nil {
 			a.printf("error: %v", err)

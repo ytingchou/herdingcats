@@ -5,6 +5,17 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Context management + Goal Mode: per bot+project segments, chat-header
+  meter (Pi usage or labeled estimate, window from pi --list-models cache
+  or configurable), 40/60/70 thresholds (trim/checkpoint/rotate+handoff
+  injection), manual compact/rotate/temporary, five memory layers
+  (personal never shared, project shared, team TEAM.md opt-in), session
+  resume mapping + interrupted notices. Goal Mode web+CLI: criteria
+  draft/edit, subtask plan, checkpoints, budget/time needs-you,
+  no-progress notice, alternate-Bot retry once, evidence gates
+  (command/diff/manual/result, never faked), pause/resume across
+  restart, criterion-by-criterion report. 92 tests pass; real Pi usage
+  fields + Windows web UI live-unverified.
 - Team collaboration: web 團隊協作 room + CLI `team run/board/list/
   pause/resume/cancel/say/reassign`; rule-based DAG decomposition onto a
   shared task board, bounded parallel execution, dependency handoffs

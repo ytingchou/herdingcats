@@ -97,3 +97,8 @@ More: [docs/for-colleagues.md](docs/for-colleagues.md) · [繁體中文](QUICKST
 - Home shows 今日建議 (daily suggestions): Bots look around read-only and propose; nothing runs until you approve.
 - After a task, tap 👍/👎 or 🎓 存成技能 (save as skill) to reuse the approach.
 - Each Bot card has 🧠 個性與記憶 (personality & memory): view/edit what it remembers.
+
+## 🎯 Goal Mode & conversation memory
+
+- Long chats are managed automatically (meter in chat header, handoff summaries, segment rotation) — you always talk to the same Bot.
+- Big outcomes: 🎯 Goals tab — state the result, confirm criteria/plan, Bots work to an evidence-backed acceptance report. See docs/context-goal.zh-TW.md

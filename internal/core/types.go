@@ -96,6 +96,8 @@ type Task struct {
 	NeedsApproval   bool           `json:"needs_approval,omitempty"`
 	Approved        bool           `json:"approved,omitempty"`
 	TrustVerdict    string         `json:"trust_verdict,omitempty"`
+	Temporary       bool           `json:"temporary,omitempty"` // 暫時對話: no memory/session write
+	GoalID          string         `json:"goal_id,omitempty"`
 	BudgetNote      string         `json:"budget_note,omitempty"`
 	CreatedAt       time.Time      `json:"created_at"`
 	UpdatedAt       time.Time      `json:"updated_at"`
@@ -238,6 +240,113 @@ type State struct {
 	LearnedSkills    []*LearnedSkill      `json:"learned_skills,omitempty"`
 	Growth           *GrowthSettings      `json:"growth,omitempty"`
 	TeamRuns         []*TeamRun           `json:"team_runs,omitempty"` // group collaboration boards
+	Sessions         []*BotSession        `json:"sessions,omitempty"`  // per bot+project conversation segments
+	ContextCheckpts  []*ContextCheckpoint `json:"context_checkpoints,omitempty"`
+	ContextSettings  *ContextSettings     `json:"context_settings,omitempty"`
+	Goals            []*Goal              `json:"goals,omitempty"` // Goal Mode long-running outcomes
+}
+
+// ContextSettings tunes anti-Dumb-Zone thresholds (percent of window).
+type ContextSettings struct {
+	WindowTokens  int64 `json:"window_tokens,omitempty"`  // 0 = auto (pi --list-models) or 200k default
+	TrimPct       int   `json:"trim_pct,omitempty"`       // default 40
+	CheckpointPct int   `json:"checkpoint_pct,omitempty"` // default 60
+	RotatePct     int   `json:"rotate_pct,omitempty"`     // default 70
+}
+
+// SessionTurn is one stored conversation turn (working memory layer).
+type SessionTurn struct {
+	Role       string    `json:"role"` // user|assistant|summary
+	Text       string    `json:"text"`
+	ToolOutput string    `json:"tool_output,omitempty"`
+	Tokens     int64     `json:"tokens,omitempty"` // estimate unless Source=pi on session
+	TaskID     string    `json:"task_id,omitempty"`
+	Trimmed    bool      `json:"trimmed,omitempty"`
+	At         time.Time `json:"at"`
+}
+
+// BotSession is one conversation segment for a bot (+project). Rotation
+// starts a new segment with a handoff summary; the user keeps talking to
+// the same Bot. PiSessionName maps to the Pi --name used at launch.
+type BotSession struct {
+	ID             string        `json:"id"`
+	BotID          string        `json:"bot_id"`
+	ProjectID      string        `json:"project_id,omitempty"`
+	Segment        int           `json:"segment"`
+	PiSessionName  string        `json:"pi_session_name,omitempty"`
+	Status         string        `json:"status"`              // active|rotated|interrupted|temporary
+	Temporary      bool          `json:"temporary,omitempty"` // 暫時對話: no memory write
+	Turns          []SessionTurn `json:"turns,omitempty"`
+	UsedTokens     int64         `json:"used_tokens,omitempty"`
+	WindowTokens   int64         `json:"window_tokens,omitempty"`
+	UsageSource    string        `json:"usage_source,omitempty"` // pi|estimate
+	CheckpointID   string        `json:"checkpoint_id,omitempty"`
+	HandoffSummary string        `json:"handoff_summary,omitempty"`
+	HandoffPending bool          `json:"handoff_pending,omitempty"` // inject on next run
+	LastNotice     string        `json:"last_notice,omitempty"`
+	CreatedAt      time.Time     `json:"created_at"`
+	UpdatedAt      time.Time     `json:"updated_at"`
+}
+
+// ContextCheckpoint is an auto/manual summary: decisions, files, open
+// questions, next steps. Viewable by the user （交接摘要）.
+type ContextCheckpoint struct {
+	ID        string    `json:"id"`
+	SessionID string    `json:"session_id"`
+	BotID     string    `json:"bot_id"`
+	ProjectID string    `json:"project_id,omitempty"`
+	Reason    string    `json:"reason"` // threshold|manual|rotate|goal
+	Summary   string    `json:"summary"`
+	UsedPct   int       `json:"used_pct,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// Goal is a long-running outcome with acceptance criteria (Goal Mode).
+type Goal struct {
+	ID           string           `json:"id"`
+	Title        string           `json:"title"`
+	Outcome      string           `json:"outcome"`
+	BotID        string           `json:"bot_id,omitempty"`
+	GroupID      string           `json:"group_id,omitempty"`
+	ProjectID    string           `json:"project_id,omitempty"`
+	Status       string           `json:"status"` // draft|running|paused|needs-you|completed|failed|cancelled
+	Criteria     []GoalCriterion  `json:"criteria,omitempty"`
+	Subtasks     []GoalSubtask    `json:"subtasks,omitempty"`
+	Checkpoints  []GoalCheckpoint `json:"checkpoints,omitempty"`
+	BudgetTokens int64            `json:"budget_tokens,omitempty"`
+	TokensUsed   int64            `json:"tokens_used,omitempty"`
+	TokensSource string           `json:"tokens_source,omitempty"` // pi|estimate
+	TimeLimitMin int              `json:"time_limit_min,omitempty"`
+	Report       string           `json:"report,omitempty"`
+	Note         string           `json:"note,omitempty"`
+	StartedAt    time.Time        `json:"started_at,omitempty"`
+	CreatedAt    time.Time        `json:"created_at"`
+	UpdatedAt    time.Time        `json:"updated_at"`
+}
+
+type GoalCriterion struct {
+	ID           string `json:"id"`
+	Text         string `json:"text"`
+	EvidenceKind string `json:"evidence_kind"` // command|diff|manual|result
+	EvidenceCmd  string `json:"evidence_cmd,omitempty"`
+	Status       string `json:"status"` // pending|passed|failed|needs-confirm
+	Evidence     string `json:"evidence,omitempty"`
+}
+
+type GoalSubtask struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	BotID    string `json:"bot_id"`
+	TaskID   string `json:"task_id,omitempty"`
+	Status   string `json:"status"` // pending|running|completed|failed|skipped
+	Attempts int    `json:"attempts,omitempty"`
+	Result   string `json:"result,omitempty"`
+}
+
+type GoalCheckpoint struct {
+	At        time.Time `json:"at"`
+	SubtaskID string    `json:"subtask_id,omitempty"`
+	Note      string    `json:"note"`
 }
 
 // GrowthSettings: Bot 養成 preferences (memory auto-save, look-around cadence).

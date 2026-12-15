@@ -105,6 +105,8 @@ func (a *app) cmdOpen(args []string) error {
 	}
 	url := fmt.Sprintf("http://%s:%d/?token=%s", displayHost, actualPort, token)
 	a.markInterruptedJobs()
+	a.markInterruptedGoals()
+	a.markInterruptedSessions()
 	a.startTriggerLoop() // triggers run while web UI is open
 	ws := &webServer{app: a, token: token}
 	srv := &http.Server{Handler: ws.handler(), ReadHeaderTimeout: 10 * time.Second}
@@ -198,6 +200,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(path, "bot-wizard/") {
 		ws.wizardAPI(w, r, path)
+		return
+	}
+	if strings.HasPrefix(path, "context/") || path == "goals" || strings.HasPrefix(path, "goals/") {
+		ws.contextGoalAPI(w, r, path)
 		return
 	}
 	if strings.HasPrefix(path, "growth/") || path == "skills" || strings.HasPrefix(path, "skills/") ||

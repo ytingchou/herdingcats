@@ -109,6 +109,7 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button id="tab-home" class="on" onclick="show('home')">🏠 首頁</button>
 <button id="tab-chat" onclick="show('chat')">💬 對話</button>
 <button id="tab-team" onclick="show('team')">👥 團隊協作</button>
+<button id="tab-goals" onclick="show('goals')">🎯 目標</button>
 <button id="tab-inbox" onclick="show('inbox')">🔔 需要你</button>
 <button id="tab-tasks" onclick="show('tasks')">📋 任務</button>
 <button id="tab-projects" onclick="show('projects')">📁 專案</button>
@@ -174,6 +175,13 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 </section>
 <section id="view-chat" style="display:none">
 <h2 id="chatTitle">對話</h2>
+<div class="item" id="ctxBar" style="display:none"><div id="ctxMeter">🧠 對話記憶載入中…</div>
+<div class="row"><button class="secondary" onclick="ctxAct('compact')">🧹 整理記憶</button>
+<button class="secondary" onclick="ctxAct('rotate')">🌱 開新段落</button>
+<button class="secondary" onclick="ctxAct('temporary')">🕶️ 暫時對話</button>
+<button class="secondary" onclick="ctxAct('handoff')">📜 看交接摘要</button></div>
+<div class="hint">對話太長 Bot 會變笨：系統會自動清理、整理交接摘要、必要時開新段落，你永遠跟同一位 Bot 聊，不用重新交代。</div>
+<div id="ctxResult"></div></div>
 <div id="messages"></div>
 <div class="progress" id="progress"></div><div id="jobBar"></div><div id="stuckArea"></div>
 <div class="askbox">
@@ -182,6 +190,15 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button onclick="sendChat()">送出 ➤</button>
 </div>
 </section>
+<section id="view-goals" style="display:none"><h2>🎯 目標模式：交代成果，Bot 自己做到驗收</h2>
+<div class="hint">說清楚想要的成果就好。Bot 會先列驗收條件和子任務計畫給你確認，執行中只在需要你決定或超過預算時才找你；完成後逐項附證據驗收。</div>
+<div class="item"><label>想要的成果</label>
+<textarea id="goalOutcome" placeholder="例如：在這個 Repo 建立登入功能，完成前後端整合、單元測試及 API 文件"></textarea>
+<div class="row"><input type="text" id="goalBudget" placeholder="Token 預算（選填，例如 500000）" style="flex:1">
+<input type="text" id="goalTime" placeholder="時間上限分鐘（選填）" style="flex:1"></div>
+<button class="green" onclick="createGoal()">🎯 建立目標草稿</button>
+<div id="goalResult"></div></div>
+<div id="goalList"></div></section>
 <section id="view-inbox" style="display:none"><h2>🔔 需要你決定的事</h2><div id="inboxList"></div></section>
 <section id="view-tasks" style="display:none"><h2>📋 任務</h2><div id="taskList"></div><div id="taskDetail"></div></section>
 
@@ -319,10 +336,10 @@ var currentBot='',currentGroup='',attachments=[],botsCache=[];
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':token,'Content-Type':'application/json'},opts.headers||{});
  return fetch('/api/'+path,opts).then(function(r){return r.json()})}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function show(v){['home','chat','team','inbox','tasks','projects','triggers','settings'].forEach(function(x){
+function show(v){['home','chat','team','goals','inbox','tasks','projects','triggers','settings'].forEach(function(x){
  document.getElementById('view-'+x).style.display=(x===v?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
- if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='settings'){loadSetup();loadPatience()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 function loadHealth(){api('health').then(function(h){var el=document.getElementById('health');
  if(h.inbox_open>0){el.className='need';el.textContent='🔔 有 '+h.inbox_open+' 件事需要你，點「需要你」看'}
@@ -339,7 +356,7 @@ function loadBots(){api('bots').then(function(bots){botsCache=bots;
   return '<div class="card"><div class="emoji">👥</div><div class="name">'+esc(g.name)+'</div><div class="job">'+esc((g.members||[]).join('、'))+'</div>'+
   '<div class="row"><button onclick="openGroup(\''+g.id+'\',\''+esc(g.name)+'\')">💬 群聊</button>'+
   '<button class="secondary" onclick="shareBots([],\''+g.id+'\')">📤 分享群組</button></div></div>'}).join('')})}
-function openChat(id,name){currentBot=id;currentGroup='';document.getElementById('chatTitle').textContent='💬 '+name;show('chat');document.getElementById('chatText').focus()}
+function openChat(id,name){currentBot=id;currentGroup='';document.getElementById('chatTitle').textContent='💬 '+name;show('chat');loadContext();document.getElementById('chatText').focus()}
 function openGroup(id,name){currentGroup=id;currentBot='';document.getElementById('chatTitle').textContent='👥 '+name;show('chat');document.getElementById('chatText').focus()}
 function addBubble(text,who){var d=document.createElement('div');d.className='bubble '+who;d.textContent=text;
  document.getElementById('messages').appendChild(d);d.scrollIntoView()}
@@ -1133,6 +1150,37 @@ function sendTeamSay(){var el=document.getElementById('teamSay');var t=el.value.
 loadHealth();loadBots();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadHome();
 setInterval(loadHealth,15000);
 setInterval(function(){if(document.getElementById('view-home').style.display!=='none')loadHome()},5000);
+
+function loadContext(){var bar=document.getElementById('ctxBar');if(!currentBot){bar.style.display='none';return}
+ api('context/'+currentBot).then(function(st){bar.style.display='block';
+  document.getElementById('ctxMeter').innerHTML='🧠 對話記憶：第 '+st.segment+' 段 · '+st.turns+' 輪 · 約 '+st.used_tokens+' / '+st.window_tokens+' tokens（'+st.pct+'%，'+esc(st.health)+'，'+esc(st.usage_label)+'）'+(st.temporary?' · 🕶️ 暫時對話中（不寫入記憶）':'')+(st.notice?'<br>💡 '+esc(st.notice):'')})}
+function ctxAct(act){if(!currentBot)return;
+ api('context/'+currentBot+'/'+act,{method:'POST',body:'{}'}).then(function(r){
+  var el=document.getElementById('ctxResult');
+  el.innerHTML='<div class="hint">'+esc(r.message||'完成')+'</div>'+(r.summary?'<pre style="white-space:pre-wrap">'+esc(r.summary)+'</pre>':'');
+  loadContext()})}
+function createGoal(){var outcome=document.getElementById('goalOutcome').value.trim();if(!outcome){toast('先描述想要的成果');return}
+ var body={outcome:outcome,bot:currentBot||'',budget_tokens:parseInt(document.getElementById('goalBudget').value)||0,time_limit_min:parseInt(document.getElementById('goalTime').value)||0};
+ api('goals',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  document.getElementById('goalResult').innerHTML=r.error?esc(r.error):'✅ '+esc(r.message);loadGoals()})}
+var goalStatus={draft:'📝 草稿',running:'⚙️ 執行中',paused:'⏸️ 暫停','needs-you':'🔔 需要你決定',completed:'✅ 完成',failed:'❌ 未通過',cancelled:'🛑 已取消'};
+function loadGoals(){api('goals').then(function(goals){var el=document.getElementById('goalList');
+ if(!goals||!goals.length){el.innerHTML='<div class="item">還沒有目標，在上面交代第一個成果吧。</div>';return}
+ el.innerHTML=goals.slice().reverse().map(function(g){
+  var crit=(g.criteria||[]).map(function(c){var icon=c.status==='passed'?'✅':(c.status==='failed'?'❌':(c.status==='needs-confirm'?'🔔':'⏳'));
+   return '<div>'+icon+' '+esc(c.text)+(c.status==='needs-confirm'?' <button class="green" onclick="goalConfirm(\\''+g.id+'\\',\\''+c.id+'\\')">確認通過</button>':'')+'</div>'}).join('');
+  var subs=(g.subtasks||[]).map(function(st){var icon=st.status==='completed'?'✅':(st.status==='running'?'🔵':(st.status==='failed'?'❌':'⏳'));
+   return '<div>'+icon+' '+esc(st.title)+'（'+esc(st.bot_id)+'）</div>'}).join('');
+  return '<div class="item"><b>'+(goalStatus[g.status]||g.status)+' '+esc(g.title)+'</b>'+
+   '<div class="hint">約 '+g.tokens_used+' tokens（'+esc(g.tokens_source||'估算')+'）'+(g.note?' · 💡 '+esc(g.note):'')+'</div>'+
+   '<div><b>子任務</b>'+subs+'</div><div><b>驗收條件</b>'+crit+'</div>'+
+   '<div class="row"><button class="green" onclick="goalAct(\\''+g.id+'\\',\\'run\\')">▶️ 開始/續跑</button>'+
+   '<button class="secondary" onclick="goalAct(\\''+g.id+'\\',\\'pause\\')">⏸️ 暫停</button>'+
+   '<button class="secondary" onclick="goalAct(\\''+g.id+'\\',\\'cancel\\')">🛑 取消</button></div></div>'}).join('')})}
+function goalAct(id,act){api('goals/'+id+'/'+act,{method:'POST',body:'{}'}).then(function(r){
+ toast(r.message||r.error||'完成');loadGoals();
+ if(act==='run'){var n=0;var iv=setInterval(function(){loadGoals();if(++n>40)clearInterval(iv)},3000)}})}
+function goalConfirm(id,cid){api('goals/'+id+'/confirm/'+cid,{method:'POST',body:'{}'}).then(function(){loadGoals();loadHealth()})}
 </script>
 </body>
 </html>

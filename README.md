@@ -134,6 +134,7 @@ delegate work to another Bot without you copy-pasting between terminals.
 - **Project binding + triggers** — bind a folder, Bots work there (worktree default); file/Jira/git/schedule/webhook auto-dispatch with cooldown/caps/dry-run
 - **Streaming replies + stuck detection** — web chat streams word by
 - **Bot growth** — visible/editable Bot memory (SOUL.md/MEMORY.md) learned from tasks + feedback with your confirmation, daily read-only look-around 今日建議 suggestions, and teach-once skills distilled from successful tasks (see docs/bot-growth.zh-TW.md)
+- **Context management + Goal Mode** — long chats auto-trim, checkpoint (decisions/files/questions/next steps), and rotate segments with handoff so Bots don't get dumb; five labeled memory layers; state an outcome and Bots work to acceptance criteria with budgets, checkpoints, and an evidence report (see docs/context-goal.zh-TW.md)
   word (SSE) with plain-language tool progress, elapsed timer, stop
   button, and reload reattach; a quiet Bot triggers a stuck banner with
   one-click keep-waiting / nudge (Pi steer) / switch Bot with context /

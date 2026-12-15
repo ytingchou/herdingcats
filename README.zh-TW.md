@@ -95,6 +95,7 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 - **串流回覆 + 卡住偵測** — 網頁對話逐字串流（SSE）、白話工具進度
 - **團隊協作** — 給一群 Bot 一個目標，協調者拆成共享任務板：獨立任務平行、相依任務等交接（摘要＋成果＋證據），隨時 @Bot 插話、暫停、改派，預算/重複/檔案衝突都有上限把關，詳見 [docs/team-collaboration.zh-TW.md](docs/team-collaboration.zh-TW.md)
 - **Bot 養成** — 個性與記憶看得見改得動、任務後自動學（待你確認）、每日主動巡視給「今日建議」（只看不動）、成功任務一鍵存成技能重複用，詳見 [docs/bot-growth.zh-TW.md](docs/bot-growth.zh-TW.md)
+- **Context 管理＋Goal Mode** — 對話太長自動清理/交接摘要/開新段落（防變笨，你永遠跟同一位 Bot 聊）、五層記憶標籤；交代成果 Bot 自己做到驗收（條件/子任務/預算/證據報告），詳見 [docs/context-goal.zh-TW.md](docs/context-goal.zh-TW.md)
   （正在讀檔案/跑指令…）、計時、中止按鈕、重整接回；Bot 太久沒消息
   跳提醒，一鍵繼續等/輕推（Pi steer）/換 Bot 接手（帶上下文）/
   快速模型重跑/中止，永不自動殺掉。耐心程度可調
