@@ -610,6 +610,10 @@ function followJob(job,prefixText){
    else if(ev.label&&ev.label.indexOf('需要你')>=0)setProgress('🔔 需要你核准（看「需要你」）');
    else setProgress(ev.type==='error'?'❌ 出錯了':'✅ 完成');
    api('jobs/'+job.id).then(function(r){
+    /* Same non-streaming fallback as the cat panel: no text events means
+       an empty bubble unless we fill it from the job's partial_text. */
+    if(r.job&&r.job.partial_text&&(!bubble.textContent||bubble.textContent===(prefixText||'')))
+     bubble.textContent=(prefixText||'')+r.job.partial_text;
     if(r.job&&r.job.mentions)addBubble('已自動交棒給 '+r.job.mentions+' 位 Bot。','bot');
     if(r.job&&(r.job.status==='interrupted'||r.job.status==='error')){
      document.getElementById('stuckArea').innerHTML='<div class="stuck"><b>這個工作沒有完成。</b><div>'+
@@ -1605,10 +1609,19 @@ function catAsk(text){if(catBusy)return;catBubble(text,'me');catBusy=true;
    if(ev.type==='text'){typing.textContent+=ev.text;document.getElementById('catMsgs').scrollTop=1e9}
    else if(ev.type==='done'||ev.type==='error'){es.close();catBusy=false;
     if(ev.type==='error')typing.textContent+='\n❌ '+(ev.text||'出錯了喵');
-    if(!typing.textContent)typing.textContent='喵，完成了！還有問題嗎？';
+    if(ev.label&&ev.label.indexOf('需要你')>=0)typing.textContent+='\n🔔 這件事需要你核准，到「需要你」頁面看一下喵。';
+    /* Non-streaming providers deliver the whole answer at the end with no
+       text events; the done event carries no text, so fetch the job's
+       partial_text instead of dropping the answer. */
+    if(!typing.textContent){typing.textContent='🐱 整理回答中…';
+     api('jobs/'+r.job.id).then(function(jr){
+      typing.textContent=(jr.job&&jr.job.partial_text)||'喵，完成了！還有問題嗎？';
+      document.getElementById('catMsgs').scrollTop=1e9})
+     .catch(function(){typing.textContent='喵，完成了！還有問題嗎？'})}
     document.getElementById('catMsgs').scrollTop=1e9}}
   ['text','done','error'].forEach(function(t){es.addEventListener(t,onEv)});
-  es.onerror=function(){};
+  es.onerror=function(){if(es.readyState===2&&catBusy){catBusy=false;
+   typing.textContent+='\n喵嗚，連線中斷了，重新整理頁面或再問我一次喵。'}};
  }).catch(function(){typing.textContent='喵嗚，連線出問題，請確認 HerdingCats 視窗還開著。';catBusy=false})}
 document.getElementById('catInput').addEventListener('keydown',function(e){
  if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();catSend()}});

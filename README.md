@@ -63,7 +63,7 @@ HerdingCats lets every software engineer create, manage, share, and
 orchestrate their own persistent AI Bot team: an architect that delegates
 to frontend / Python / Java engineers, an independent code reviewer, a
 verification engineer, a Jira project manager, a weekly reporter, an
-automation bot — **16 built-in Bots and 6 Bot Groups out of the box**,
+automation bot — **17 built-in Bots and 6 Bot Groups out of the box**,
 all defined as plain files (`bot.yaml` + `SOUL.md` + `AGENTS.md`) and
 shareable through ordinary Git repositories.
 
@@ -74,7 +74,7 @@ delegate work to another Bot without you copy-pasting between terminals.
 ## Features
 
 ### 🤖 Bots & Bot Groups
-- **16 built-in Bots** — chief of staff （統籌 single entry), assistant, architect, UI/UX designer, frontend /
+- **17 built-in Bots** — chief of staff （統籌 single entry), assistant, architect, UI/UX designer, frontend /
   Python / Java / Airflow engineers, Jira PM, weekly reporter, code
   reviewer, verification engineer, automation (see [table](#built-in-bots))
 - **6 built-in Bot Groups** — engineering, Python/Java full-stack, data

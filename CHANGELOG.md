@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.2 — cat helper fixes
+
+- FAQ keyword matching: ASCII word boundaries, narrowed broad terms
+  so real questions reach the AI instead of canned answers.
+- Non-streaming answers no longer vanish in help/chat panels;
+  approval-needed state reported honestly; busy flag always clears.
+
 ## v0.6.1 — cat helper + agent skill — cat helper + agent skill
 
 - New built-in Bot #17 `cat-helper` （貓咪小幫手）: lively zh-TW product

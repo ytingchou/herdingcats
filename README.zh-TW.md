@@ -58,7 +58,7 @@ herdingcats ask "修這個 bug"   # 終端機也可以，自動派工
 HerdingCats 讓每位工程師建立、管理、分享與協調自己的持久 AI Bot 團隊：
 會把工作委派給前端／Python／Java 工程師的架構師、獨立的 code reviewer、
 驗證工程師、Jira 專案經理、週報 Bot、自動化 Bot、統籌、事故醫生、
-會議助理、PR Reviewer — **內建 16 個 Bot 與
+會議助理、PR Reviewer — **內建 17 個 Bot 與
 6 個 Bot 群組**，全部以純檔案定義（`bot.yaml` + `SOUL.md` + `AGENTS.md`），
 可透過一般 Git repo 分享。
 
@@ -68,7 +68,7 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 ## 主要功能
 
 ### 🤖 Bot 與 Bot 群組
-- **16 個內建 Bot** — 統籌 Chief of Staff、通用助理、架構師、UI/UX 設計師、
+- **17 個內建 Bot** — 統籌 Chief of Staff、通用助理、架構師、UI/UX 設計師、
   前端／Python／Java／Airflow 工程師、Jira PM、週報、code reviewer、
   驗證工程師、自動化、事故醫生、會議助理、PR Reviewer（見[下表](#內建-bot)）
 - **6 個內建 Bot 群組** — 工程團隊、Python/Java 全端、資料工程、
@@ -227,7 +227,7 @@ git clone https://github.com/ytingchou/herdingcats.git
 cd herdingcats
 ./install.sh              # Windows: .\install.ps1
 
-herdingcats init          # 安裝 16 個 Bot + 6 個群組到 ~/.herdingcats
+herdingcats init          # 安裝 17 個 Bot + 6 個群組到 ~/.herdingcats
 herdingcats doctor        # 檢查 Git / Herdr / Pi / SSH
 herdingcats bot list
 herdingcats chat assistant "Hello, help me plan my week"

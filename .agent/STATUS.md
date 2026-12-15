@@ -13,7 +13,7 @@ unverified by construction, never simulated.
   import 在本機驗證 before update, cost center (weekly quota, per-bot/
   model/project, 70/90% alerts, smart-routing apply, CSV; USD only
   provider/user-rate, measured vs estimate labeled), chief-of-staff +
-  incident-doctor + meeting-assistant + pr-reviewer templates (16 Bots),
+  incident-doctor + meeting-assistant + pr-reviewer templates (17 Bots),
   ask --chief + ask-default + briefing snapshot. 98 tests pass;
   live Pi/Windows web UI unverified.
 - Context management + Goal Mode: per bot+project segments, chat-header
@@ -125,7 +125,7 @@ unverified by construction, never simulated.
   create/list/pause/resume/run/history + daemon tick; memory
   add/search/list/export; usage; config show; report weekly; jira
   doctor/search; herdr/pi doctor. --json where sensible; exit codes 0/1/2.
-- Exactly 16 built-in Bots + 6 Groups embedded, installed by init,
+- Exactly 17 built-in Bots + 6 Groups embedded, installed by init,
   substantive SOUL/AGENTS/examples each.
 - Durable store: atomic JSON + .bak recovery + JSONL audit (redacted),
   task state machine with enforced transitions, idempotent message dedup,

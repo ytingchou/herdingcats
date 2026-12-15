@@ -40,6 +40,28 @@ func TestHelperFAQFallback(t *testing.T) {
 	if ans := matchHelperFAQ("量子力學是什麼"); ans != "" {
 		t.Fatalf("unrelated question should not match FAQ, got %q", ans)
 	}
+	// Substring false positives must fall through to the AI, not the FAQ:
+	// "hi" inside "this", "tag" inside "stage", a trailing 喵, and broad
+	// CJK words like 自動/專案/更新 in unrelated questions.
+	for _, q := range []string{
+		"this page is blank, what happened",
+		"which stage is the task in",
+		"怎麼匯出成果喵",
+		"Bot 會自動備份嗎",
+		"這個專案的進度如何",
+		"Bot 的記憶會更新嗎",
+	} {
+		if ans := matchHelperFAQ(q); ans != "" {
+			t.Fatalf("FAQ false positive for %q: %q", q, ans)
+		}
+	}
+	// Real greetings and update questions still match.
+	if ans := matchHelperFAQ("hi"); !strings.Contains(ans, "貓咪小幫手") {
+		t.Fatalf("greeting FAQ lost: %q", ans)
+	}
+	if ans := matchHelperFAQ("怎麼更新到新版"); !strings.Contains(ans, "sync") {
+		t.Fatalf("update FAQ lost: %q", ans)
+	}
 }
 
 func TestHelpAPIWithoutAI(t *testing.T) {

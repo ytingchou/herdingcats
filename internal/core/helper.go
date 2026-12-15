@@ -37,23 +37,28 @@ var helperFAQ = []faqEntry{
 		"「需要你」是所有要你決定的事的收件匣喵：核准、拒絕或打字回答都可以。\n點核准會立刻反應，Bot 在背景繼續執行，不用等它跑完。\n鍵盤更快：j/k 選一件、a 核准、r 拒絕。\n為什麼要核准？因為這隻 Bot 的信任等級是 supervised，重要動作先問你；信任它之後可以在 Bot 設定調高信任等級喵。"},
 	{[]string{"建立 bot", "新 bot", "create bot", "自己的 bot", "客製"},
 		"建立自己的 Bot 很簡單喵：點右上角「✨ 新 Bot」，用中文描述你想要的 Bot（例如「幫我整理會議記錄的 Bot」），回答幾個訪談問題，預覽試跑滿意後就建立完成。\n之後還可以教它技能、編輯它的 SOUL.md（個性）和 MEMORY.md（記憶），越用越懂你喵。"},
-	{[]string{"觸發器", "trigger", "自動", "排程", "jira"},
+	{[]string{"觸發器", "trigger", "自動派工", "自動開工", "排程", "jira"},
 		"觸發器讓 Bot 自動開工喵：支援檔案變更、排程、Jira、Git、webhook 五種。\n在「觸發器」頁建立，預設是停用的，先 dry-run 試跑確認沒問題再啟用；有冷卻時間和每日上限，不會暴走。\n注意：觸發器需要 Web 介面開著才會跑（目前沒有背景常駐服務），這點我誠實告訴你喵。"},
 	{[]string{"demo", "練習模式", "示範"},
 		"練習模式（DEMO）是還沒連上 AI 時的示範流程喵：Bot 的回覆是示範內容，不花 token、不是真的 AI 在回答。\n到「設定」連上 AI（沿用 Pi 設定或 LiteLLM）之後，DEMO 標示就會消失，變成真的喵。"},
-	{[]string{"更新", "update", "新版", "sync", "升級", "tag"},
-		"更新 HerdingCats 喵：公司 sync 新版 tag（例如 v0.6.0）後，重新雙擊 start.bat / HerdingCats.desktop 開啟就好。\n你的 Bot、記憶和設定都在 ~/.herdingcats，不會被更新覆蓋；新版內建 Bot 會自動補進來喵。"},
-	{[]string{"專案", "project", "綁定", "資料夾"},
+	{[]string{"怎麼更新", "更新程式", "更新版本", "update", "新版", "sync", "升級", "tag"},
+		"更新 HerdingCats 喵：公司 sync 新版 tag（例如 v0.6.1）後，重新雙擊 start.bat / HerdingCats.desktop 開啟就好。\n你的 Bot、記憶和設定都在 ~/.herdingcats，不會被更新覆蓋；新版內建 Bot 會自動補進來喵。"},
+	{[]string{"綁定專案", "綁專案", "專案綁定", "project", "綁定", "資料夾"},
 		"綁定專案喵：左側邊欄「綁定專案」選你的工作資料夾，系統自動偵測 git 和技術棧，之後 Bot 會在正確的目錄工作、改 code 用 git worktree 隔離，不會弄亂你正在用的分支。\n每個專案可以設預設 Bot/群組喵。"},
 	{[]string{"信任", "trust", "權限", "supervised"},
 		"信任階梯喵：supervised（重要動作先問你核准）、trusted（可自動執行）、propose-only（只提案不動手）。\n新匯入的 Bot 一律從 supervised 開始，合作順利再調高。\n提醒：這是流程把關，不是 sandbox 隔離，Bot 還是在你的電腦上執行喵。"},
 	{[]string{"成本", "cost", "額度", "用量", "token"},
 		"成本中心喵：左側「成本中心」看每週額度、用量和各 Bot 花費，超額會警告，也能開智慧路由（簡單問題用快速模型省錢）。\n查不到的用量會老實顯示查不到，不會編數字喵。"},
-	{[]string{"你是誰", "你好", "哈囉", "hello", "hi", "喵"},
+	{[]string{"你是誰", "你好", "哈囉", "hello", "hi"},
 		"喵！我是貓咪小幫手，HerdingCats 的駐點小幫手 🐱\n上手、連 AI、分享 Bot、Bot 卡住、快捷鍵……使用這個程式的任何問題都可以問我。\n還沒連 AI 時我先用內建常見問題回答；連上 AI 後我會更聰明喵！"},
 }
 
 // matchHelperFAQ returns the FAQ answer for text, or "".
+//
+// ASCII keys match on word boundaries only: plain substring matching made
+// "hi" fire on "this page is blank", "tag" on "stage", and so on, so the
+// cat answered greetings instead of letting the AI handle the question.
+// CJK keys keep substring matching (no word boundaries to anchor on).
 func matchHelperFAQ(text string) string {
 	t := strings.ToLower(strings.TrimSpace(text))
 	if t == "" {
@@ -61,12 +66,43 @@ func matchHelperFAQ(text string) string {
 	}
 	for _, e := range helperFAQ {
 		for _, k := range e.keys {
-			if strings.Contains(t, strings.ToLower(k)) {
+			if faqKeyMatches(t, strings.ToLower(k)) {
 				return e.answer
 			}
 		}
 	}
 	return ""
+}
+
+func faqKeyMatches(t, k string) bool {
+	ascii := true
+	for _, r := range k {
+		if r > 127 {
+			ascii = false
+			break
+		}
+	}
+	if !ascii {
+		return strings.Contains(t, k)
+	}
+	for from := 0; ; {
+		i := strings.Index(t[from:], k)
+		if i < 0 {
+			return false
+		}
+		i += from
+		beforeOK := i == 0 || !isASCIIWordByte(t[i-1])
+		end := i + len(k)
+		afterOK := end == len(t) || !isASCIIWordByte(t[end])
+		if beforeOK && afterOK {
+			return true
+		}
+		from = i + 1
+	}
+}
+
+func isASCIIWordByte(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '_'
 }
 
 func (ws *webServer) helpAPI(w http.ResponseWriter, r *http.Request) {

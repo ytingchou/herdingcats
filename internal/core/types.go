@@ -1,11 +1,11 @@
-// Package core implements HerdingCats v0.6.1: a local-first, Git-native,
+// Package core implements HerdingCats v0.6.2: a local-first, Git-native,
 // multi-agent Bot platform built on Herdr (interactive) and Pi (runtime).
 // Stdlib only by design; see .agent/DECISIONS.md.
 package core
 
 import "time"
 
-const Version = "0.6.1"
+const Version = "0.6.2"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
