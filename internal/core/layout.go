@@ -55,7 +55,7 @@ type LayoutFile struct {
 	Label       string      `json:"label,omitempty"`
 	Description string      `json:"description,omitempty"`
 	Version     int         `json:"version,omitempty"`
-	Style       string      `json:"style,omitempty"` // ""|retro98 (presentation hint)
+	Style       string      `json:"style,omitempty"` // ""|retro98|christmas|kpop (presentation hint)
 	Root        *LayoutNode `json:"root"`
 	Floating    *LayoutNode `json:"floating,omitempty"` // drawer block
 }
@@ -143,7 +143,7 @@ const layoutsReadme = `# HerdingCats 版面（layouts）— 給 coding agent 的
   "label": "🧩 我的版面",          // 選單顯示（純文字）
   "description": "一句話說明",
   "version": 1,
-  "style": "",                    // "" 或 "retro98"
+  "style": "",                    // ""、"retro98"、"christmas"、"kpop"
   "root": { ...節點樹... },
   "floating": { "type": "block", "block": "inbox" }  // 選填：浮動抽屜
 }
@@ -243,8 +243,8 @@ func validateLayout(l LayoutFile) []string {
 	if p := plainTextProblem("description", l.Description); p != "" {
 		problems = append(problems, p)
 	}
-	if l.Style != "" && l.Style != "retro98" {
-		problems = append(problems, fmt.Sprintf("style %q 不支援（只能空字串或 retro98）", l.Style))
+	if l.Style != "" && l.Style != "retro98" && l.Style != "christmas" && l.Style != "kpop" {
+		problems = append(problems, fmt.Sprintf("style %q 不支援（只能空字串、retro98、christmas、kpop）", l.Style))
 	}
 	if l.Root == nil {
 		problems = append(problems, "缺少 root 節點樹")
@@ -288,10 +288,13 @@ func validateLayout(l LayoutFile) []string {
 			}
 		case "block":
 			isMod := strings.HasPrefix(n.Block, "mod:")
+			isSpace := strings.HasPrefix(n.Block, "space:")
 			if isMod && !layoutNameRe.MatchString(strings.TrimPrefix(n.Block, "mod:")) {
 				problems = append(problems, fmt.Sprintf("%s 的 mod block %q 不合法（格式 mod:<mod名稱>）", path, n.Block))
-			} else if !isMod && !layoutBlocks[n.Block] {
-				problems = append(problems, fmt.Sprintf("%s 的 block %q 不存在（可用：sidebar/office/home-zones/chat/team-board/inbox/tasks/artifacts/cost/cat-helper/text/mod:<名稱>）", path, n.Block))
+			} else if isSpace && !layoutNameRe.MatchString(strings.TrimPrefix(n.Block, "space:")) {
+				problems = append(problems, fmt.Sprintf("%s 的 space block %q 不合法（格式 space:<空間id>）", path, n.Block))
+			} else if !isMod && !isSpace && !layoutBlocks[n.Block] {
+				problems = append(problems, fmt.Sprintf("%s 的 block %q 不存在（可用：sidebar/office/home-zones/chat/team-board/inbox/tasks/artifacts/cost/cat-helper/text/mod:<名稱>/space:<id>）", path, n.Block))
 			} else if n.Block != "text" {
 				seen[n.Block]++
 				if seen[n.Block] == 2 {

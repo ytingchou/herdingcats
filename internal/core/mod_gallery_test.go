@@ -35,8 +35,8 @@ func TestGalleryCatalogBundledOffline(t *testing.T) {
 			}
 		}
 	}
-	if counts["layout"] != 10 || counts["mod"] != 10 || counts["theme"] != 14 {
-		t.Fatalf("catalog counts = %v, want layout 10 / mod 10 / theme 14", counts)
+	if counts["layout"] != 12 || counts["mod"] != 14 || counts["theme"] != 16 || counts["space"] != 4 {
+		t.Fatalf("catalog counts = %v, want layout 12 / mod 14 / theme 16 / space 4", counts)
 	}
 }
 
@@ -265,7 +265,7 @@ func TestGalleryWebAPIAndUIWiring(t *testing.T) {
 		Counts  map[string]int   `json:"counts"`
 	}
 	json.Unmarshal(rec.Body.Bytes(), &payload)
-	if len(payload.Entries) != 34 || payload.Counts["mod"] != 10 {
+	if len(payload.Entries) != 46 || payload.Counts["mod"] != 14 || payload.Counts["space"] != 4 {
 		t.Fatalf("entries=%d counts=%v", len(payload.Entries), payload.Counts)
 	}
 	rec = webReq(h, "POST", "/api/gallery/install", `{"id":"mod-agent-cards"}`, "test-token")

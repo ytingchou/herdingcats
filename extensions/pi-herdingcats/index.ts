@@ -90,6 +90,19 @@ const TOOLS: Record<string, { description: string; run: (p: any) => Promise<stri
         ...(p.approved_id ? ["--approved", String(p.approved_id)] : [])]);
     },
   },
+  create_space: {
+    description: "Create a Bot Space (persistent interactive mini-app in the sidebar) from one sentence. Params: {bot,prompt}",
+    run: (p) => runHerdingCats(["space", "create", String(p.prompt), "--bot", String(p.bot ?? "")]),
+  },
+  read_space: {
+    description: "Read a Bot Space manifest + its data tables. Params: {id}",
+    run: (p) => runHerdingCats(["space", "data", String(p.id)]),
+  },
+  update_space_data: {
+    description: "Replace one data table in a Bot Space (old version kept for restore). Params: {id,table,rows,bot?}",
+    run: (p) => runHerdingCats(["space", "update-data", String(p.id), "--table", String(p.table),
+      "--rows-json", JSON.stringify(p.rows ?? []), "--bot", String(p.bot ?? "")]),
+  },
   read_artifact: {
     description: "List recent messages/artifacts. (message log is the artifact index.)",
     run: () => runHerdingCats(["message", "list"]),

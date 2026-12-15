@@ -26,6 +26,9 @@ func (a *app) costSettings() *CostSettings {
 	if a.store.State.Cost.WeeklyQuotaTokens <= 0 {
 		a.store.State.Cost.WeeklyQuotaTokens = defaultWeeklyQuotaTokens
 	}
+	if a.store.State.Cost.WeeklyBudgetUSD <= 0 {
+		a.store.State.Cost.WeeklyBudgetUSD = defaultWeeklyBudgetUSD
+	}
 	return a.store.State.Cost
 }
 

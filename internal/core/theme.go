@@ -46,6 +46,8 @@ type Theme struct {
 	Scene        string    `json:"scene"`         // classic|office
 	SceneVariant string    `json:"scene_variant"` // office|cafe|space|starship|cyberpunk|retro|holiday|notebook|beach|newspaper|game|muse|grok|orca|herdr
 	SceneTime    string    `json:"scene_time"`    // auto|day|night
+	Effect       string    `json:"effect,omitempty"` // ""|christmas|kpop (festive overlays)
+	Snow         int       `json:"snow,omitempty"`   // snowfall density 0..120 (christmas)
 	UpdatedAt    time.Time `json:"updated_at,omitempty"`
 }
 
@@ -153,6 +155,22 @@ func themePresets() []ThemePreset {
 			t.Radius, t.AvatarScale, t.Anim = 18, 1.2, "lively"
 			t.Scene, t.SceneVariant = "office", "holiday"
 		}),
+		mk("christmas", "🎄", "聖誕節慶首頁", "下雪、爬牆聖誕老人、巴牆麋鹿、聖誕樹與彩燈，到處小巧思", "聖誕節風格", func(t *Theme) {
+			t.Mode = "dark"
+			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#12261c", "#0d1f16", "#1a3325", "#22402f"
+			t.Ink, t.Muted, t.Accent, t.Line = "#fdf6e3", "#b7c9ae", "#e11d48", "#2e4a38"
+			t.Radius, t.AvatarScale, t.Anim = 18, 1.25, "lively"
+			t.Scene, t.SceneVariant, t.SceneTime = "office", "christmas", "night"
+			t.Effect, t.Snow = "christmas", 70
+		}),
+		mk("kpop-neon", "💜", "K-pop Neon", "霓虹舞台、粉紫青光暈、應援棒粒子、小卡式卡片", "K-pop neon 風格", func(t *Theme) {
+			t.Mode = "dark"
+			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#14081f", "#1c0b2e", "#241040", "#30165a"
+			t.Ink, t.Muted, t.Accent, t.Line = "#fdf4ff", "#c4a8e8", "#ff4ecd", "#46237a"
+			t.Radius, t.AvatarScale, t.Anim, t.Density = 20, 1.3, "lively", "compact"
+			t.Scene, t.SceneVariant, t.SceneTime = "office", "kpop", "night"
+			t.Effect = "kpop"
+		}),
 		mk("retro98", "🪟", "復古 98", "CRT 掃描線、米色視窗、懷舊辦公室", "復古 98 辦公室、緊湊、圓角小", func(t *Theme) {
 			t.Bg, t.Sidebar, t.Surface, t.Surface2 = "#008080", "#c0c0c0", "#e8e8e0", "#d4d0c8"
 			t.Ink, t.Muted, t.Accent, t.AccentInk, t.Line = "#141414", "#555550", "#000080", "#ffffff", "#808080"
@@ -235,8 +253,13 @@ func normalizeTheme(t Theme) Theme {
 	t.Font = oneOf(t.Font, []string{"sans", "serif", "mono"}, c.Font)
 	t.Scene = oneOf(t.Scene, []string{"classic", "office"}, c.Scene)
 	t.SceneVariant = oneOf(t.SceneVariant,
-		[]string{"office", "cafe", "space", "starship", "cyberpunk", "retro", "holiday", "notebook", "beach", "newspaper", "game", "muse", "grok", "orca", "herdr"}, c.SceneVariant)
+		[]string{"office", "cafe", "space", "starship", "cyberpunk", "retro", "holiday", "christmas", "kpop", "notebook", "beach", "newspaper", "game", "muse", "grok", "orca", "herdr"}, c.SceneVariant)
 	t.SceneTime = oneOf(t.SceneTime, []string{"auto", "day", "night"}, c.SceneTime)
+	t.Effect = oneOf(t.Effect, []string{"", "christmas", "kpop"}, "")
+	if t.Effect == "christmas" && t.Snow == 0 {
+		t.Snow = 70
+	}
+	t.Snow = clampI(t.Snow, 0, 120)
 	if strings.TrimSpace(t.Name) == "" {
 		t.Name = "自訂主題"
 	}
@@ -279,6 +302,8 @@ func parseThemePrompt(prompt string, base Theme) (Theme, []string) {
 		{"grok-style", []string{"grok"}},
 		{"orca-style", []string{"orca", "虎鯨"}},
 		{"herdr-style", []string{"herdr"}},
+		{"christmas", []string{"聖誕", "christmas", "xmas"}},
+		{"kpop-neon", []string{"kpop", "k-pop", "韓流", "應援"}},
 	}
 	styleMatched := false
 	for _, sa := range styleAliases {
@@ -450,18 +475,33 @@ func parseThemePrompt(prompt string, base Theme) (Theme, []string) {
 	case has("星艦", "艦橋", "starship"):
 		t.Scene, t.SceneVariant = "office", "starship"
 		note("星艦場景（艦橋）")
-	case has("賽博龐克", "霓虹", "cyberpunk"):
+	case has("賽博龐克", "霓虹", "cyberpunk") && t.Effect != "kpop":
 		t.Scene, t.SceneVariant = "office", "cyberpunk"
 		note("賽博龐克霓虹場景")
 	case has("節慶", "聖誕", "holiday", "christmas"):
-		t.Scene, t.SceneVariant = "office", "holiday"
-		note("節慶小屋場景")
+		t.Scene = "office"
+		if t.Effect == "christmas" {
+			t.SceneVariant = "christmas"
+			note("聖誕節慶場景")
+		} else {
+			t.SceneVariant = "holiday"
+			note("節慶小屋場景")
+		}
 	case has("復古", "retro", "win98", "windows 98"):
 		t.Scene, t.SceneVariant = "office", "retro"
 		note("復古 98 場景（CRT 掃描線）")
 	case has("遊戲任務", "遊戲風", "game"):
 		t.Scene, t.SceneVariant = "office", "game"
 		note("遊戲任務板場景")
+	}
+	if has("雪大一點", "大雪", "雪花多") {
+		t.Effect = "christmas"
+		t.Snow = clampI(t.Snow+40, 0, 120)
+		note("雪花變多")
+	}
+	if has("雪小一點", "小雪", "雪花少") {
+		t.Snow = clampI(t.Snow-40, 0, 120)
+		note("雪花變少")
 	}
 	if has("開燈", "夜晚開燈", "晚上", "night scene") {
 		t.SceneTime = "night"

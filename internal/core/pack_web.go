@@ -242,12 +242,16 @@ func (ws *webServer) packAPI(w http.ResponseWriter, r *http.Request, path string
 			RateModel    string  `json:"rate_model"`
 			RateUSD      float64 `json:"rate_usd"`
 			AskDefault   string  `json:"ask_default"` // ""|chief-of-staff
+			BudgetUSD    float64 `json:"weekly_budget_usd"`
 			ApplyRouting bool    `json:"apply_routing"`
 		}
 		decodeBody(r, &body)
 		settings := a.costSettings()
 		if body.QuotaTokens > 0 {
 			settings.WeeklyQuotaTokens = body.QuotaTokens
+		}
+		if body.BudgetUSD > 0 {
+			settings.WeeklyBudgetUSD = body.BudgetUSD
 		}
 		if body.CheapModel != "" {
 			settings.CheapModel = body.CheapModel

@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.9.1"
+const Version = "0.10.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -346,6 +346,7 @@ type EvalRun struct {
 // 1M tokens per model. Rates are NEVER invented: no rate => tokens only.
 type CostSettings struct {
 	WeeklyQuotaTokens int64              `json:"weekly_quota_tokens,omitempty"`
+	WeeklyBudgetUSD   float64            `json:"weekly_budget_usd,omitempty"` // LiteLLM 週預算，0=預設 US$500
 	RatesPerMillion   map[string]float64 `json:"rates_per_million_usd,omitempty"`
 	CheapModel        string             `json:"cheap_model,omitempty"`
 	UpdatedAt         time.Time          `json:"updated_at,omitempty"`

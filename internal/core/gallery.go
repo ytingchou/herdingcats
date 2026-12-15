@@ -32,7 +32,7 @@ import (
 	"time"
 )
 
-// GalleryEntry is one catalog item. Exactly one of Layout/Mod/Theme set.
+// GalleryEntry is one catalog item. Exactly one of Layout/Mod/Theme/Space set.
 type GalleryEntry struct {
 	ID          string // gallery id, e.g. layout-office / mod-agent-cards / theme-catppuccin
 	Kind        string // layout|mod|theme
@@ -47,6 +47,9 @@ type GalleryEntry struct {
 	Mod         *ModManifest
 	ModJS       string
 	Theme       *Theme
+	Space       *SpaceManifest
+	SpaceHTML   string
+	SpaceSeed   map[string][]map[string]any
 }
 
 func gallerySourceOf(installed map[string]string, kind, name string) string {
@@ -137,6 +140,21 @@ func galleryLayouts() []GalleryEntry {
 			[]string{"側邊欄", "📰 成果庫", "任務", "需要你"},
 			rowN(1, galSidebar(), blk("artifacts", 2.4),
 				colN(1.6, blk("tasks", 1.2), blk("inbox", 1))), nil, ""),
+
+		galLayout("layout-christmas", "gal-christmas", "聖誕節慶", "🎄",
+			"聖誕辦公室主畫面＋需要你禮物盒＋任務，配「聖誕節風格」主題下雪爬牆聖誕老人。",
+			"節慶", []string{"#12261c", "#e11d48", "#f59e0b"},
+			[]string{"側邊欄🎅", "🎄 聖誕辦公室", "🎁 需要你", "任務"},
+			rowN(1, galSidebar(), blk("office", 3.2),
+				colN(1.6, blk("inbox", 1), blk("tasks", 1.2))),
+			blk("cat-helper", 1), "christmas"),
+		galLayout("layout-kpop-neon", "gal-kpop-neon", "K-pop Neon", "💜",
+			"霓虹舞台版面：辦公室變舞台、Bot 卡片小卡排、需要你應援區，配「K-pop neon 風格」主題。",
+			"舞台", []string{"#14081f", "#ff4ecd", "#22d3ee"},
+			[]string{"側邊欄💜", "🎤 霓虹舞台", "🃏 Bot 小卡", "需要你"},
+			rowN(1, galSidebar(), blk("office", 3.2),
+				colN(1.6, galMod("agent-cards", 1.2), blk("inbox", 1))),
+			blk("cat-helper", 1), "kpop"),
 	}
 }
 
@@ -244,6 +262,110 @@ hc.call('storage.get',{key:'note'}).then(function(r){
  ta.oninput=function(){clearTimeout(timer);timer=setTimeout(function(){
   hc.call('storage.set',{key:'note',value:ta.value}).then(function(){document.getElementById('st').textContent='✅ 已存 '+new Date().toLocaleTimeString('zh-TW')}).catch(fail)},400)};
 }).catch(fail);`),
+		galModEntry("mod-clock", "clock", "時鐘（類比/時區）", "🕐",
+			"類比＋數位時鐘，可選時區，偏好存在 mod storage。離線可用。",
+			"工具", []string{"#f5f2ea", "#d96c2c"}, []string{"storage"}, 300, `
+el.innerHTML='<h3>🕐 時鐘</h3><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">'+
+ '<canvas id=cv width=150 height=150></canvas><div><div id=dig style="font-size:34px;font-weight:800"></div>'+
+ '<div class=mut id=date></div><label class=mut>時區 <select id=tz>'+
+ '<option value="">本機</option><option>Asia/Taipei</option><option>Asia/Tokyo</option><option>UTC</option>'+
+ '<option>America/New_York</option><option>Europe/London</option></select></label></div></div>';
+var tz='';
+hc.call('storage.get',{key:'tz'}).then(function(r){tz=r.value||'';document.getElementById('tz').value=tz}).catch(function(){});
+document.getElementById('tz').onchange=function(e){tz=e.target.value;hc.call('storage.set',{key:'tz',value:tz}).catch(fail)};
+function tick(){var now=new Date();
+ var parts=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:tz||undefined}).formatToParts(now);
+ var g={};parts.forEach(function(x){g[x.type]=parseInt(x.value,10)});
+ document.getElementById('dig').textContent=now.toLocaleTimeString('zh-TW',{hour12:false,timeZone:tz||undefined});
+ document.getElementById('date').textContent=now.toLocaleDateString('zh-TW',{weekday:'long',year:'numeric',month:'long',day:'numeric',timeZone:tz||undefined});
+ var cv=document.getElementById('cv'),c=cv.getContext('2d');c.clearRect(0,0,150,150);
+ c.beginPath();c.arc(75,75,68,0,7);c.fillStyle='#fffaf1';c.fill();c.lineWidth=4;c.strokeStyle='#d96c2c';c.stroke();
+ for(var i=0;i<12;i++){var a=i*Math.PI/6;c.beginPath();
+  c.moveTo(75+Math.sin(a)*58,75-Math.cos(a)*58);c.lineTo(75+Math.sin(a)*64,75-Math.cos(a)*64);
+  c.lineWidth=3;c.strokeStyle='#7c7468';c.stroke()}
+ function hand(a,len,w,col){c.beginPath();c.moveTo(75,75);c.lineTo(75+Math.sin(a)*len,75-Math.cos(a)*len);
+  c.lineWidth=w;c.lineCap='round';c.strokeStyle=col;c.stroke()}
+ hand(((g.hour%12)+g.minute/60)*Math.PI/6,38,6,'#26221d');
+ hand((g.minute+g.second/60)*Math.PI/30,54,4,'#26221d');
+ hand(g.second*Math.PI/30,60,2,'#d9534f');
+ c.beginPath();c.arc(75,75,5,0,7);c.fillStyle='#d96c2c';c.fill();
+}
+tick();setInterval(tick,1000);`),
+		galModEntry("mod-cpu-ram", "cpu-ram", "CPU / RAM", "💻",
+			"即時 CPU 與記憶體使用率（本機系統計數器），每 2 秒更新。",
+			"系統", []string{"#e8f7ee", "#2d9d78"}, []string{"read:system"}, 280, `
+function bar(label,pct,detail){var p=pct==null?null:Math.max(0,Math.min(100,pct));
+ return '<div class=row><b style="width:52px">'+label+'</b><div style="flex:1;background:#eee;border-radius:99px;height:16px;overflow:hidden">'+
+ (p==null?'':'<div style="height:100%;width:'+p+'%;background:'+(p>85?'#d9534f':(p>65?'#e0a32e':'#2d9d78'))+'"></div>')+
+ '</div><span>'+(p==null?'拿不到':p.toFixed(0)+'%')+'</span></div><div class=mut>'+esc(detail||'')+'</div>'}
+function load(){hc.call('system').then(function(s){
+ el.innerHTML='<h3>💻 CPU / RAM</h3>'+
+ bar('CPU',s.cpu_pct,(s.cpus||'?')+' 核心 · goroutine '+(s.goroutines||'?'))+
+ bar('RAM',s.mem_used_pct,s.mem_total_mb?('已用 '+Math.round(s.mem_used_mb)+' / '+Math.round(s.mem_total_mb)+' MB'):'此平台拿不到系統記憶體')+
+ '<div class=hint>來源：'+esc(s.source||'')+' · HerdingCats 本身 heap '+Math.round(s.go_heap_mb||0)+' MB</div>';
+}).catch(fail)}
+load();setInterval(load,2000);`),
+		galModEntry("mod-pomodoro", "pomodoro", "番茄鐘", "🍅",
+			"專注 25 分鐘＋休息 5 分鐘（可調），完成有提示音，今日完成數存在 mod storage。",
+			"工具", []string{"#fdecec", "#d9534f"}, []string{"storage"}, 320, `
+var workMin=25,restMin=5,remain=25*60,running=false,phase='work',timer=null,today=0,todayKey='';
+function todayStr(){return new Date().toISOString().slice(0,10)}
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function beep(){try{var ctx=new (window.AudioContext||window.webkitAudioContext)();
+ [880,1174,1568].forEach(function(f,i){var o=ctx.createOscillator(),g=ctx.createGain();
+ o.frequency.value=f;o.connect(g);g.connect(ctx.destination);
+ g.gain.setValueAtTime(.18,ctx.currentTime+i*.18);o.start(ctx.currentTime+i*.18);o.stop(ctx.currentTime+i*.18+.16)})}catch(e){}}
+function draw(){el.innerHTML='<h3>🍅 番茄鐘</h3><div style="text-align:center">'+
+ '<div style="font-size:54px;font-weight:800">'+fmt(remain)+'</div>'+
+ '<div class=mut>'+(phase==='work'?'🍅 專注中':'☕ 休息中')+' · 今日完成 '+today+' 顆</div>'+
+ '<div class=row style="justify-content:center"><button id=toggle>'+(running?'⏸️ 暫停':'▶️ 開始')+'</button>'+
+ '<button id=reset>↩️ 重置</button></div>'+
+ '<div class=row style="justify-content:center"><label>專注 <input id=work type=number min=1 max=120 value='+workMin+' style="width:64px"> 分</label>'+
+ '<label>休息 <input id=rest type=number min=1 max=60 value='+restMin+' style="width:64px"> 分</label></div></div>';
+ document.getElementById('toggle').onclick=function(){running=!running;
+  if(running){timer=setInterval(step,1000)}else{clearInterval(timer)}draw()};
+ document.getElementById('reset').onclick=function(){running=false;clearInterval(timer);phase='work';remain=workMin*60;draw()};
+ document.getElementById('work').onchange=function(e){workMin=Math.max(1,Math.min(120,parseInt(e.target.value,10)||25));
+  if(phase==='work'&&!running)remain=workMin*60;savePrefs();draw()};
+ document.getElementById('rest').onchange=function(e){restMin=Math.max(1,Math.min(60,parseInt(e.target.value,10)||5));savePrefs();draw()};
+}
+function savePrefs(){hc.call('storage.set',{key:'prefs',value:JSON.stringify({work:workMin,rest:restMin})}).catch(function(){})}
+function step(){remain--;
+ if(remain<=0){beep();
+  if(phase==='work'){today++;phase='rest';remain=restMin*60;
+   hc.call('storage.set',{key:'today',value:JSON.stringify({date:todayStr(),count:today})}).catch(function(){});
+  }else{phase='work';remain=workMin*60}
+ }
+ draw()}
+hc.call('storage.get',{key:'prefs'}).then(function(r){try{var p=JSON.parse(r.value||'{}');
+ workMin=p.work||25;restMin=p.rest||5;remain=workMin*60}catch(e){}draw()}).catch(draw);
+hc.call('storage.get',{key:'today'}).then(function(r){try{var t=JSON.parse(r.value||'{}');
+ if(t.date===todayStr())today=t.count||0}catch(e){}draw()}).catch(function(){});
+draw();`),
+		galModEntry("mod-litellm-usage", "litellm-usage", "LiteLLM Token 用量", "💰",
+			"從公司 LiteLLM 拿本週用量，對照週預算（預設 US$500/人/週，可在成本中心改），接近上限警示。金鑰只在 server 端。",
+			"用量", []string{"#fff8e5", "#b45309"}, []string{"read:litellm"}, 420, `
+function usd(v){return v==null?'拿不到':'US$'+Number(v).toFixed(2)}
+function load(force){hc.call('litellm.usage',{force:!!force}).then(function(r){
+ var pct=r.used_pct==null?null:Math.max(0,Math.min(100,r.used_pct));
+ var warn=r.over_limit?'<div class=err>🚨 已超過週預算！</div>':(r.near_limit?'<div style="color:#b45309;font-weight:700">⚠️ 已用超過 80%，接近週預算上限</div>':'');
+ var models=(r.by_model||[]).map(function(m){
+  return '<div class=row><b>'+esc(m.model)+'</b><span>'+usd(m.spend_usd)+'</span><span class=mut>'+Math.round(m.tokens||0)+' tokens · '+m.calls+' 次</span></div>'}).join('');
+ var bots=(r.by_bot_local||[]).map(function(b){
+  return '<div class=row><b>'+esc(b.bot)+'</b><span class=mut>'+b.tokens+' tokens（本機統計）</span></div>'}).join('');
+ el.innerHTML='<h3>💰 LiteLLM Token 用量</h3>'+warn+
+ '<div class=stats><span>已用 '+usd(r.used_usd)+'</span><span>預算 '+usd(r.budget_usd)+'/週</span>'+
+ '<span>剩餘 '+usd(r.remaining_usd)+'</span></div>'+
+ (pct==null?'<div class=empty>用量拿不到（見下方錯誤），不編數字。</div>':
+  '<div style="background:#f0e9dc;border-radius:99px;height:18px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:'+(pct>90?'#d9534f':(pct>80?'#e0a32e':'#2d9d78'))+'"></div></div><div class=mut>用了 '+pct.toFixed(1)+'%</div>')+
+ '<div class=mut>'+esc(r.scope||'')+' · 週起始 '+esc(r.week_start||'')+'</div>'+
+ (models?'<h4>依模型</h4>'+models:'')+(bots?'<h4>依 Bot（本機）</h4>'+bots:'')+
+ ((r.errors||[]).length?'<div class=err>'+r.errors.map(esc).join('<br>')+'</div>':'')+
+ '<div class=row><button id=refresh>🔄 重新抓取</button><span class=hint>'+esc(r.note||'')+'</span></div>';
+ document.getElementById('refresh').onclick=function(){load(true)};
+}).catch(fail)}
+load(false);setInterval(function(){load(false)},60000);`),
+
 	}
 }
 
@@ -303,11 +425,36 @@ func galleryThemes() []GalleryEntry {
 }
 
 // galleryCatalog is the whole bundled offline catalog.
+func gallerySpaces() []GalleryEntry {
+	out := []GalleryEntry{}
+	for _, t := range spaceTemplates() {
+		m := SpaceManifest{ID: t.ID, Name: t.Label, Label: t.Label, Emoji: t.Emoji,
+			Description: t.Desc, Template: t.ID,
+			Permissions: []string{"action:chat", "read:tasks"}, Tables: t.Tables}
+		out = append(out, GalleryEntry{ID: "space-" + t.ID, Kind: "space", Name: t.ID,
+			Label: t.Label, Emoji: t.Emoji, Description: t.Desc + "（Bot 空間：資料持久化，人和 Bot 都能更新）",
+			Category: "空間", Colors: []string{"#f3e5cf", "#d96c2c", "#7fb069"},
+			Sketch: []string{t.Emoji + " " + t.Label, "自己的資料表", "Bot 可更新"},
+			Space: &m, SpaceHTML: t.HTML, SpaceSeed: t.Seed})
+	}
+	return out
+}
+
 func galleryCatalog() []GalleryEntry {
 	out := []GalleryEntry{}
 	out = append(out, galleryLayouts()...)
 	out = append(out, galleryMods()...)
 	out = append(out, galleryThemes()...)
+	out = append(out, gallerySpaces()...)
+	for _, preset := range themePresets() {
+		if preset.ID == "christmas" || preset.ID == "kpop-neon" {
+			t := preset.Theme
+			out = append(out, GalleryEntry{ID: "theme-" + preset.ID, Kind: "theme",
+				Name: preset.ID, Label: preset.Name, Emoji: preset.Emoji,
+				Description: preset.Desc + "（prompt：「" + preset.Prompt + "」）",
+				Category: "主題", Colors: []string{t.Bg, t.Accent, t.Surface, t.Ink}, Theme: &t})
+		}
+	}
 	return out
 }
 
@@ -333,6 +480,9 @@ func (a *app) galleryInstalled(e GalleryEntry) bool {
 	case "mod":
 		_, err := os.Stat(filepath.Join(modsDir(a.store.Home), e.Name, "mod.json"))
 		return err == nil
+	case "space":
+		_, err := os.Stat(filepath.Join(spacesDir(a.store.Home), e.Name, "space.json"))
+		return err == nil
 	case "theme":
 		for _, t := range a.store.State.SavedThemes {
 			if t.Name == e.Label {
@@ -356,6 +506,14 @@ func (a *app) galleryEntryView(e GalleryEntry) map[string]any {
 		labels := []map[string]any{}
 		for _, p := range e.Mod.Permissions {
 			labels = append(labels, map[string]any{"id": p, "label": modPermissions[p]})
+		}
+		v["permission_labels"] = labels
+	}
+	if e.Space != nil {
+		v["permissions"] = e.Space.Permissions
+		labels := []map[string]any{}
+		for _, p := range e.Space.Permissions {
+			labels = append(labels, map[string]any{"id": p, "label": spacePermissions[p]})
 		}
 		v["permission_labels"] = labels
 	}
@@ -406,6 +564,19 @@ func (a *app) installGalleryEntry(e GalleryEntry) (string, []string) {
 		a.markGalleryInstalled(e, "gallery")
 		a.applyThemeLocked(t)
 		return "🎨 已安裝並套用主題「" + e.Label + "」", nil
+	case "space":
+		m := *e.Space
+		m.ID = uniqueSpaceID(a.store.Home, e.Name)
+		data := emptySpaceData(m)
+		for table, rows := range e.SpaceSeed {
+			data.Tables[table] = rows
+		}
+		installed, problems := a.installSpace(m, e.SpaceHTML, &data, "gallery")
+		if problems != nil {
+			return "", problems
+		}
+		a.markGalleryInstalled(e, "gallery")
+		return "🪟 已安裝空間「" + installed.Label + "」[" + installed.ID + "]，在左側邊欄「空間」打開（離線內建）", nil
 	}
 	return "", []string{"不認識的 gallery 種類：" + e.Kind}
 }
@@ -432,6 +603,14 @@ func (a *app) uninstallGalleryEntry(e GalleryEntry) (string, error) {
 			return "", err
 		}
 		return "🗑️ 已移除 mod「" + e.Label + "」", nil
+	case "space":
+		// Remove every space created from this template entry.
+		entries, _ := os.ReadDir(spacesDir(a.store.Home))
+		for _, en := range entries {
+			if m, _, _, probs := loadSpace(a.store.Home, en.Name()); len(probs) == 0 && m.Template == e.Name {
+				os.RemoveAll(filepath.Join(spacesDir(a.store.Home), en.Name()))
+			}
+		}
 	case "theme":
 		kept := []*Theme{}
 		for _, s := range a.store.State.SavedThemes {
@@ -458,12 +637,14 @@ func (a *app) uninstallGalleryEntry(e GalleryEntry) (string, error) {
 // to a private repo and importable by URL, local path, or paste.
 type packFile struct {
 	Format   string            `json:"format"` // herdingcats-pack
-	Kind     string            `json:"kind"`   // mod|layout|theme
-	Name     string            `json:"name"`
-	Manifest *ModManifest      `json:"manifest,omitempty"`
-	Files    map[string]string `json:"files,omitempty"` // mod: main.js
-	Layout   *LayoutFile       `json:"layout,omitempty"`
-	Theme    *Theme            `json:"theme,omitempty"`
+	Kind      string            `json:"kind"` // mod|layout|theme|space
+	Name      string            `json:"name"`
+	Manifest  *ModManifest      `json:"manifest,omitempty"`
+	Files     map[string]string `json:"files,omitempty"` // mod: main.js, space: index.html
+	Layout    *LayoutFile       `json:"layout,omitempty"`
+	Theme     *Theme            `json:"theme,omitempty"`
+	Space     *SpaceManifest    `json:"space,omitempty"`
+	SpaceData *SpaceData        `json:"space_data,omitempty"` // only when exporter opted in
 }
 
 func (a *app) exportPack(kind, name string) (packFile, error) {
@@ -471,6 +652,11 @@ func (a *app) exportPack(kind, name string) (packFile, error) {
 	// be a plain identifier, never a traversal payload. Theme names are
 	// display names, so they only need to be non-empty/plain text.
 	switch kind {
+	case "space":
+		if !layoutNameRe.MatchString(name) {
+			return packFile{}, fmt.Errorf("名稱 %q 不合法", name)
+		}
+		return a.exportSpacePack(name, false)
 	case "mod", "layout":
 		if !layoutNameRe.MatchString(name) {
 			return packFile{}, fmt.Errorf("名稱 %q 不合法：只能小寫英數開頭，含 - _，最長 41 字", name)
@@ -519,7 +705,7 @@ func (a *app) exportPack(kind, name string) (packFile, error) {
 		}
 		return packFile{}, fmt.Errorf("找不到主題 %s（先存主題再匯出）", name)
 	}
-	return packFile{}, fmt.Errorf("kind 只能 mod/layout/theme")
+	return packFile{}, fmt.Errorf("kind 只能 mod/layout/theme/space")
 }
 
 // auditPack returns problems (blocking) and warnings (confirm-first).
@@ -551,8 +737,28 @@ func auditPack(p packFile) ([]string, []string) {
 		if p.Theme == nil {
 			problems = append(problems, "theme pack 缺少 theme")
 		}
+	case "space":
+		if p.Space == nil {
+			problems = append(problems, "space pack 缺少 space manifest")
+			break
+		}
+		problems = append(problems, validateSpaceManifest(*p.Space)...)
+		htmlDoc := p.Files["index.html"]
+		if strings.TrimSpace(htmlDoc) == "" {
+			problems = append(problems, "space pack 缺少 files[\"index.html\"]")
+		}
+		if len(htmlDoc) > 512*1024 {
+			problems = append(problems, "index.html 超過 512KB 上限")
+		}
+		warnings = append(warnings, auditModJS(htmlDoc)...)
+		for _, perm := range p.Space.Permissions {
+			warnings = append(warnings, "要求空間權限 "+perm+"（"+spacePermissions[perm]+"）")
+		}
+		if p.SpaceData != nil {
+			warnings = append(warnings, "這個 pack 含空間資料，安裝會一併匯入")
+		}
 	default:
-		problems = append(problems, "kind 只能 mod/layout/theme，收到 "+p.Kind)
+		problems = append(problems, "kind 只能 mod/layout/theme/space，收到 "+p.Kind)
 	}
 	return problems, warnings
 }
@@ -599,8 +805,21 @@ func (a *app) installPack(p packFile, source string) (string, []string) {
 		a.store.State.GalleryInstalled["theme:"+t.Name] = source
 		a.applyThemeLocked(t)
 		return "🎨 已安裝並套用主題「" + t.Name + "」（來源：" + source + "）", nil
+	case "space":
+		m := *p.Space
+		m.ID = uniqueSpaceID(a.store.Home, m.ID)
+		installed, problems := a.installSpace(m, p.Files["index.html"], p.SpaceData, source)
+		if problems != nil {
+			return "", problems
+		}
+		if a.store.State.GalleryInstalled == nil {
+			a.store.State.GalleryInstalled = map[string]string{}
+		}
+		a.store.State.GalleryInstalled["space:"+installed.ID] = source
+		a.store.Save()
+		return "🪟 已安裝空間「" + installed.Label + "」[" + installed.ID + "]（來源：" + source + "）", nil
 	}
-	return "", []string{"kind 只能 mod/layout/theme"}
+	return "", []string{"kind 只能 mod/layout/theme/space"}
 }
 
 // fetchPackSource resolves a user-supplied source to pack bytes. Sources:
@@ -999,7 +1218,7 @@ func (a *app) cmdGallery(args []string) error {
 		return a.importPackOpts(pos[1], flags["yes"] == "true", "", splitCSVFlag(flags["allow-private-host"]))
 	case "export":
 		if len(pos) < 3 {
-			return usageErr("gallery export <mod|layout|theme> <name>")
+			return usageErr("gallery export <mod|layout|theme|space> <name>")
 		}
 		p, err := a.exportPack(pos[1], pos[2])
 		if err != nil {
@@ -1009,6 +1228,6 @@ func (a *app) cmdGallery(args []string) error {
 		fmt.Fprintln(a.out, string(raw))
 		return nil
 	default:
-		return usageErr("gallery list [--kind layout|mod|theme]|install <id>|uninstall <id>|import <path-or-url> [--yes]|export <kind> <name>")
+		return usageErr("gallery list [--kind layout|mod|theme|space]|install <id>|uninstall <id>|import <path-or-url> [--yes]|export <kind> <name>")
 	}
 }

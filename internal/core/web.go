@@ -294,6 +294,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		ws.galleryAPI(w, r, path)
 		return
 	}
+	if path == "spaces" || strings.HasPrefix(path, "spaces/") {
+		ws.spaceAPI(w, r, path)
+		return
+	}
 	if path == "help" {
 		ws.helpAPI(w, r)
 		return

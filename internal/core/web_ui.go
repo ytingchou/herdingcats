@@ -304,7 +304,42 @@ body.layout-retro98 .layoutTabs button.on{background:#000080;color:#fff}
 #catForm{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
 #catInput{flex:1;font-size:15.5px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-family:inherit;min-width:0}
 @media(max-width:640px){#catBtn{right:16px;bottom:16px;width:56px;height:56px;font-size:28px}#catPanel{right:14px;bottom:84px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.spaceFrame{width:100%;height:620px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.spaceCard{cursor:pointer}.spaceCard:hover{border-color:var(--accent)}
+#sideSpaces button{display:flex;width:100%;text-align:left;gap:8px;align-items:center}
+/* Christmas effect */
+#snowLayer{position:fixed;inset:0;pointer-events:none;z-index:90;overflow:hidden;display:none}
+body.effect-christmas #snowLayer{display:block}
+.flake{position:absolute;top:-24px;color:#fff;text-shadow:0 0 6px rgba(180,220,255,.9);animation:snowFall linear infinite}
+@keyframes snowFall{to{transform:translateY(110vh) translateX(46px) rotate(320deg)}}
+#santaClimb{position:fixed;left:calc(var(--sidebar-w) - 34px);bottom:-70px;font-size:44px;z-index:91;display:none;pointer-events:none;animation:santaClimb 26s ease-in-out infinite;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
+body.effect-christmas #santaClimb{display:block}
+@keyframes santaClimb{0%{transform:translateY(0) rotate(-6deg)}38%{transform:translateY(-62vh) rotate(5deg)}46%{transform:translateY(-64vh) rotate(-14deg)}54%{transform:translateY(-62vh) rotate(8deg)}100%{transform:translateY(0) rotate(-6deg)}}
+#reindeerWall{position:fixed;right:10px;top:86px;font-size:46px;z-index:91;display:none;pointer-events:none;animation:deerWiggle 3.2s ease-in-out infinite}
+body.effect-christmas #reindeerWall{display:block}
+@keyframes deerWiggle{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(6deg) translateY(5px)}}
+body.effect-christmas .item,body.effect-christmas .zone,body.effect-christmas .galCard{position:relative}
+body.effect-christmas .item::before,body.effect-christmas .galCard::before{content:'🦌';position:absolute;right:8px;top:-16px;font-size:22px;animation:deerWiggle 3.6s ease-in-out infinite;pointer-events:none}
+body.effect-christmas button.green{background:repeating-linear-gradient(45deg,#c81e3a 0 12px,#fff7ed 12px 24px);color:#7f1d1d;border-color:#c81e3a;font-weight:800}
+body.effect-christmas #catBadge{background:#b45309;animation:bellShake 1.4s ease-in-out infinite}
+body.effect-christmas #catBtn::after{content:'🦌';position:absolute;top:-22px;right:-8px;font-size:26px}
+@keyframes bellShake{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(12deg) scale(1.12)}}
+body.effect-christmas .bar,body.effect-christmas progress{background:repeating-linear-gradient(90deg,#e11d48 0 10px,#f59e0b 10px 20px,#22c55e 20px 30px,#3b82f6 30px 40px)}
+body.effect-christmas #tab-inbox{animation:giftBounce 1.8s ease-in-out infinite}
+@keyframes giftBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+/* K-pop neon effect */
+#kpopLayer{position:fixed;inset:0;pointer-events:none;z-index:89;overflow:hidden;display:none}
+body.effect-kpop #kpopLayer{display:block}
+.kpopParticle{position:absolute;bottom:-30px;animation:kpopFloat linear infinite;text-shadow:0 0 12px #ff4ecd,0 0 22px #22d3ee}
+@keyframes kpopFloat{to{transform:translateY(-112vh) rotate(300deg)}}
+body.effect-kpop .item,body.effect-kpop .zone,body.effect-kpop .galCard,body.effect-kpop .presetCard{border:1.5px solid #ff4ecd;box-shadow:0 0 14px rgba(255,78,205,.45),0 0 28px rgba(34,211,238,.28);transform:rotate(-.4deg)}
+body.effect-kpop .item:nth-child(even),body.effect-kpop .galCard:nth-child(even){transform:rotate(.5deg);border-color:#22d3ee}
+body.effect-kpop h2,body.effect-kpop #viewTitle{background:linear-gradient(90deg,#ff4ecd,#a855f7,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+body.effect-kpop button.green{background:linear-gradient(90deg,#ff4ecd,#7c3aed,#06b6d4);border-color:#ff4ecd;box-shadow:0 0 16px rgba(255,78,205,.65)}
+body.effect-kpop #sidebar{box-shadow:inset -3px 0 18px rgba(255,78,205,.5)}
+body.effect-kpop #catBtn{box-shadow:0 0 22px rgba(255,78,205,.85),0 0 34px rgba(34,211,238,.55)}
+body.anim-none #snowLayer,body.anim-none #santaClimb,body.anim-none #reindeerWall,body.anim-none #kpopLayer{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#snowLayer,#santaClimb,#reindeerWall,#kpopLayer{display:none!important}}
 </style>
 </head>
 <body>
@@ -331,10 +366,13 @@ body.layout-retro98 .layoutTabs button.on{background:#000080;color:#fff}
 <button aria-label="導覽" id="tab-artifacts" onclick="show('artifacts')">📦 成果庫</button>
 <button aria-label="導覽" id="tab-skills" onclick="show('skills')">🎓 技能工坊</button>
 <button aria-label="導覽" id="tab-cost" onclick="show('cost')">💰 成本中心</button>
+<button aria-label="導覽" id="tab-spaces" onclick="show('spaces')">🪟 空間</button>
 <button aria-label="導覽" id="tab-gallery" onclick="show('gallery')">🛍️ Gallery</button>
 <button aria-label="導覽" id="tab-settings" onclick="show('settings')">⚙️ 設定</button>
 </div>
 </nav>
+<div class="navLabel">🪟 空間</div>
+<div id="sideSpaces"><span class="hint">還沒有空間</span></div>
 <div class="navLabel">Bot 團隊</div>
 <div id="sideRoster"><span class="hint">載入中…</span></div>
 <div id="sideFoot">
@@ -399,6 +437,8 @@ body.layout-retro98 .layoutTabs button.on{background:#000080;color:#fff}
 <button class="chip" onclick="themeChip('使用 Grok Bot 風格')">⚡ Grok Bot 風格</button>
 <button class="chip" onclick="themeChip('使用 Orca 風格')">🐋 Orca 風格</button>
 <button class="chip" onclick="themeChip('使用 herdr app 風格')">⌨️ herdr app 風格</button>
+<button class="chip" onclick="themeChip('聖誕節風格')">🎄 聖誕節慶</button>
+<button class="chip" onclick="themeChip('K-pop neon 風格')">💜 K-pop Neon</button>
 </div>
 <div id="themeMsg" class="hint"></div>
 </div>
@@ -621,6 +661,7 @@ body.layout-retro98 .layoutTabs button.on{background:#000080;color:#fff}
 <div id="costBody"><div class="item">載入中…</div></div>
 <div class="item"><h3>設定</h3>
 <div class="row"><input type="text" id="costQuota" placeholder="每週額度 tokens（例如 5000000）" style="flex:1">
+<input type="text" id="costBudgetUSD" placeholder="LiteLLM 週預算 US$（預設 500）" style="flex:1">
 <input type="text" id="costCheap" placeholder="便宜模型名稱（智慧路由用）" style="flex:1"></div>
 <div class="row"><input type="text" id="costRateModel" placeholder="費率模型名稱" style="flex:1">
 <input type="text" id="costRateUSD" placeholder="每百萬 token 美元（你自己輸入，我們不猜價格）" style="flex:1"></div>
@@ -629,14 +670,25 @@ body.layout-retro98 .layoutTabs button.on{background:#000080;color:#fff}
 <button onclick="saveCost(true)">⚡ 儲存並套用智慧路由</button>
 <button class="secondary" onclick="downloadCSV()">⬇️ 匯出 CSV</button></div>
 <div class="hint">金額只來自 provider 回報或你輸入的費率；沒有費率就只顯示 token，不猜價格。估算與實測分開標示。</div></div></section>
+<section id="view-spaces" style="display:none">
+<h2>🪟 Bot 空間：互動小 app</h2>
+<div class="hint">一句話建立，資料持久化，人和 Bot 都能更新。空間跑在沙箱裡：不能連網/讀檔，只能透過權限橋讀寫自己的資料。</div>
+<div class="item"><b>✨ 一句話建立空間</b>
+<div class="row"><input type="text" id="spacePrompt" placeholder="例如：幫我做一個 sprint 看板" style="flex:1" aria-label="空間 prompt">
+<button class="green" onclick="createSpace()">建立空間</button></div>
+<div class="chips" id="spaceTemplates"></div></div>
+<div id="spaceList" class="galGrid"><div class="item">載入中…</div></div>
+<div id="spaceStage"></div>
+</section>
 <section id="view-gallery" style="display:none">
-<h2>🛍️ Gallery：版面、mod、主題（內建離線）</h2>
+<h2>🛍️ Gallery：版面、mod、主題、空間（內建離線）</h2>
 <div class="hint">全部內建在程式裡，一鍵安裝不用連外網、不用 GitHub，公司 VM 離線也能用。原創受啟發作品，無第三方素材。mod 跑在沙箱裡：不能連網、不能讀檔、不能執行程式，只能透過你核准的權限橋存取資料。</div>
 <div class="row"><input type="text" id="galSearch" placeholder="搜尋 Gallery…" oninput="renderGallery()" style="flex:1">
 <button class="chip" onclick="galFilter='all';renderGallery()">全部</button>
 <button class="chip" onclick="galFilter='layout';renderGallery()">🧩 版面</button>
 <button class="chip" onclick="galFilter='mod';renderGallery()">🧱 Mod</button>
-<button class="chip" onclick="galFilter='theme';renderGallery()">🎨 主題</button></div>
+<button class="chip" onclick="galFilter='theme';renderGallery()">🎨 主題</button>
+<button class="chip" onclick="galFilter='space';renderGallery()">🪟 空間</button></div>
 <div id="galGrid" class="galGrid"><div class="item">載入中…</div></div>
 <h3>🧱 已安裝的 mod</h3>
 <div class="hint">啟用的 mod 顯示在下面；也可以把 mod 放進版面：在 layout JSON 加 {"type":"block","block":"mod:名稱"}。改 mod 的 main.js 存檔會自動 hot-reload。</div>
@@ -784,6 +836,7 @@ body.layout-retro98 .layoutTabs button.on{background:#000080;color:#fff}
 <div id="catForm"><input id="catInput" placeholder="問我任何使用問題喵…" aria-label="問貓咪小幫手">
 <button onclick="catSend()">送出</button></div>
 </div>
+<div id="snowLayer" aria-hidden="true"></div><div id="santaClimb" aria-hidden="true" title="聖誕老人爬牆中">🎅</div><div id="reindeerWall" aria-hidden="true" title="麋鹿巴著牆">🦌</div><div id="kpopLayer" aria-hidden="true"></div>
 <div id="toast"></div>
 <script>
 var token=new URLSearchParams(location.search).get('token')||'';
@@ -793,13 +846,13 @@ function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':t
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function safeColor(c,fb){return /^#[0-9a-fA-F]{6}$/.test(String(c||''))?String(c):(fb||'#ffe3cc')}
 function jsa(s){return esc(JSON.stringify(String(s==null?'':s)))}
-function show(v){['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','gallery','settings'].forEach(function(x){
+function show(v){['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
  var mounted=(typeof layoutState!=='undefined'&&!layoutState.legacy&&
   Object.keys(layoutBlockViews).some(function(b){return layoutBlockViews[b]===x&&layoutState.blocks[b]}));
  document.getElementById('view-'+x).style.display=(x===v||mounted?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
  if(typeof layoutShowHook==='function')layoutShowHook(v);
- if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='spaces')loadSpaces(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 var healthPending=false,homePending=false;
 var needsCount=0;
@@ -1801,7 +1854,7 @@ function sendTeamSay(){var el=document.getElementById('teamSay');var t=el.value.
  el.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&!e.shiftKey&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendTeamSay()}})})();
 
-loadHealth();loadBots();loadTheme();loadLayout();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadSkillPatterns();loadHome();
+loadHealth();loadBots();loadSpaces();loadTheme();loadLayout();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadSkillPatterns();loadHome();
 setInterval(loadHealth,15000);
 setInterval(pollLayout,3000);
 setInterval(function(){if(document.getElementById('view-home').style.display!=='none')loadHome()},5000);
@@ -1865,7 +1918,8 @@ function openArtifact(id){api('artifacts/'+id).then(function(r){
  document.getElementById('artifactDetail').innerHTML='<div class="item"><h3>'+esc(r.kind_label)+' '+esc(a.title)+'（v'+a.current_version+'）</h3>'+note+
  '<div id="artifactBody" style="white-space:pre-wrap">'+mdSafe(cur.content||'')+'</div>'+
  '<div class="row"><button onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(\'artifactBody\').innerText);toast(\'📋 已複製\')">📋 複製</button>'+
- '<button class="secondary" onclick="handoffArtifact('+jsa(a.id)+')">🤝 交給 Bot 繼續改</button></div>'+
+ '<button class="secondary" onclick="handoffArtifact('+jsa(a.id)+')">🤝 交給 Bot 繼續改</button>'+
+ '<button class="green" onclick="artifactToSpace('+jsa(a.id)+')">🪟 一鍵變空間</button></div>'+
  '<h4>版本歷史</h4>'+vers+'<div id="artifactDiff"></div></div>';
  document.getElementById('artifactDetail').scrollIntoView()})}
 function artifactVersion(id,v){api('artifacts/'+id).then(function(r){
@@ -1917,19 +1971,20 @@ function saveCost(apply){
   rate_model:document.getElementById('costRateModel').value.trim(),
   rate_usd:parseFloat(document.getElementById('costRateUSD').value)||0,
   ask_default:document.getElementById('askChiefDefault').checked?'chief-of-staff':'',
+  weekly_budget_usd:parseFloat(document.getElementById('costBudgetUSD').value)||0,
   apply_routing:!!apply};
  api('cost/settings',{method:'POST',body:JSON.stringify(body)}).then(function(r){
   toast(r.error?'❌ '+r.error:'✅ '+r.message);loadCost()})}
 function downloadCSV(){window.location='/api/cost/csv?token='+encodeURIComponent(token)}
 
 /* ===== UI redesign layer: theme, palette, inspector, shortcuts ===== */
-var viewTitles={home:'🏠 首頁',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 觸發器',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
+var viewTitles={home:'🏠 首頁',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 觸發器',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',spaces:'🪟 空間',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
 var currentView='home';
 var _show=show;
 show=function(v){currentView=v;_show(v);
  var t=document.getElementById('viewTitle');if(t)t.textContent=viewTitles[v]||v;
  document.title=(needsCount>0?'('+needsCount+') ':'')+(viewTitles[v]||v)+' · HerdingCats';
- ['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','settings'].forEach(function(x){
+ ['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
   var b=document.getElementById('tab-'+x);if(b)b.setAttribute('aria-current',x===v?'page':'false')});
  closeSidebar();
  var m=document.getElementById('main');if(m)m.scrollTop=0};
@@ -1971,7 +2026,8 @@ function palActions(){var a=[];
  a.push({icon:'🌙',label:'切換深色／淺色',hint:'動作',run:toggleTheme});
  a.push({icon:'🎨',label:'換首頁版面（預設畫廊）',hint:'客製化',run:function(){show('home');openPresetGallery()}});
  a.push({icon:'🏢',label:'切換辦公室場景',hint:'客製化',run:function(){show('home');toggleOffice()}});
- a.push({icon:'🛍️',label:'開啟 Gallery（版面/mod/主題）',hint:'Gallery',run:function(){show('gallery')}});
+ a.push({icon:'🛍️',label:'開啟 Gallery（版面/mod/主題/空間）',hint:'Gallery',run:function(){show('gallery')}});
+ a.push({icon:'🪟',label:'開啟 Bot 空間',hint:'空間',run:function(){show('spaces')}});
  a.push({icon:'🧩',label:'輪切版面（Ctrl+Shift+L）',hint:'版面',run:function(){cycleLayout()}});
  (layoutState.layouts||[]).forEach(function(l){a.push({icon:'🧩',label:'使用 '+l.name+' layout',hint:'版面',run:function(){switchLayout(l.name)}})});
  (botsCache||[]).forEach(function(b){a.push({icon:b.Emoji||'🤖',label:'和 '+b.Name+' 聊聊',hint:'Bot',run:function(){openChat(b.ID,b.Name)}})});
@@ -2182,13 +2238,16 @@ function applyThemeVars(t){if(!t)return;curTheme=t;
  document.body.classList.toggle('anim-lively',t.anim==='lively');
  document.body.classList.toggle('font-mono',t.font==='mono');
  document.body.classList.toggle('font-serif',t.font==='serif');
+ document.body.classList.toggle('effect-christmas',t.effect==='christmas');
+ document.body.classList.toggle('effect-kpop',t.effect==='kpop');
+ renderFestiveLayers(t);
  var scene=document.getElementById('officeScene');
  if(scene){scene.classList.toggle('on',t.scene==='office');
   scene.setAttribute('data-variant',t.scene_variant||'office');
   var hour=new Date().getHours();
   var night=t.scene_time==='night'||(t.scene_time==='auto'&&(hour>=19||hour<6));
   scene.classList.toggle('night',!!night);
-  var titles={office:'🏢 Bot 辦公室',cafe:'☕ 貓咪咖啡館',space:'🚀 太空站控制台',notebook:'🌸 春日手帳小屋',beach:'🏖️ 海邊小屋辦公室',newspaper:'📰 報紙編輯室',game:'🎮 遊戲任務板',muse:'🐱 Muse 風格辦公室',grok:'⚡ Grok Bot 風格辦公室',orca:'🐋 Orca 風格辦公室',herdr:'⌨️ herdr app 風格辦公室',starship:'🚀 星艦艦橋',cyberpunk:'🌃 賽博龐克霓虹辦公室',retro:'🪟 復古 98 辦公室',holiday:'🎄 節慶小屋'};
+  var titles={office:'🏢 Bot 辦公室',cafe:'☕ 貓咪咖啡館',space:'🚀 太空站控制台',notebook:'🌸 春日手帳小屋',beach:'🏖️ 海邊小屋辦公室',newspaper:'📰 報紙編輯室',game:'🎮 遊戲任務板',muse:'🐱 Muse 風格辦公室',grok:'⚡ Grok Bot 風格辦公室',orca:'🐋 Orca 風格辦公室',herdr:'⌨️ herdr app 風格辦公室',starship:'🚀 星艦艦橋',cyberpunk:'🌃 賽博龐克霓虹辦公室',retro:'🪟 復古 98 辦公室',holiday:'🎄 節慶小屋',christmas:'🎄 聖誕節慶辦公室',kpop:'💜 K-pop Neon 舞台'};
   var tt=document.getElementById('officeTitle');if(tt)tt.textContent=titles[t.scene_variant]||titles.office}
  var tog=document.getElementById('officeToggle');
  if(tog)tog.textContent=t.scene==='office'?'📋 經典版面':'🏢 辦公室場景';
@@ -2319,6 +2378,8 @@ var officePalettes={
  cyberpunk:{floor:'#17102e',floor2:'#120b24',carpet:'#2a1650',wall:'#3b1d6e',wallTop:'#5b2ea6',desk:'#241243',deskTop:'#33195e',chair:'#ff2e88',table:'#2a1650',sofa:'#3d1a63',plant:'#22d3ee',label:'#f0abfc',rug:'#831843'},
  retro:{floor:'#b8b0a0',floor2:'#a89f8d',carpet:'#7d8a99',wall:'#6b6558',wallTop:'#8a8474',desk:'#9a8f7a',deskTop:'#b3a78e',chair:'#555f6b',table:'#7a6f5c',sofa:'#6f7d6a',plant:'#4a7d44',label:'#33302a',rug:'#8a4a3a'},
  holiday:{floor:'#e6d9bd',floor2:'#dcc9a4',carpet:'#7d9b76',wall:'#7a4a3a',wallTop:'#96604a',desk:'#a06a4a',deskTop:'#bb875e',chair:'#b91c1c',table:'#7a4a38',sofa:'#4a7d44',plant:'#2e6b34',label:'#5d3a2e',rug:'#b91c1c'},
+ christmas:{floor:'#1d3a2a',floor2:'#17301f',carpet:'#7d1f2d',wall:'#5d3a2e',wallTop:'#7a4a3a',desk:'#6b4a2f',deskTop:'#85603c',chair:'#b91c1c',table:'#5d3a2e',sofa:'#2e6b34',plant:'#22c55e',label:'#fde68a',rug:'#b91c1c'},
+ kpop:{floor:'#241040',floor2:'#1c0b2e',carpet:'#ff4ecd',wall:'#46237a',wallTop:'#6d28d9',desk:'#30165a',deskTop:'#46237a',chair:'#22d3ee',table:'#2a1650',sofa:'#7c3aed',plant:'#ff4ecd',label:'#fdf4ff',rug:'#831843'},
  herdr:{floor:'#16211c',floor2:'#121c17',carpet:'#1e3329',wall:'#2c4a3a',wallTop:'#3a5f4a',desk:'#1c2e26',deskTop:'#263e33',chair:'#3ddc84',table:'#1a2c24',sofa:'#274236',plant:'#3ddc84',label:'#9fe8c0',rug:'#1e4a34'}};
 function officePal(){var v=(curTheme&&curTheme.scene_variant)||'office';return officePalettes[v]||officePalettes.office}
 function deskPos(i){var col=i%6,row=Math.floor(i/6);return{x:105+col*118,y:150+row*138}}
@@ -2517,7 +2578,7 @@ function officeChar(ctx,c,now,pal){var b=c.bot;if(!b)return;
  ctx.fillStyle='#ffe0bd';ctx.beginPath();ctx.arc(x,y-20,15,0,7);ctx.fill();
  ctx.strokeStyle='rgba(0,0,0,0.15)';ctx.lineWidth=1.2;ctx.stroke();
  ctx.font='19px sans-serif';ctx.textAlign='center';ctx.fillText(b.emoji||'🤖',x,y-13);
- var hat={holiday:'🎅',cafe:'☕',starship:'🖖',space:'🖖',cyberpunk:'🕶️',retro:'🧢',beach:'👒'}[officeVariant()];
+ var hat={holiday:'🎅',christmas:'🎅',kpop:'🎤',cafe:'☕',starship:'🖖',space:'🖖',cyberpunk:'🕶️',retro:'🧢',beach:'👒'}[officeVariant()];
  if(hat&&officeHash(b.id)%3===0){ctx.font='14px sans-serif';ctx.fillText(hat,x+13,y-30)}
  if(officeActivity(c,now)==='nap'){
   ctx.fillStyle='rgba(70,90,160,0.9)';ctx.font='700 '+(13+Math.sin(now*2+c.phase)*2)+'px sans-serif';
@@ -2580,6 +2641,8 @@ function officeRoomNames(){
   cyberpunk:['🌃 駭客窩','🔒 密談室','💜 霓虹休息區','🥤 能量飲吧','🖥️ 伺服器角'],
   retro:['🪟 辦公桌區','📺 會議室','🛋️ 休息區','☕ 茶水間','🗄️ 檔案櫃'],
   holiday:['🎄 節慶座位','🎁 禮物會議室','🔥 壁爐休息區','🍫 熱可可吧','⭐ 聖誕樹角'],
+  christmas:['🎄 聖誕座位','🎁 禮物會議室','🔥 壁爐休息區','🍫 熱可可吧','⭐ 聖誕樹角'],
+  kpop:['🎤 舞台座位','💜 應援會議室','✨ 粉絲休息區','🧋 珍奶吧','📸 小卡牆'],
   beach:['🏖️ 海邊座位','🐚 會議小屋','🌴 吊床區','🍹 果汁吧','📚 閱讀角'],
   game:['🎮 任務座位','🏆 公會會議室','🛋️ 存檔點','🧪 藥水吧','📜 任務牆']};
  return names[v]||['💼 開放座位區','🗣️ 會議室','🛋️ 休息區','☕ 茶水間','📚 專注角']}
@@ -2628,7 +2691,7 @@ function officeDecor(ctx,pal,now){
   ctx.fillStyle='#141414';ctx.font='15px monospace';
   ctx.fillText('C:/CATS> run team.exe',550,104);
   ctx.font='30px sans-serif';ctx.fillText('💾',760,470);ctx.fillText('📠',250,610)}
- else if(v==='holiday'){
+ else if(v==='holiday'||v==='christmas'){
   ctx.font='86px sans-serif';ctx.fillText('🎄',1140,520);
   var cols=['#e11d48','#f59e0b','#22c55e','#3b82f6','#eab308'];
   for(var t=0;t<16;t++){var tx=1108+(t%4)*22,ty=462+Math.floor(t/4)*26;
@@ -2639,6 +2702,20 @@ function officeDecor(ctx,pal,now){
    ctx.beginPath();ctx.arc(gx,gy,4,0,7);ctx.fill()}
   ctx.font='30px sans-serif';ctx.fillText('🎁',860,720);ctx.fillText('🧦',90,470);
   ctx.fillText('⛄',700,720)}
+ else if(v==='kpop'){
+  ctx.shadowColor='#ff4ecd';ctx.shadowBlur=22;
+  ctx.fillStyle='#fdf4ff';ctx.font='700 34px sans-serif';
+  ctx.fillText('💜 K-POP NEON STAGE ✨',540,92);
+  ctx.shadowColor='#22d3ee';ctx.fillStyle='#a5f3fc';
+  ctx.font='700 20px sans-serif';ctx.fillText('🎤 COMEBACK STAGE 🎤',1000,470);
+  ctx.shadowBlur=0;
+  var beamCols=['rgba(255,78,205,0.20)','rgba(34,211,238,0.20)','rgba(168,85,247,0.20)'];
+  [240,540,840].forEach(function(x,i){
+   ctx.fillStyle=beamCols[(i+Math.floor(now))%3];
+   ctx.beginPath();ctx.moveTo(x,30);ctx.lineTo(x-150,560);ctx.lineTo(x+150,560);ctx.closePath();ctx.fill();
+   ctx.font='30px sans-serif';ctx.fillText('💡',x,52)});
+  ctx.font='30px sans-serif';ctx.fillText('🪩',1140,150);ctx.fillText('💖',90,520);
+  ctx.fillText('⭐',760,470);ctx.fillText('🎧',250,610)}
  else if(v==='beach'){
   ctx.font='40px sans-serif';ctx.fillText('⛱️',760,470);ctx.fillText('🐚',250,610)}
  else if(v==='game'){
@@ -2801,6 +2878,13 @@ function layoutCollectBlocks(node,out){
 function layoutMountBlock(node){
  var wrap=document.createElement('div');wrap.className='layoutBlock';
  wrap.setAttribute('data-block',node.block||'text');
+ if(node.block&&node.block.indexOf('space:')===0){
+  var spaceID=node.block.slice(6);
+  var shead=document.createElement('div');shead.className='layoutBlockHead';
+  shead.textContent=node.title||('🪟 空間：'+spaceID);wrap.appendChild(shead);
+  var sbody=document.createElement('div');sbody.className='layoutBlockBody';
+  sbody.setAttribute('data-space-host',spaceID);wrap.appendChild(sbody);
+  setTimeout(function(){mountSpace(sbody,spaceID)},30);return wrap}
  if(node.block&&node.block.indexOf('mod:')===0){
   var modName=node.block.slice(4);
   var mhead=document.createElement('div');mhead.className='layoutBlockHead';
@@ -2873,7 +2957,9 @@ function layoutAfterMount(){
  if(layoutState.blocks['team-board'])loadTeam();
  if(layoutState.blocks['home-zones']||layoutState.blocks.office)loadHome();
  document.querySelectorAll('[data-mod-host]').forEach(function(el){
-  if(!el.querySelector('iframe'))mountMod(el,el.getAttribute('data-mod-host'))})}
+  if(!el.querySelector('iframe'))mountMod(el,el.getAttribute('data-mod-host'))});
+ document.querySelectorAll('[data-space-host]').forEach(function(el){
+  if(!el.querySelector('iframe'))mountSpace(el,el.getAttribute('data-space-host'))})}
 function renderLayout(payload,quiet){
  if(!payload||!payload.layout)return;
  var prevError=layoutState.error;
@@ -3195,7 +3281,7 @@ function catGreet(){api('health').then(function(h){
  catBubble(msg,'cat');
  document.getElementById('catSub').textContent=(h.ai_configured&&!h.demo)?'AI 已連線，隨叫隨到喵':'練習模式中，先用常見問題陪你喵';
 }).catch(function(){catBubble('喵！我是貓咪小幫手 🐱 使用問題都可以問我！','cat')});
- var chips=['怎麼開始？','連不上 AI','Bot 怎麼開會？','怎麼建立技能？','怎麼換版面？','Gallery 怎麼安裝？','Bot 卡住了','快捷鍵'];
+ var chips=['怎麼開始？','連不上 AI','Bot 空間怎麼用？','聖誕節風格','LiteLLM 用量','Bot 怎麼開會？','怎麼建立技能？','Gallery 怎麼安裝？','Bot 卡住了','快捷鍵'];
  var box=document.getElementById('catChips');box.innerHTML='';
  chips.forEach(function(c){var b=document.createElement('button');b.textContent=c;
   b.addEventListener('click',function(){catAsk(c)});box.appendChild(b)})}
@@ -3228,6 +3314,143 @@ function catAsk(text){if(catBusy)return;catBubble(text,'me');catBusy=true;
  }).catch(function(){typing.textContent='喵嗚，連線出問題，請確認 HerdingCats 視窗還開著。';catBusy=false})}
 document.getElementById('catInput').addEventListener('keydown',function(e){
  if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();catSend()}});
+
+
+/* ---------- Bot Spaces + festive effects ---------- */
+var spacesCache=[];
+function renderFestiveLayers(t){
+ var snow=document.getElementById('snowLayer');
+ if(snow){
+  var n=(t&&t.effect==='christmas')?(t.snow||70):0;
+  if(snow.childElementCount!==n){
+   var html='';
+   for(var i=0;i<n;i++){
+    var left=(i*37)%100,size=10+(i*13)%18,dur=7+(i*7)%9,delay=-((i*11)%12);
+    html+='<span class="flake" style="left:'+left+'%;font-size:'+size+'px;animation-duration:'+dur+'s;animation-delay:'+delay+'s">'+(i%5===0?'❄':'•')+'</span>'}
+   snow.innerHTML=html}}
+ var kp=document.getElementById('kpopLayer');
+ if(kp){
+  var want=(t&&t.effect==='kpop')?34:0;
+  if(kp.childElementCount!==want){
+   var icons=['💜','💖','⭐','✨','🪄','💗'];
+   var h2='';
+   for(var j=0;j<want;j++){
+    h2+='<span class="kpopParticle" style="left:'+((j*29)%100)+'%;font-size:'+(14+(j*11)%20)+'px;animation-duration:'+(6+(j*5)%8)+'s;animation-delay:-'+((j*7)%10)+'s">'+icons[j%icons.length]+'</span>'}
+   kp.innerHTML=h2}}}
+function loadSpaces(){return api('spaces').then(function(r){
+ spacesCache=r.spaces||[];
+ var side=document.getElementById('sideSpaces');
+ if(side)side.innerHTML=spacesCache.length?spacesCache.map(function(sp){
+  return '<button class="secondary" onclick="openSpace('+jsa(sp.id)+')">'+esc(sp.emoji||'🪟')+' '+esc(sp.label)+'</button>'}).join('')
+  :'<span class="hint">還沒有空間，點「🪟 空間」建立</span>';
+ var tpl=document.getElementById('spaceTemplates');
+ if(tpl)tpl.innerHTML=(r.templates||[]).map(function(t){
+  return '<button class="chip" onclick="createSpaceTemplate('+jsa(t.id)+')">'+esc(t.emoji)+' '+esc(t.label)+'</button>'}).join('');
+ var list=document.getElementById('spaceList');
+ if(list)list.innerHTML=spacesCache.length?spacesCache.map(function(sp){
+  var perms=(sp.permissions||[]).join('、')||'只有自己的資料';
+  return '<div class="galCard spaceCard" onclick="openSpace('+jsa(sp.id)+')"><b>'+esc(sp.emoji||'🪟')+' '+esc(sp.label)+'</b>'+
+  '<div class="hint">'+esc(sp.description||'')+'</div>'+
+  '<div class="hint">資料表：'+esc((sp.tables||[]).map(function(t){return t.label}).join('、'))+' · v'+sp.version+'</div>'+
+  '<div class="galPerms">🔐 '+esc(perms)+'</div></div>'}).join('')
+  :'<div class="item">還沒有空間。打一句話，或點上面的範本建立第一個。</div>';
+ return r}).catch(function(){})}
+function createSpace(){
+ var v=document.getElementById('spacePrompt').value.trim();
+ if(!v){toast('打一句話，例如「幫我做一個 sprint 看板」');return}
+ api('spaces/create',{method:'POST',body:JSON.stringify({prompt:v})}).then(function(r){
+  if(r.error){toast('❌ '+r.error);return}
+  toast(r.message||'🪟 空間建好了');loadSpaces().then(function(){openSpace(r.space.id)})})}
+function createSpaceTemplate(id){
+ api('spaces/create',{method:'POST',body:JSON.stringify({template:id})}).then(function(r){
+  if(r.error){toast('❌ '+r.error);return}
+  toast(r.message||'🪟 空間建好了');loadSpaces().then(function(){openSpace(r.space.id)})})}
+function artifactToSpace(id){
+ api('spaces/from-artifact',{method:'POST',body:JSON.stringify({artifact_id:id})}).then(function(r){
+  if(r.error){toast('❌ '+r.error);return}
+  toast(r.message||'🪟 已變成空間');show('spaces');
+  loadSpaces().then(function(){openSpace(r.space.id)})})}
+function openSpace(id){show('spaces');
+ var stage=document.getElementById('spaceStage');if(!stage)return;
+ var sp=spacesCache.filter(function(x){return x.id===id})[0];
+ stage.innerHTML='<div class="item"><div class="row"><b>'+esc(sp?sp.emoji:'🪟')+' '+esc(sp?sp.label:id)+'</b>'+
+  '<span class="hint">'+esc(sp?sp.description:'')+'</span><span style="flex:1"></span>'+
+  '<button class="secondary" onclick="spaceVersions('+jsa(id)+')">🕘 版本</button>'+
+  '<button class="secondary" onclick="spaceExport('+jsa(id)+',false)">📦 匯出 pack</button>'+
+  '<button class="secondary" onclick="spaceExport('+jsa(id)+',true)">📦 含資料匯出</button>'+
+  '<button class="secondary" onclick="spaceDelete('+jsa(id)+')">🗑️ 刪除</button></div>'+
+  '<div data-space-host="'+esc(id)+'"></div><div id="spaceMeta"></div></div>';
+ var host=stage.querySelector('[data-space-host]');
+ mountSpace(host,id);stage.scrollIntoView()}
+function mountSpace(host,id){
+ if(!host||host.querySelector('iframe'))return;
+ api('spaces/'+encodeURIComponent(id)+'/code').then(function(r){
+  if(r.error){host.innerHTML='<div class="warn">'+esc(r.error)+'</div>';return}
+  var bridge='<script>(function(){var seq=0,pending={};'+
+   'window.addEventListener("message",function(e){var d=e.data||{};'+
+   'if(d.type!=="hc-space-result")return;var p=pending[d.id];if(!p)return;delete pending[d.id];'+
+   'if(d.error)p.reject(new Error(d.error));else p.resolve(d.result)});'+
+   'function call(method,params){return new Promise(function(resolve,reject){'+
+   'var id=++seq;pending[id]={resolve:resolve,reject:reject};'+
+   'parent.postMessage({type:"hc-space-call",id:id,method:method,params:params||{}},"*")})}'+
+   'window.hc={space:{tables:function(){return call("space.tables")},'+
+   'list:function(t){return call("space.list",{table:t})},'+
+   'insert:function(t,row){return call("space.insert",{table:t,row:row})},'+
+   'update:function(t,rowId,patch){return call("space.update",{table:t,id:rowId,patch:patch})},'+
+   'remove:function(t,rowId){return call("space.remove",{table:t,id:rowId})},'+
+   'kvGet:function(k){return call("space.kvGet",{key:k})},'+
+   'kvSet:function(k,v){return call("space.kvSet",{key:k,value:v})},'+
+   'tasks:function(){return call("space.tasks")},inbox:function(){return call("space.inbox")},'+
+   'askBot:function(bot,prompt){return call("space.askBot",{bot:bot,prompt:prompt})}}};})();<\/script>';
+  var doc='<!DOCTYPE html><html><head><meta charset="utf-8">'+
+   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:; connect-src \'none\'">'+
+   '</head><body>'+bridge+r.html+'</body></html>';
+  var frame=document.createElement('iframe');
+  frame.className='spaceFrame';
+  frame.setAttribute('sandbox','allow-scripts');
+  frame.setAttribute('title','Bot 空間 '+id);
+  frame.srcdoc=doc;
+  host.appendChild(frame);
+  if(!window.__spaceBridgeBound){window.__spaceBridgeBound=true;
+   window.addEventListener('message',function(e){
+    var d=e.data||{};if(d.type!=='hc-space-call')return;
+    var frames=document.querySelectorAll('iframe.spaceFrame'),owner=null;
+    frames.forEach(function(f){if(f.contentWindow===e.source)owner=f});
+    if(!owner)return;
+    var holder=owner.closest('[data-space-host]');
+    var sid=holder?holder.getAttribute('data-space-host'):'';
+    api('spaces/'+encodeURIComponent(sid)+'/call',{method:'POST',
+     body:JSON.stringify({method:d.method,params:d.params||{}})})
+    .then(function(res){
+     owner.contentWindow.postMessage({type:'hc-space-result',id:d.id,
+      error:res.error||'',result:res.result},'*')})
+    .catch(function(){
+     owner.contentWindow.postMessage({type:'hc-space-result',id:d.id,
+      error:'空間橋接失敗',result:null},'*')})})}
+ }).catch(function(){host.innerHTML='<div class="warn">空間載入失敗</div>'})}
+function spaceVersions(id){
+ api('spaces/'+encodeURIComponent(id)+'/versions').then(function(r){
+  var meta=document.getElementById('spaceMeta');if(!meta)return;
+  meta.innerHTML='<h4>🕘 版本歷史</h4>'+((r.versions||[]).map(function(v){
+   return '<div class="row"><span>v'+v.version+' · '+esc(v.note||'')+' · '+esc(v.actor||'')+'</span>'+
+   '<button class="secondary" onclick="spaceRestore('+jsa(id)+','+v.version+')">還原</button></div>'}).join('')
+   ||'<div class="hint">還沒有舊版本</div>')})}
+function spaceRestore(id,v){
+ if(!confirm('還原到 v'+v+'？目前狀態會先自動備份。'))return;
+ api('spaces/'+encodeURIComponent(id)+'/restore',{method:'POST',body:JSON.stringify({version:v})}).then(function(r){
+  toast(r.error?'❌ '+r.error:(r.message||'已還原'));
+  loadSpaces().then(function(){openSpace(id)})})}
+function spaceExport(id,withData){
+ api('spaces/'+encodeURIComponent(id)+'/export',{method:'POST',body:JSON.stringify({include_data:!!withData})}).then(function(r){
+  if(r.error){toast('❌ '+r.error);return}
+  openModal('<h2>📦 空間 pack（私有分享）</h2><div class="hint">存成 .json 放 private GitLab/Azure，同事在 Gallery 私有匯入區貼網址或選檔案。'+(withData?'含資料，已通過機密掃描。':'不含資料。')+'</div>'+
+  '<textarea style="min-height:220px">'+esc(r.pack)+'</textarea>'+
+  '<div class="row"><button class="secondary" onclick="closeModal()">完成</button></div>')})}
+function spaceDelete(id){
+ if(!confirm('刪除這個空間與它的資料？'))return;
+ api('spaces/'+encodeURIComponent(id)+'/delete',{method:'POST',body:'{}'}).then(function(r){
+  toast(r.error?'❌ '+r.error:(r.message||'已刪除'));
+  document.getElementById('spaceStage').innerHTML='';loadSpaces()})}
 
 
 /* ---------- Gallery + sandboxed mods ----------
@@ -3270,7 +3493,7 @@ function galleryInstall(id){
   toast(r.message||'✅ 已安裝');
   if(r.theme&&typeof applyThemeVars==='function')applyThemeVars(r.theme);
   if(r.layout&&typeof renderLayout==='function'){renderLayout(r.layout);layoutShowAfterSwitch(r.layout)}
-  loadGallery()}).catch(function(){toast('❌ 安裝失敗，連線出問題')})}
+  loadGallery();if(typeof loadSpaces==='function')loadSpaces()}).catch(function(){toast('❌ 安裝失敗，連線出問題')})}
 function galleryUninstall(id){
  if(!confirm('移除這個項目？'))return;
  api('gallery/uninstall',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){

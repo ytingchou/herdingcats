@@ -57,6 +57,8 @@ var modPermissions = map[string]string{
 	"read:cost":      "讀取成本中心用量",
 	"read:meetings":  "讀取 Bot 會議紀錄",
 	"read:artifacts": "讀取成果庫清單",
+	"read:system":    "讀取本機 CPU/RAM 使用率",
+	"read:litellm":   "讀取公司 LiteLLM 用量與週預算（金鑰不外洩）",
 	"read:skills":    "讀取技能清單",
 	"action:approve": "核准/拒絕待決事項",
 	"action:chat":    "派工作給 Bot（開新任務）",
@@ -69,6 +71,7 @@ var modCallPermission = map[string]string{
 	"bots": "read:bots", "tasks": "read:tasks", "inbox": "read:inbox",
 	"cost": "read:cost", "meetings": "read:meetings",
 	"artifacts": "read:artifacts", "skills": "read:skills",
+	"system": "read:system", "litellm.usage": "read:litellm",
 	"approve": "action:approve", "chat": "action:chat",
 	"meeting":     "action:meeting",
 	"storage.get": "storage", "storage.set": "storage",
@@ -490,6 +493,11 @@ func (ws *webServer) modCall(name, method string, params map[string]any) (any, e
 				"bots": s.BotIDs, "runs": s.Runs, "version": s.Version})
 		}
 		return out, nil
+	case "system":
+		return systemStats(), nil
+	case "litellm.usage":
+		force, _ := params["force"].(bool)
+		return a.litellmUsageReport(force), nil
 	case "approve":
 		id, act := str("id"), str("action")
 		a.mu.Lock()
