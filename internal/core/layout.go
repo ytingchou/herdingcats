@@ -163,6 +163,7 @@ weight 會被 clamp 到 0.2–5，min_w/min_h clamp 到 0–1200/0–900。
 sidebar（側邊欄）、office（辦公室地圖）、home-zones（首頁四區）、
 chat（對話）、team-board（團隊協作）、inbox（需要你）、tasks（任務）、
 artifacts（成果庫）、cost（成本中心）、cat-helper（貓咪小幫手）、
+mod:<名稱>（沙箱 mod 面板，例如 mod:agent-cards；先在 Gallery 安裝）、
 text（純文字：{"type":"block","block":"text","title":"標題","text":"內文"}）
 
 text/title/label 只接受純文字：含 < > 或 script 的內容會被驗證擋下，
@@ -286,8 +287,11 @@ func validateLayout(l LayoutFile) []string {
 				walk(c, fmt.Sprintf("%s.children[%d]", path, i), depth+1)
 			}
 		case "block":
-			if !layoutBlocks[n.Block] {
-				problems = append(problems, fmt.Sprintf("%s 的 block %q 不存在（可用：sidebar/office/home-zones/chat/team-board/inbox/tasks/artifacts/cost/cat-helper/text）", path, n.Block))
+			isMod := strings.HasPrefix(n.Block, "mod:")
+			if isMod && !layoutNameRe.MatchString(strings.TrimPrefix(n.Block, "mod:")) {
+				problems = append(problems, fmt.Sprintf("%s 的 mod block %q 不合法（格式 mod:<mod名稱>）", path, n.Block))
+			} else if !isMod && !layoutBlocks[n.Block] {
+				problems = append(problems, fmt.Sprintf("%s 的 block %q 不存在（可用：sidebar/office/home-zones/chat/team-board/inbox/tasks/artifacts/cost/cat-helper/text/mod:<名稱>）", path, n.Block))
 			} else if n.Block != "text" {
 				seen[n.Block]++
 				if seen[n.Block] == 2 {

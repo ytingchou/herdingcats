@@ -228,6 +228,15 @@ body.font-serif{font-family:Georgia,"Songti TC","PMingLiU",serif}
 .layoutCol{display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;min-width:0}
 .layoutPane{min-height:0;min-width:0;display:flex}
 .layoutPane>*{flex:1;min-height:0;min-width:0}
+.galGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin:12px 0}
+.galCard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.galPreview{height:86px;border-radius:12px;border:1px solid var(--line);display:flex;overflow:hidden}
+.galPreview div{flex:1;display:flex;align-items:center;justify-content:center;font-size:12px;padding:4px;text-align:center}
+.galSwatches{display:flex;gap:6px}
+.galSwatches span{width:26px;height:26px;border-radius:8px;border:1px solid var(--line)}
+.galPerms{font-size:12.5px;color:var(--muted)}
+.modFrame{width:100%;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.modShelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin:12px 0}
 .layoutBlock{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:auto;display:flex;flex-direction:column;min-height:0}
 .layoutBlockHead{flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:14.5px;background:var(--surface2);border-radius:16px 16px 0 0}
 .layoutBlockBody{flex:1;min-height:0;overflow:auto;padding:6px 14px 14px}
@@ -322,6 +331,7 @@ body.layout-retro98 .layoutTabs button.on{background:#000080;color:#fff}
 <button aria-label="導覽" id="tab-artifacts" onclick="show('artifacts')">📦 成果庫</button>
 <button aria-label="導覽" id="tab-skills" onclick="show('skills')">🎓 技能工坊</button>
 <button aria-label="導覽" id="tab-cost" onclick="show('cost')">💰 成本中心</button>
+<button aria-label="導覽" id="tab-gallery" onclick="show('gallery')">🛍️ Gallery</button>
 <button aria-label="導覽" id="tab-settings" onclick="show('settings')">⚙️ 設定</button>
 </div>
 </nav>
@@ -619,6 +629,24 @@ body.layout-retro98 .layoutTabs button.on{background:#000080;color:#fff}
 <button onclick="saveCost(true)">⚡ 儲存並套用智慧路由</button>
 <button class="secondary" onclick="downloadCSV()">⬇️ 匯出 CSV</button></div>
 <div class="hint">金額只來自 provider 回報或你輸入的費率；沒有費率就只顯示 token，不猜價格。估算與實測分開標示。</div></div></section>
+<section id="view-gallery" style="display:none">
+<h2>🛍️ Gallery：版面、mod、主題（內建離線）</h2>
+<div class="hint">全部內建在程式裡，一鍵安裝不用連外網、不用 GitHub，公司 VM 離線也能用。原創受啟發作品，無第三方素材。mod 跑在沙箱裡：不能連網、不能讀檔、不能執行程式，只能透過你核准的權限橋存取資料。</div>
+<div class="row"><input type="text" id="galSearch" placeholder="搜尋 Gallery…" oninput="renderGallery()" style="flex:1">
+<button class="chip" onclick="galFilter='all';renderGallery()">全部</button>
+<button class="chip" onclick="galFilter='layout';renderGallery()">🧩 版面</button>
+<button class="chip" onclick="galFilter='mod';renderGallery()">🧱 Mod</button>
+<button class="chip" onclick="galFilter='theme';renderGallery()">🎨 主題</button></div>
+<div id="galGrid" class="galGrid"><div class="item">載入中…</div></div>
+<h3>🧱 已安裝的 mod</h3>
+<div class="hint">啟用的 mod 顯示在下面；也可以把 mod 放進版面：在 layout JSON 加 {"type":"block","block":"mod:名稱"}。改 mod 的 main.js 存檔會自動 hot-reload。</div>
+<div id="modShelf" class="modShelf"></div>
+<h3>📥 從公司私有 Git 安裝</h3>
+<div class="item"><div class="hint">貼私有 GitLab/Azure 的 pack 網址（raw 檔案或 .zip），或本機資料夾/.zip/.json 路徑。安裝前會先審查權限與程式碼提醒，確認才安裝。不需要、也不會連 GitHub 或外網。</div>
+<div class="row"><input type="text" id="galImportSource" placeholder="https://gitlab.company.local/.../pack.json 或 C:\packs\my-mod" style="flex:1">
+<button class="green" onclick="galleryImport(false)">審查並安裝</button></div>
+<div id="galImportResult"></div></div>
+</section>
 <section id="view-settings" style="display:none">
 <h2>⚙️ AI 連線設定</h2>
 <div id="setupSummary" class="item">載入中…</div>
@@ -764,13 +792,13 @@ function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':t
  return fetch('/api/'+path,opts).then(function(r){return r.json()})}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function jsa(s){return esc(JSON.stringify(String(s==null?'':s)))}
-function show(v){['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','settings'].forEach(function(x){
+function show(v){['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','gallery','settings'].forEach(function(x){
  var mounted=(typeof layoutState!=='undefined'&&!layoutState.legacy&&
   Object.keys(layoutBlockViews).some(function(b){return layoutBlockViews[b]===x&&layoutState.blocks[b]}));
  document.getElementById('view-'+x).style.display=(x===v||mounted?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
  if(typeof layoutShowHook==='function')layoutShowHook(v);
- if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 var healthPending=false,homePending=false;
 var needsCount=0;
@@ -1892,7 +1920,7 @@ function saveCost(apply){
 function downloadCSV(){window.location='/api/cost/csv?token='+encodeURIComponent(token)}
 
 /* ===== UI redesign layer: theme, palette, inspector, shortcuts ===== */
-var viewTitles={home:'🏠 首頁',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 觸發器',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',settings:'⚙️ 設定'};
+var viewTitles={home:'🏠 首頁',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 觸發器',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
 var currentView='home';
 var _show=show;
 show=function(v){currentView=v;_show(v);
@@ -1940,6 +1968,7 @@ function palActions(){var a=[];
  a.push({icon:'🌙',label:'切換深色／淺色',hint:'動作',run:toggleTheme});
  a.push({icon:'🎨',label:'換首頁版面（預設畫廊）',hint:'客製化',run:function(){show('home');openPresetGallery()}});
  a.push({icon:'🏢',label:'切換辦公室場景',hint:'客製化',run:function(){show('home');toggleOffice()}});
+ a.push({icon:'🛍️',label:'開啟 Gallery（版面/mod/主題）',hint:'Gallery',run:function(){show('gallery')}});
  a.push({icon:'🧩',label:'輪切版面（Ctrl+Shift+L）',hint:'版面',run:function(){cycleLayout()}});
  (layoutState.layouts||[]).forEach(function(l){a.push({icon:'🧩',label:'使用 '+l.name+' layout',hint:'版面',run:function(){switchLayout(l.name)}})});
  (botsCache||[]).forEach(function(b){a.push({icon:b.Emoji||'🤖',label:'和 '+b.Name+' 聊聊',hint:'Bot',run:function(){openChat(b.ID,b.Name)}})});
@@ -2767,6 +2796,13 @@ function layoutCollectBlocks(node,out){
 function layoutMountBlock(node){
  var wrap=document.createElement('div');wrap.className='layoutBlock';
  wrap.setAttribute('data-block',node.block||'text');
+ if(node.block&&node.block.indexOf('mod:')===0){
+  var modName=node.block.slice(4);
+  var mhead=document.createElement('div');mhead.className='layoutBlockHead';
+  mhead.textContent=node.title||('🧱 mod：'+modName);wrap.appendChild(mhead);
+  var mbody=document.createElement('div');mbody.className='layoutBlockBody';
+  mbody.setAttribute('data-mod-host',modName);wrap.appendChild(mbody);
+  setTimeout(function(){mountMod(mbody,modName)},30);return wrap}
  if(node.block==='text'){
   var tx=document.createElement('div');tx.className='layoutText';
   if(node.title){var h=document.createElement('h3');h.textContent=node.title;tx.appendChild(h)}
@@ -2829,7 +2865,9 @@ function layoutAfterMount(){
  if(layoutState.blocks.artifacts)loadArtifacts();
  if(layoutState.blocks.cost)loadCost();
  if(layoutState.blocks['team-board'])loadTeam();
- if(layoutState.blocks['home-zones']||layoutState.blocks.office)loadHome()}
+ if(layoutState.blocks['home-zones']||layoutState.blocks.office)loadHome();
+ document.querySelectorAll('[data-mod-host]').forEach(function(el){
+  if(!el.querySelector('iframe'))mountMod(el,el.getAttribute('data-mod-host'))})}
 function renderLayout(payload,quiet){
  if(!payload||!payload.layout)return;
  var prevError=layoutState.error;
@@ -3134,7 +3172,7 @@ function catGreet(){api('health').then(function(h){
  catBubble(msg,'cat');
  document.getElementById('catSub').textContent=(h.ai_configured&&!h.demo)?'AI 已連線，隨叫隨到喵':'練習模式中，先用常見問題陪你喵';
 }).catch(function(){catBubble('喵！我是貓咪小幫手 🐱 使用問題都可以問我！','cat')});
- var chips=['怎麼開始？','連不上 AI','Bot 怎麼開會？','怎麼建立技能？','怎麼換版面？','Bot 卡住了','快捷鍵'];
+ var chips=['怎麼開始？','連不上 AI','Bot 怎麼開會？','怎麼建立技能？','怎麼換版面？','Gallery 怎麼安裝？','Bot 卡住了','快捷鍵'];
  var box=document.getElementById('catChips');box.innerHTML='';
  chips.forEach(function(c){var b=document.createElement('button');b.textContent=c;
   b.addEventListener('click',function(){catAsk(c)});box.appendChild(b)})}
@@ -3167,6 +3205,155 @@ function catAsk(text){if(catBusy)return;catBubble(text,'me');catBusy=true;
  }).catch(function(){typing.textContent='喵嗚，連線出問題，請確認 HerdingCats 視窗還開著。';catBusy=false})}
 document.getElementById('catInput').addEventListener('keydown',function(e){
  if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();catSend()}});
+
+
+/* ---------- Gallery + sandboxed mods ----------
+   Mods run in sandbox="allow-scripts" iframes (null origin) with CSP
+   connect-src 'none'. The only way out is window.hc.call, bridged here
+   and re-checked server-side against declared permissions. */
+var galEntries=[],galFilter='all',modEtags={},modFrames={};
+function loadGallery(){api('gallery').then(function(r){
+ galEntries=r.entries||[];renderGallery();renderModShelf(r.mods||[])})
+ .catch(function(){toast('❌ Gallery 載入失敗')})}
+function galPreview(e){
+ if(e.kind==='theme'){return '<div class="galPreview">'+(e.colors||[]).map(function(c){
+   return '<div style="background:'+esc(c)+'"></div>'}).join('')+'</div>'}
+ var cols=e.colors||['#eee','#ddd'];
+ var parts=(e.sketch&&e.sketch.length)?e.sketch:[e.emoji+' '+e.label];
+ return '<div class="galPreview">'+parts.map(function(t,i){
+  return '<div style="background:'+esc(cols[i%cols.length])+'">'+esc(t)+'</div>'}).join('')+'</div>'}
+function renderGallery(){
+ var q=(document.getElementById('galSearch').value||'').toLowerCase();
+ var list=galEntries.filter(function(e){
+  if(galFilter!=='all'&&e.kind!==galFilter)return false;
+  return !q||(e.label+e.description+e.category+e.name).toLowerCase().indexOf(q)>=0});
+ document.getElementById('galGrid').innerHTML=list.length?list.map(function(e){
+  var perms=(e.permission_labels||[]).map(function(p){return esc(p.label)}).join('、');
+  return '<div class="galCard">'+galPreview(e)+
+   '<div><b>'+esc(e.emoji)+' '+esc(e.label)+'</b> <span class="hint">'+esc(e.kind)+' · '+esc(e.category)+'</span></div>'+
+   '<div class="hint">'+esc(e.description)+'</div>'+
+   (perms?'<div class="galPerms">🔐 權限：'+perms+'</div>':'')+
+   '<div class="row">'+(e.installed
+     ?'<button class="secondary" disabled>✅ 已安裝</button><button class="secondary" onclick="galleryUninstall('+jsa(e.id)+')">移除</button>'
+     :'<button class="green" onclick="galleryInstall('+jsa(e.id)+')">⬇️ 一鍵安裝（離線）</button>')+
+   '</div></div>'}).join(''):'<div class="item">找不到符合的項目，換個關鍵字試試。</div>'}
+function galleryInstall(id){
+ var e=galEntries.filter(function(x){return x.id===id})[0];
+ if(e&&e.kind==='mod'&&(e.permission_labels||[]).length){
+  var perms=e.permission_labels.map(function(p){return '• '+p.label+'（'+p.id+'）'}).join('\n');
+  if(!confirm('安裝 mod「'+e.label+'」？\n它會在沙箱裡執行，不能連網/讀檔/執行程式。\n它要求的權限：\n'+perms))return}
+ api('gallery/install',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  toast(esc(r.message||'✅ 已安裝'));
+  if(r.theme&&typeof applyThemeVars==='function')applyThemeVars(r.theme);
+  if(r.layout&&typeof renderLayout==='function')renderLayout(r.layout);
+  loadGallery()}).catch(function(){toast('❌ 安裝失敗，連線出問題')})}
+function galleryUninstall(id){
+ if(!confirm('移除這個項目？'))return;
+ api('gallery/uninstall',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  toast(esc(r.message||'已移除'));
+  if(r.theme&&typeof applyThemeVars==='function')applyThemeVars(r.theme);
+  if(r.layout&&typeof renderLayout==='function')renderLayout(r.layout);
+  loadGallery()}).catch(function(){toast('❌ 移除失敗')})}
+function galleryImport(confirmIt){
+ var src=document.getElementById('galImportSource').value.trim();
+ if(!src){toast('先貼私有 GitLab/Azure 網址或本機路徑');return}
+ api('gallery/import',{method:'POST',body:JSON.stringify({source:src,confirm:!!confirmIt})}).then(function(r){
+  var box=document.getElementById('galImportResult');
+  if(r.error){box.innerHTML='<div class="warn">❌ '+esc(r.error)+'</div>';return}
+  if(r.needs_confirm){
+   var a=r.audit||{};
+   var perms=(a.permission_labels||[]).map(function(p){return '• '+esc(p.label)+'（'+esc(p.id)+'）'}).join('<br>');
+   var warns=(a.warnings||[]).map(function(w){return '⚠️ '+esc(w)}).join('<br>');
+   box.innerHTML='<div class="item"><b>審查結果：'+esc(a.kind)+'「'+esc(a.label||a.name)+'」</b>'+
+    (perms?'<div>🔐 要求權限：<br>'+perms+'</div>':'')+
+    (warns?'<div>'+warns+'</div>':'')+
+    '<div class="hint">mod 跑在沙箱裡（不能連網/讀檔/執行程式），動作權限仍要你點頭。</div>'+
+    '<button class="green" onclick="galleryImport(true)">我確認來源可信，安裝</button></div>';
+   return}
+  box.innerHTML='<div class="item">✅ '+esc(r.message||'已安裝')+'</div>';
+  if(r.theme&&typeof applyThemeVars==='function')applyThemeVars(r.theme);
+  if(r.layout&&typeof renderLayout==='function')renderLayout(r.layout);
+  loadGallery()}).catch(function(){toast('❌ 匯入失敗，連線出問題')})}
+function renderModShelf(mods){
+ var shelf=document.getElementById('modShelf');if(!shelf)return;
+ if(!mods.length){shelf.innerHTML='<div class="item">還沒有 mod，從上面 Gallery 一鍵安裝，或從公司私有 Git 匯入。</div>';return}
+ shelf.innerHTML=mods.map(function(m){
+  var perms=(m.permission_labels||[]).map(function(p){return esc(p.label)}).join('、');
+  return '<div class="galCard"><div><b>'+esc(m.emoji)+' '+esc(m.label)+'</b> <span class="hint">'+esc(m.name)+' '+(m.enabled?'· 啟用':'· 停用')+'</span></div>'+
+   '<div class="hint">'+esc(m.description||'')+'</div>'+
+   (perms?'<div class="galPerms">🔐 '+perms+'</div>':'')+
+   (m.valid?'':'<div class="warn">⚠️ '+(m.problems||[]).map(esc).join('；')+'</div>')+
+   '<div class="row"><button class="secondary" onclick="modToggle('+jsa(m.name)+','+(m.enabled?'false':'true')+')">'+(m.enabled?'⏸️ 停用':'▶️ 啟用')+'</button>'+
+   '<button class="secondary" onclick="modExport('+jsa(m.name)+')">📦 匯出 pack</button>'+
+   '<button class="secondary" onclick="modRemove('+jsa(m.name)+')">🗑️ 移除</button></div>'+
+   (m.enabled&&m.valid?'<div data-mod-host="'+esc(m.name)+'"></div>':'')+'</div>'}).join('');
+ shelf.querySelectorAll('[data-mod-host]').forEach(function(el){
+  mountMod(el,el.getAttribute('data-mod-host'))})}
+function modToggle(name,enable){
+ api('mods/'+name+'/'+(enable?'enable':'disable'),{method:'POST',body:'{}'}).then(function(r){
+  toast(esc(r.message||'好了'));loadGallery()})}
+function modRemove(name){
+ if(!confirm('移除 mod「'+name+'」？它的 storage 資料也會刪掉。'))return;
+ api('mods/'+name+'/remove',{method:'POST',body:'{}'}).then(function(r){
+  toast(esc(r.message||'已移除'));loadGallery()})}
+function modExport(name){
+ api('gallery/export',{method:'POST',body:JSON.stringify({kind:'mod',name:name})}).then(function(r){
+  if(r.error){toast('❌ '+esc(r.error));return}
+  var blob=new Blob([r.content],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=r.filename;a.click();
+  toast('📦 pack 已下載，commit 到公司私有 GitLab/Azure 分享')})}
+function mountMod(el,name){
+ if(!el)return;
+ api('mods/'+name+'/code').then(function(r){
+  if(r.error){el.innerHTML='<div class="warn">⚠️ '+esc(r.error)+'</div>';return}
+  modEtags[name]=r.etag;
+  var bridge='<script>window.hc={_id:0,_pending:{},call:function(method,params){'+
+   'return new Promise(function(resolve,reject){var id=++window.hc._id;'+
+   'window.hc._pending[id]={resolve:resolve,reject:reject};'+
+   'parent.postMessage({hc:1,id:id,method:method,params:params||{}},"*")})}};'+
+   'window.addEventListener("message",function(e){var d=e.data;if(!d||d.hc!==2)return;'+
+   'var p=window.hc._pending[d.id];if(!p)return;delete window.hc._pending[d.id];'+
+   'if(d.error)p.reject(new Error(d.error));else p.resolve(d.result)});<\/script>';
+  var style='<style>body{font-family:system-ui,sans-serif;margin:10px;font-size:14px}'+
+   'h3{margin:4px 0 10px}.row{display:flex;gap:8px;align-items:center;padding:5px 0;flex-wrap:wrap}'+
+   '.item{padding:6px 0;border-bottom:1px solid #eee}.mut{opacity:.65}.tag{background:#f0e9dc;border-radius:99px;padding:1px 8px;font-size:12px}'+
+   '.empty{opacity:.6;padding:12px 0}.err{color:#b3261e}.hint{opacity:.65;font-size:12.5px;margin-top:8px}'+
+   '.stats{display:flex;gap:14px;font-weight:700;margin:6px 0}.big{font-size:22px}'+
+   'button{cursor:pointer;border-radius:9px;border:1px solid #ccc;background:#fff;padding:5px 12px}'+
+   'input,textarea{border:1px solid #ccc;border-radius:9px;padding:7px 10px;font:inherit}'+'</style>';
+  var doc='<!DOCTYPE html><html><head><meta charset="utf-8">'+
+   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">'+
+   style+'</head><body><div id="app">載入中…</div>'+bridge+
+   '<script>'+r.js+'<\/script></body></html>';
+  var iframe=document.createElement('iframe');
+  iframe.className='modFrame';iframe.setAttribute('sandbox','allow-scripts');
+  iframe.setAttribute('title','mod '+name);
+  iframe.style.height=((r.manifest&&r.manifest.height)||320)+'px';
+  iframe.srcdoc=doc;
+  el.innerHTML='';el.appendChild(iframe);
+  modFrames[name]=iframe;
+ }).catch(function(){el.innerHTML='<div class="warn">⚠️ mod 載入失敗</div>'})}
+window.addEventListener('message',function(e){
+ var d=e.data;if(!d||d.hc!==1)return;
+ var name=null;
+ Object.keys(modFrames).forEach(function(n){
+  if(modFrames[n]&&modFrames[n].contentWindow===e.source)name=n});
+ if(!name)return;
+ api('mods/'+name+'/call',{method:'POST',body:JSON.stringify({method:d.method,params:d.params||{}})})
+  .then(function(r){
+   e.source.postMessage({hc:2,id:d.id,error:r.error||null,result:r.result},'*')})
+  .catch(function(){e.source.postMessage({hc:2,id:d.id,error:'host 連線失敗'},'*')})});
+setInterval(function(){
+ var hosts=document.querySelectorAll('[data-mod-host]');
+ if(!hosts.length||document.hidden)return;
+ api('mods').then(function(r){
+  (r.mods||[]).forEach(function(m){
+   if(modEtags[m.name]&&m.etag&&modEtags[m.name]!==m.etag&&m.enabled&&m.valid){
+    hosts.forEach(function(el){
+     if(el.getAttribute('data-mod-host')===m.name)mountMod(el,m.name)})}})})
+  .catch(function(){})},5000);
 
 </script>
 </body>

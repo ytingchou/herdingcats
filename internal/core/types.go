@@ -1,11 +1,11 @@
-// Package core implements HerdingCats v0.8.0: a local-first, Git-native,
+// Package core implements HerdingCats v0.9.0: a local-first, Git-native,
 // multi-agent Bot platform built on Herdr (interactive) and Pi (runtime).
 // Stdlib only by design; see .agent/DECISIONS.md.
 package core
 
 import "time"
 
-const Version = "0.8.0"
+const Version = "0.9.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -211,56 +211,59 @@ type Registry struct {
 }
 
 type State struct {
-	Seq                    int                  `json:"seq"`
-	Tasks                  []*Task              `json:"tasks"`
-	Messages               []*Message           `json:"messages"`
-	Workers                []*Worker            `json:"workers"`
-	Hosts                  []*Host              `json:"hosts"`
-	Schedules              []*Schedule          `json:"schedules"`
-	Executions             []*Execution         `json:"executions"`
-	Memories               []*Memory            `json:"memories"`
-	Registries             []*Registry          `json:"registries"`
-	Inbox                  []*InboxItem         `json:"inbox,omitempty"`
-	Races                  []*Race              `json:"races,omitempty"`
-	Checkpoints            []*Checkpoint        `json:"checkpoints,omitempty"`
-	Trust                  []*TrustRecord       `json:"trust,omitempty"`
-	Budgets                []*Budget            `json:"budgets,omitempty"`
-	Patrols                []*Patrol            `json:"patrols,omitempty"`
-	PatrolRuns             []*PatrolRun         `json:"patrol_runs,omitempty"`
-	LiteLLM                *LiteLLMConfig       `json:"litellm,omitempty"`      // no key: key lives only in Pi models.json
-	AISource               string               `json:"ai_source,omitempty"`    // existing-pi|litellm
-	ExistingPi             *ExistingPiSelection `json:"existing_pi,omitempty"`  // selection only, no credentials
-	PiDetection            *PiDetection         `json:"pi_detection,omitempty"` // credential-free cache
-	Jobs                   []*Job               `json:"jobs,omitempty"`         // async streaming jobs (web/CLI)
-	Patience               string               `json:"patience,omitempty"`     // fast|normal|patient (stuck notices)
-	Projects               []*Project           `json:"projects,omitempty"`
-	CurrentProjectID       string               `json:"current_project_id,omitempty"`
-	Triggers               []*Trigger           `json:"triggers,omitempty"`
-	TriggerRuns            []*TriggerRun        `json:"trigger_runs,omitempty"`
-	MemoryCandidates       []*MemoryCandidate   `json:"memory_candidates,omitempty"`
-	Suggestions            []*Suggestion        `json:"suggestions,omitempty"`
-	SuggestionPrefs        map[string]int       `json:"suggestion_dismissals,omitempty"` // kind -> dismiss count (learning)
-	LearnedSkills          []*LearnedSkill      `json:"learned_skills,omitempty"`
-	SkillCaptures          []*SkillCapture      `json:"skill_captures,omitempty"` // 錄製技能進行中/已停止的片段
-	SkillPatternDismissals map[string]bool      `json:"skill_pattern_dismissals,omitempty"`
-	Growth                 *GrowthSettings      `json:"growth,omitempty"`
-	TeamRuns               []*TeamRun           `json:"team_runs,omitempty"` // group collaboration boards
-	Sessions               []*BotSession        `json:"sessions,omitempty"`  // per bot+project conversation segments
-	ContextCheckpts        []*ContextCheckpoint `json:"context_checkpoints,omitempty"`
-	ContextSettings        *ContextSettings     `json:"context_settings,omitempty"`
-	Goals                  []*Goal              `json:"goals,omitempty"`     // Goal Mode long-running outcomes
-	Artifacts              []*Artifact          `json:"artifacts,omitempty"` // versioned 成果庫
-	EvalCases              []*EvalCase          `json:"eval_cases,omitempty"`
-	EvalRuns               []*EvalRun           `json:"eval_runs,omitempty"`
-	Cost                   *CostSettings        `json:"cost,omitempty"`
-	AskDefault             string               `json:"ask_default,omitempty"`  // ""=auto-route | chief-of-staff
-	CustomTheme            *Theme               `json:"custom_theme,omitempty"` // one-prompt homepage look (presentation only)
-	PrevTheme              *Theme               `json:"prev_theme,omitempty"`   // undo target
-	SavedThemes            []*Theme             `json:"saved_themes,omitempty"`
-	ThemeOnboarded         bool                 `json:"theme_onboarded,omitempty"`
-	Meetings               []*Meeting           `json:"meetings,omitempty"`      // autonomous bot meetings (meeting.go)
-	ActiveLayout           string               `json:"active_layout,omitempty"` // layouts/<name>.json currently applied
-	DeskOrder              []string             `json:"desk_order,omitempty"`    // office seat order (bot ids, drag to swap)
+	Seq                    int                          `json:"seq"`
+	Tasks                  []*Task                      `json:"tasks"`
+	Messages               []*Message                   `json:"messages"`
+	Workers                []*Worker                    `json:"workers"`
+	Hosts                  []*Host                      `json:"hosts"`
+	Schedules              []*Schedule                  `json:"schedules"`
+	Executions             []*Execution                 `json:"executions"`
+	Memories               []*Memory                    `json:"memories"`
+	Registries             []*Registry                  `json:"registries"`
+	Inbox                  []*InboxItem                 `json:"inbox,omitempty"`
+	Races                  []*Race                      `json:"races,omitempty"`
+	Checkpoints            []*Checkpoint                `json:"checkpoints,omitempty"`
+	Trust                  []*TrustRecord               `json:"trust,omitempty"`
+	Budgets                []*Budget                    `json:"budgets,omitempty"`
+	Patrols                []*Patrol                    `json:"patrols,omitempty"`
+	PatrolRuns             []*PatrolRun                 `json:"patrol_runs,omitempty"`
+	LiteLLM                *LiteLLMConfig               `json:"litellm,omitempty"`      // no key: key lives only in Pi models.json
+	AISource               string                       `json:"ai_source,omitempty"`    // existing-pi|litellm
+	ExistingPi             *ExistingPiSelection         `json:"existing_pi,omitempty"`  // selection only, no credentials
+	PiDetection            *PiDetection                 `json:"pi_detection,omitempty"` // credential-free cache
+	Jobs                   []*Job                       `json:"jobs,omitempty"`         // async streaming jobs (web/CLI)
+	Patience               string                       `json:"patience,omitempty"`     // fast|normal|patient (stuck notices)
+	Projects               []*Project                   `json:"projects,omitempty"`
+	CurrentProjectID       string                       `json:"current_project_id,omitempty"`
+	Triggers               []*Trigger                   `json:"triggers,omitempty"`
+	TriggerRuns            []*TriggerRun                `json:"trigger_runs,omitempty"`
+	MemoryCandidates       []*MemoryCandidate           `json:"memory_candidates,omitempty"`
+	Suggestions            []*Suggestion                `json:"suggestions,omitempty"`
+	SuggestionPrefs        map[string]int               `json:"suggestion_dismissals,omitempty"` // kind -> dismiss count (learning)
+	LearnedSkills          []*LearnedSkill              `json:"learned_skills,omitempty"`
+	SkillCaptures          []*SkillCapture              `json:"skill_captures,omitempty"` // 錄製技能進行中/已停止的片段
+	SkillPatternDismissals map[string]bool              `json:"skill_pattern_dismissals,omitempty"`
+	Growth                 *GrowthSettings              `json:"growth,omitempty"`
+	TeamRuns               []*TeamRun                   `json:"team_runs,omitempty"` // group collaboration boards
+	Sessions               []*BotSession                `json:"sessions,omitempty"`  // per bot+project conversation segments
+	ContextCheckpts        []*ContextCheckpoint         `json:"context_checkpoints,omitempty"`
+	ContextSettings        *ContextSettings             `json:"context_settings,omitempty"`
+	Goals                  []*Goal                      `json:"goals,omitempty"`     // Goal Mode long-running outcomes
+	Artifacts              []*Artifact                  `json:"artifacts,omitempty"` // versioned 成果庫
+	EvalCases              []*EvalCase                  `json:"eval_cases,omitempty"`
+	EvalRuns               []*EvalRun                   `json:"eval_runs,omitempty"`
+	Cost                   *CostSettings                `json:"cost,omitempty"`
+	AskDefault             string                       `json:"ask_default,omitempty"`  // ""=auto-route | chief-of-staff
+	CustomTheme            *Theme                       `json:"custom_theme,omitempty"` // one-prompt homepage look (presentation only)
+	PrevTheme              *Theme                       `json:"prev_theme,omitempty"`   // undo target
+	SavedThemes            []*Theme                     `json:"saved_themes,omitempty"`
+	ThemeOnboarded         bool                         `json:"theme_onboarded,omitempty"`
+	Meetings               []*Meeting                   `json:"meetings,omitempty"`          // autonomous bot meetings (meeting.go)
+	ActiveLayout           string                       `json:"active_layout,omitempty"`     // layouts/<name>.json currently applied
+	DeskOrder              []string                     `json:"desk_order,omitempty"`        // office seat order (bot ids, drag to swap)
+	ModEnabled             map[string]bool              `json:"mod_enabled,omitempty"`       // mod name -> enabled (default true)
+	ModStorage             map[string]map[string]string `json:"mod_storage,omitempty"`       // per-mod sandboxed key/value
+	GalleryInstalled       map[string]string            `json:"gallery_installed,omitempty"` // "kind:name" -> source (gallery|private|local)
 }
 
 // Artifact is one versioned work product in the 成果庫. Content lives in

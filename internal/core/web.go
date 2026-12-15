@@ -214,6 +214,14 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		ws.layoutAPI(w, r, path)
 		return
 	}
+	if path == "mods" || strings.HasPrefix(path, "mods/") {
+		ws.modAPI(w, r, path)
+		return
+	}
+	if path == "gallery" || strings.HasPrefix(path, "gallery/") {
+		ws.galleryAPI(w, r, path)
+		return
+	}
 	if path == "help" {
 		ws.helpAPI(w, r)
 		return

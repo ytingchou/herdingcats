@@ -110,6 +110,11 @@ Bots:
   artifact handoff <id> <bot> ["指示"]        交給另一位 Bot 審查/改進，產出新版
   bot eval add|list|run|history <bot>         Bot 評測（測試案例+回歸警告）
   cost [--quota tokens] [--rate model=usd] [--cheap model] [--csv]  成本中心
+  gallery list [--kind layout|mod|theme]|install <id>|uninstall <id>  內建離線 Gallery（不用連外網）
+  gallery import <資料夾|.zip|.json|私有GitLab/Azure網址> [--yes]  審查後安裝 pack
+  gallery export <mod|layout|theme> <name>    匯出 pack JSON（commit 到私有 Git 分享）
+  mod list|check [name]|enable|disable|remove <name>  沙箱 mod 面板（權限橋，不能連網/讀檔）
+  mod install <資料夾|.zip|.json|私有網址> [--yes]
   mcp list|add <name> --command <cmd>|--url <url>|remove|enable|disable <name>
   mcp test <name>|tools [server] [--bot <id>]|call <server> <tool> [--bot <id>] [--args-json '{...}']  MCP 工具池（所有 Bot 共用）
   ask --chief "<anything>"                    交給統籌 Chief of Staff 分派
@@ -367,6 +372,10 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdCost(args)
 	case "context":
 		return a.cmdContext(args)
+	case "mod":
+		return a.cmdMod(args)
+	case "gallery":
+		return a.cmdGallery(args)
 	case "mcp":
 		return a.cmdMCP(args)
 	}
