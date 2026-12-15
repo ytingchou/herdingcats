@@ -584,56 +584,6 @@ func collectUsage(ev map[string]any, u *Usage) {
 	}
 }
 
-// --- SSH transport ---
-
-// SSHResolve parses `ssh -G <target>` (existing user config; no credentials read).
-func SSHResolve(target string) (hostname, user, port string, err error) {
-	c := LookPath("ssh")
-	if !c.Installed {
-		return "", "", "", fmt.Errorf("ssh client not found in PATH")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, c.Path, "-G", target).CombinedOutput()
-	if err != nil {
-		return "", "", "", fmt.Errorf("ssh -G %s: %w", target, err)
-	}
-	for _, line := range strings.Split(string(out), "\n") {
-		f := strings.Fields(line)
-		if len(f) < 2 {
-			continue
-		}
-		switch f[0] {
-		case "hostname":
-			hostname = f[1]
-		case "user":
-			user = f[1]
-		case "port":
-			port = f[1]
-		}
-	}
-	return hostname, user, port, nil
-}
-
-// SSHCommand builds an ssh invocation reusing the user's config and keys.
-// Host-key verification is preserved (no StrictHostKeyChecking overrides).
-func SSHCommand(target, remoteCmd string) []string {
-	return []string{"ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", target, remoteCmd}
-}
-
-const RemoteProbeScript = `echo herdingcats-probe-ok; uname -s 2>/dev/null || ver; command -v herdr || echo no-herdr; command -v pi || echo no-pi; command -v git || echo no-git`
-
-func SSHProbe(target string) (string, error) {
-	args := SSHCommand(target, RemoteProbeScript)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, args[0], args[1:]...).CombinedOutput()
-	if err != nil {
-		return string(out), fmt.Errorf("ssh probe %s failed (host unreachable or auth not configured for BatchMode): %w", target, err)
-	}
-	return string(out), nil
-}
-
 // EnsureWorktree creates a Git worktree for a task branch (spec section 16).
 // Never overwrites uncommitted changes: git itself refuses conflicting paths.
 func EnsureWorktree(repo, branch, dir string) error {

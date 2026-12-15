@@ -268,8 +268,6 @@ func normalizeTheme(t Theme) Theme {
 	return t
 }
 
-type palette struct{ mode, bg, sidebar, surface, surface2, ink, muted, accent, accentInk, line string }
-
 func (t *Theme) applyPalette(p palette) {
 	t.Mode, t.Bg, t.Sidebar, t.Surface, t.Surface2 = p.mode, p.bg, p.sidebar, p.surface, p.surface2
 	t.Ink, t.Muted, t.Accent, t.AccentInk, t.Line = p.ink, p.muted, p.accent, p.accentInk, p.line
@@ -338,25 +336,25 @@ func parseThemePrompt(prompt string, base Theme) (Theme, []string) {
 	case styleMatched:
 		// style pack palette wins over generic keywords in its own prompt
 	case has("深海", "海洋", "deep sea", "ocean"):
-		t.applyPalette(palette{"dark", "#06202e", "#082a3a", "#0b3548", "#10455c", "#dcf3ff", "#8fc3d9", "#22d3ee", "#06202e", "#17536e"})
+		t.applyPalette(paletteByName("deep-sea"))
 		note("深海配色")
 	case has("夜晚", "深色", "暗色", "dark", "night", "太空", "星空"):
-		t.applyPalette(palette{"dark", "#171512", "#1e1b17", "#23201b", "#2b2721", "#f0eadf", "#a79c8c", "#e8843f", "#ffffff", "#38322a"})
+		t.applyPalette(paletteByName("night"))
 		note("深色夜晚")
 	case has("粉彩", "粉紅", "粉色", "pastel", "櫻花", "春日"):
-		t.applyPalette(palette{"light", "#fdf1f4", "#f9e2ea", "#fffafc", "#fbeaf0", "#4a2b3a", "#a87b8d", "#e5638c", "#ffffff", "#f2ccd9"})
+		t.applyPalette(paletteByName("pastel"))
 		note("粉彩配色")
 	case has("黑白", "報紙", "mono", "newspaper"):
-		t.applyPalette(palette{"light", "#f4f4f2", "#e9e9e6", "#ffffff", "#eeeeea", "#141414", "#666660", "#141414", "#ffffff", "#cfcfc9"})
+		t.applyPalette(paletteByName("mono"))
 		note("黑白配色")
 	case has("海邊", "沙灘", "beach", "夏天"):
-		t.applyPalette(palette{"light", "#eef8f7", "#dff0ee", "#ffffff", "#e6f4f2", "#173f3c", "#6f9791", "#0d9488", "#ffffff", "#c8e4e0"})
+		t.applyPalette(paletteByName("beach"))
 		note("海邊配色")
 	case has("森林", "綠色", "forest", "green"):
-		t.applyPalette(palette{"light", "#eef5ec", "#e0eddc", "#fbfff9", "#e8f2e4", "#22391f", "#71856c", "#3d8b37", "#ffffff", "#cbdfc4"})
+		t.applyPalette(paletteByName("forest"))
 		note("森林配色")
 	case has("暖色", "暖紙", "咖啡", "warm", "木質"):
-		t.applyPalette(palette{"light", "#f7ead9", "#efdcC4", "#fffaf1", "#f3e3cb", "#3d2b1a", "#93765a", "#b5651d", "#ffffff", "#e3cdaa"})
+		t.applyPalette(paletteByName("warm"))
 		note("暖色配色")
 	case has("淺色", "明亮", "light", "白天"):
 		c := classicTheme()

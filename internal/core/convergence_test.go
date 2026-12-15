@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -39,33 +40,91 @@ func TestAutomationMigration(t *testing.T) {
 	}
 }
 
-func TestDeprecatedWarningsAndHelpHidden(t *testing.T) {
-	for _, cmd := range []string{"tour", "tui", "daemon", "start", "stop", "registry", "host", "jira", "interrupt", "stack", "race", "evidence", "patience", "usage", "budget"} {
-		warn, ok := deprecatedWarning(cmd)
-		if !ok || !strings.Contains(warn, "deprecated") || !strings.Contains(warn, "遷移") {
-			t.Fatalf("%s missing deprecation warning: %q", cmd, warn)
+func TestRemovedCommandsGiveMigrationHint(t *testing.T) {
+	removed := []string{"tour", "tui", "daemon", "start", "stop", "registry", "host", "jira", "interrupt", "stack", "race", "evidence", "patience", "usage", "budget"}
+	for _, cmd := range removed {
+		hint, ok := removedCommandHint(cmd)
+		if !ok || !strings.Contains(hint, "已移除") || !strings.Contains(hint, "遷移") {
+			t.Fatalf("%s missing removal migration hint: %q", cmd, hint)
 		}
 	}
 	for _, hidden := range []string{"\n  tour ", "\n  tui ", "\n  race ", "\n  daemon ", "\n  registry ", "\n  host ", "\n  jira ", "\n  usage ", "\n  budget ", "\n  patience ", "\n  evidence ", "\n  interrupt ", "\n  stack "} {
 		if strings.Contains(usageText, hidden) {
-			t.Fatalf("deprecated command still in help: %q", hidden)
+			t.Fatalf("removed command still in help: %q", hidden)
 		}
 	}
-	if !strings.Contains(usageText, "automation list") {
-		t.Fatal("automation entry missing from help")
+	if !strings.Contains(usageText, "automation list") || !strings.Contains(usageText, "task evidence") || !strings.Contains(usageText, "cost budget") {
+		t.Fatal("merged entries missing from help")
 	}
-	// Deprecated still works (with warning on stderr).
+	// Removed commands refuse with the hint and do not run the old engine.
 	a, _ := testApp(t)
-	var errBuf bytes.Buffer
-	a.errw = &errBuf
-	if err := a.dispatch("stop", nil); err != nil {
-		t.Fatal(err)
+	for _, cmd := range removed {
+		err := a.dispatch(cmd, nil)
+		if err == nil || !strings.Contains(err.Error(), "遷移") {
+			t.Fatalf("dispatch %s must refuse with migration hint, got %v", cmd, err)
+		}
 	}
-	if !strings.Contains(errBuf.String(), "deprecated") {
-		t.Fatalf("dispatch must warn: %q", errBuf.String())
+	// Main short-circuits removed commands: exit 2, hint on stderr,
+	// before touching the store.
+	var outBuf, errBuf bytes.Buffer
+	if code := Main([]string{"race", "--bots", "a,b", "x"}, strings.NewReader(""), &outBuf, &errBuf); code != 2 {
+		t.Fatalf("Main removed exit=%d want 2 (stderr=%q)", code, errBuf.String())
+	}
+	if !strings.Contains(errBuf.String(), "已移除") || !strings.Contains(errBuf.String(), "team run") {
+		t.Fatalf("Main removed hint missing: %q", errBuf.String())
 	}
 	if err := a.dispatch("automation", []string{"list"}); err != nil {
 		t.Fatal(err)
+	}
+	// bot/group install (registry dependents) also refuse with a hint.
+	if err := a.cmdBot([]string{"install", "team/bot"}); err == nil || !strings.Contains(err.Error(), "遷移") {
+		t.Fatalf("bot install must refuse with migration hint, got %v", err)
+	}
+	if err := a.cmdGroup([]string{"install"}); err == nil || !strings.Contains(err.Error(), "遷移") {
+		t.Fatalf("group install must refuse with migration hint, got %v", err)
+	}
+}
+
+// Legacy state from removed engines must parse and re-save without
+// data loss; open checkpoints/races are marked migrated and a
+// stack-paused task is un-paused instead of stranded.
+func TestLegacyRemovedStatePreserved(t *testing.T) {
+	st := &State{
+		Tasks:       []*Task{{ID: "task-1", BotID: "architect", Objective: "long work", Status: "Paused", RaceID: "race-1", RaceOutcome: "winner", Host: "linux-vm"}},
+		Hosts:       []*Host{{Name: "linux-vm", SSHTarget: "my-alias", Hostname: "vm.corp", Capabilities: []string{"git"}}},
+		Registries:  []*Registry{{Name: "team", Source: "https://gitlab.corp/team/bots.git", Path: "/home/u/.herdingcats/registries/team", Type: "git"}},
+		Races:       []*Race{{ID: "race-1", Objective: "design", BotIDs: []string{"architect", "code-reviewer"}, TaskIDs: []string{"task-1"}, Status: "running"}},
+		Checkpoints: []*Checkpoint{{ID: "ckpt-1", BotID: "architect", TaskID: "task-1", Objective: "long work", Status: "pushed", Depth: 1}},
+		Budgets:     []*Budget{{PerDayTokens: 1000, PerTaskTokens: 100}},
+		Patience:    "patient",
+	}
+	if !migrateRemovedFeatures(st) {
+		t.Fatal("expected migration change")
+	}
+	if st.Checkpoints[0].Status != "migrated" || st.Races[0].Status != "migrated" {
+		t.Fatalf("legacy records not marked migrated: cp=%+v race=%+v", st.Checkpoints[0], st.Races[0])
+	}
+	if st.Tasks[0].Status != "Queued" {
+		t.Fatalf("stack-paused task stranded: %s", st.Tasks[0].Status)
+	}
+	if migrateRemovedFeatures(st) {
+		t.Fatal("migration must be idempotent")
+	}
+	// Round-trip through JSON: nothing dropped.
+	data, err := json.Marshal(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back State
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatal(err)
+	}
+	if len(back.Hosts) != 1 || back.Hosts[0].SSHTarget != "my-alias" ||
+		len(back.Registries) != 1 || back.Registries[0].Source == "" ||
+		len(back.Races) != 1 || len(back.Checkpoints) != 1 ||
+		len(back.Budgets) != 1 || back.Budgets[0].PerDayTokens != 1000 ||
+		back.Patience != "patient" || back.Tasks[0].RaceID != "race-1" || back.Tasks[0].Host != "linux-vm" {
+		t.Fatalf("legacy state lost in round-trip: %+v", back)
 	}
 }
 

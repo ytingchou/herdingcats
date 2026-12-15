@@ -24,7 +24,7 @@ type faqEntry struct {
 
 var helperFAQ = []faqEntry{
 	{[]string{"deprecated", "指令不見", "功能去哪", "導覽變了", "收斂", "自動化頁", "race", "tour"},
-		"介面收斂了喵 🧹 左側第一層只剩每天用的五個：首頁、對話、需要你、空間、Gallery；其他收進「▸ 進階」（協作/成果與技能/自動化/專案/任務/成本/設定），⌘K 還是搜得到全部。\n技能建立統一在「🎓 技能工坊」；外觀統一在 Gallery 商店；成本/預算/LiteLLM 用量統一在成本中心；觸發器/排程/巡邏/今日建議統一在「⚡ 自動化」頁，舊排程巡邏已自動遷移不會重複跑。\n舊指令 tour/tui/daemon/registry/host/jira/race/usage 等標記 deprecated：這版還能用但會警告並告訴你遷移路徑，下一版移除喵。"},
+		"介面收斂了喵 🧹 左側第一層只剩每天用的五個：首頁、對話、需要你、空間、Gallery；其他收進「▸ 進階」（協作/成果與技能/自動化/專案/任務/成本/設定），⌘K 還是搜得到全部。\n技能建立統一在「🎓 技能工坊」；外觀統一在 Gallery 商店；成本/預算/LiteLLM 用量統一在成本中心；觸發器/排程/巡邏/今日建議統一在「⚡ 自動化」頁，舊排程巡邏已自動遷移不會重複跑。\n舊指令 tour/tui/daemon/registry/host/jira/race/usage/budget/evidence/patience/interrupt/stack 已移除：打舊指令會直接告訴你遷移路徑喵（例如 usage/budget→herdingcats cost、evidence→task show、daemon→watch）。"},
 	{[]string{"怎麼開始", "如何開始", "第一次", "上手", "入門", "getting started", "start"},
 		"喵，歡迎來到 HerdingCats！三步驟就上手：\n1. 首頁選你的工作（前端/Java/Python/資料/PM/全團隊），團隊自動設定好\n2. 到「設定」連 AI：有現成 Pi 設定選「使用現有的 Pi 設定」一鍵完成，或填公司 LiteLLM 網址＋API Key\n3. 回首頁用中文打一句話，例如「幫我修登入逾時的 bug」，系統會自動派給適合的 Bot\n還沒連 AI 也沒關係，先用練習模式（DEMO）熟悉流程，不花 token 喵。"},
 	{[]string{"空間", "space", "小 app", "看板空間", "sprint 看板"},

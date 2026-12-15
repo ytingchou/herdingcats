@@ -27,7 +27,7 @@ import (
 //     command (acquired in Main BEFORE OpenStore, heartbeat-touched while
 //     held, released only by its owner token). Contention past the wait
 //     budget fails clearly instead of proceeding best-effort.
-//   - Long-running processes (web/watch/daemon/tui) release that lock
+//   - Long-running processes (web/watch) release that lock
 //     after load; every Save then takes the lock briefly, and if the
 //     state file changed on disk since load (e.g. a CLI `patience`
 //     while the web UI is running) Save three-way merges
@@ -64,7 +64,7 @@ func HomeDir() string {
 func ensureHomeDirs(home string) error {
 	// Home holds state/audit/config: owner-only (0700), and tighten
 	// pre-existing state/audit files to 0600.
-	for _, d := range []string{"", "bots", "groups", "registries", "artifacts", "memory"} {
+	for _, d := range []string{"", "bots", "groups", "artifacts", "memory"} {
 		if err := os.MkdirAll(filepath.Join(home, d), 0o700); err != nil {
 			return err
 		}
@@ -161,8 +161,11 @@ func openStoreAt(home string) (*Store, error) {
 		s.lastStat = fi
 	}
 	// Convergence migration: legacy schedules/patrols become unified
-	// automation triggers (idempotent; persisted on next Save).
+	// automation triggers, and removed-engine state (open interrupt
+	// checkpoints, running races) is marked migrated without deleting
+	// records (idempotent; persisted on next Save).
 	migrateAutomation(s.State)
+	migrateRemovedFeatures(s.State)
 	return s, nil
 }
 
@@ -206,7 +209,7 @@ func (s *Store) Unlock() {
 }
 
 // ReleaseCommandLock drops the whole-command lock early (long-running
-// web/watch/daemon): from then on Save's short lock + merge protects
+// web/watch): from then on Save's short lock + merge protects
 // against lost updates, and other CLI commands are not blocked for the
 // process lifetime.
 func (s *Store) ReleaseCommandLock() { s.Unlock() }
@@ -340,7 +343,7 @@ func (s *Store) save() error {
 }
 
 // Refresh picks up external on-disk changes (CLI edits while web/watch/
-// daemon is running) by three-way merging them into in-memory state,
+// watch is running) by three-way merging them into in-memory state,
 // preserving unsaved in-memory work and entity pointers. Cheap stat
 // check first; returns whether anything changed. Caller must hold a.mu
 // (state mutation) — same rule as Save.

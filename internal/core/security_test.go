@@ -533,34 +533,6 @@ func TestPermissionsAndRedaction(t *testing.T) {
 	}
 }
 
-// M8: registry name/source validation.
-func TestRegistryValidation(t *testing.T) {
-	for _, src := range []string{
-		"ext::sh -c id", "fd::0", "--upload-pack=touch /tmp/x",
-		"-c protocol.ext.allow=always", "ftp://host/repo", "https://host/re po",
-		"file:///etc/passwd",
-	} {
-		if err := validateGitSource(src); err == nil {
-			t.Errorf("dangerous git source accepted: %q", src)
-		}
-	}
-	for _, src := range []string{
-		"https://gitlab.corp/team/bots.git", "git@gitlab.corp:team/bots.git",
-		"/home/user/team-bots", "../team-bots", "ssh://git@host/repo.git",
-	} {
-		if err := validateGitSource(src); err != nil {
-			t.Errorf("legit git source rejected %q: %v", src, err)
-		}
-	}
-	a, _ := testApp(t)
-	if err := a.cmdRegistry([]string{"add", "../evil", "https://example.com/x.git"}); err == nil {
-		t.Fatal("traversal registry name accepted")
-	}
-	if err := a.cmdRegistry([]string{"add", "ok-name", "ext::sh -c id"}); err == nil {
-		t.Fatal("ext:: registry accepted via CLI")
-	}
-}
-
 // Containment helper.
 func TestContainedJoin(t *testing.T) {
 	root := t.TempDir()

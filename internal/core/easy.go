@@ -2,7 +2,7 @@ package core
 
 // Ease-of-use layer (v0.3): colleagues should not need to manage Bots.
 // Bare `herdingcats` = friendly home, `ask` auto-routes, presets by job,
-// health one-screen, share/import-pack, guided tour. Plain language,
+// health one-screen, share/import-pack, quickstart. Plain language,
 // zh-TW when LANG says so, otherwise English. Non-tty safe.
 
 import (
@@ -36,8 +36,8 @@ func friendlyError(err error) string {
 	case strings.Contains(msg, "task \"") && strings.Contains(msg, "not found"):
 		return msg + pick("\n💡 看最近的任務：herdingcats task list", "\n💡 Recent tasks: herdingcats task list")
 	case strings.Contains(msg, "budget") && strings.Contains(msg, "exceeded"):
-		return msg + pick("\n💡 調整預算：herdingcats budget show / budget set --per-day <數字>",
-			"\n💡 Adjust: herdingcats budget show / budget set --per-day <n>")
+		return msg + pick("\n💡 調整預算：herdingcats cost budget show / cost budget set --per-day <數字>",
+			"\n💡 Adjust: herdingcats cost budget show / cost budget set --per-day <n>")
 	case strings.Contains(msg, "evidence missing"):
 		return msg + pick("\n💡 補證據或說明未測試即可，不用重跑任務。",
 			"\n💡 Add evidence or say what wasn't tested; no need to re-run.")
@@ -146,8 +146,8 @@ func (a *app) cmdHome() error {
 		"Jira & reports   herdingcats ask \"overdue Jira issues?\" / \"weekly report\""))
 	a.printf("  4. %s", pick("看進行中       herdingcats health", "See what's running   herdingcats health"))
 	a.printf("")
-	a.printf("%s", pick("第一次來？跑 herdingcats tour（2 分鐘，不花 token）。依工作一鍵設定：herdingcats preset list",
-		"New here? Run herdingcats tour (2 minutes, no tokens). Setup by job: herdingcats preset list"))
+	a.printf("%s", pick("第一次來？開 Web 新手引導：herdingcats open。依工作一鍵設定：herdingcats preset list",
+		"New here? Open the web guide: herdingcats open. Setup by job: herdingcats preset list"))
 	if !a.isTTY() {
 		return nil
 	}
@@ -716,34 +716,6 @@ func (a *app) cmdImportPack(args []string) error {
 		imported, skipped, len(bots)),
 		fmt.Sprintf("Imported %d files (skipped %d existing/invalid); you now have %d Bots.", imported, skipped, len(bots))))
 	a.printf("👉 %s", pick("直接開始：herdingcats ask \"你好，介紹一下你自己\"", "Just start: herdingcats ask \"hello, introduce yourself\""))
-	return nil
-}
-
-// ---------- tour ----------
-
-func (a *app) cmdTour(args []string) error {
-	a.ensureDefaults()
-	zh := isZh()
-	step := func(n int, zhText, enText string) {
-		a.printf("\n%d. %s", n, pick(zhText, enText))
-	}
-	a.printf("🐱 %s", pick("HerdingCats 2 分鐘導覽（DEMO，不花 token）", "HerdingCats 2-minute tour (DEMO, no tokens)"))
-	_ = zh
-	step(1, "你不用選 Bot。直接問，系統自動派給對的 Bot：", "You never pick a Bot. Just ask; routing is automatic:")
-	a.printf("   herdingcats ask \"Jira 有哪些逾期工單？\"  → jira-pm")
-	a.printf("   herdingcats ask \"修這個 bug\"            → 工程團隊 + worktree")
-	step(2, "現在真的跑一次給你看（DEMO）：", "Live demo run:")
-	if err := a.cmdAsk([]string{"--demo", pick("幫我整理今天的重點", "summarize my day")}); err != nil {
-		a.printf("   (%v)", err)
-	}
-	step(3, "需要你決定的事會集中在 inbox，不會一直吵你：herdingcats inbox list",
-		"Decisions collect in one inbox instead of interrupting you: herdingcats inbox list")
-	step(4, "依工作一鍵設定：herdingcats preset list（frontend-dev / java-dev / data / pm…）",
-		"Setup by job in one command: herdingcats preset list (frontend-dev / java-dev / data / pm…)")
-	step(5, "分享給同事：herdingcats share，同事跑 herdingcats import-pack <pack> 就好。",
-		"Share with colleagues: herdingcats share; they run herdingcats import-pack <pack>.")
-	a.printf("\n✅ %s", pick("導覽結束。開始吧：herdingcats ask \"你想做的事\"",
-		"Tour done. Start: herdingcats ask \"what you want\""))
 	return nil
 }
 

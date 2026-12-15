@@ -42,7 +42,7 @@ func TestBareHomeNonTTYAndHealth(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"HerdingCats", "ask", "health", "tour"} {
+	for _, want := range []string{"HerdingCats", "ask", "health", "herdingcats open"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("home missing %q: %s", want, out)
 		}

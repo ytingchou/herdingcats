@@ -18,7 +18,7 @@ import (
 )
 
 // interruptChan delivers SIGINT/SIGTERM for graceful shutdown of the
-// long-running foreground commands (web/watch/daemon). Previously
+// long-running foreground commands (web/watch). Previously
 // Ctrl+C killed the process mid-Save/mid-job with no cleanup; now the
 // command stops accepting work, calls shutdownBackground, and exits 0.
 // Call stop when done to restore default signal behavior.

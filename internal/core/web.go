@@ -253,7 +253,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	a := ws.app
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
 	// Pick up CLI edits made while the web UI is running (e.g.
-	// `herdingcats patience fast`) instead of serving stale state and
+	// `herdingcats cost budget set`) instead of serving stale state and
 	// clobbering them on the next Save. Stat-cheap when unchanged;
 	// health (cached fast path) and SSE streams skip it.
 	if path != "health" && !strings.HasSuffix(path, "/events") {

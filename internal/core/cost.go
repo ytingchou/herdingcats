@@ -51,24 +51,24 @@ type CostRow struct {
 }
 
 type CostReport struct {
-	WeekStart       time.Time `json:"week_start"`
-	QuotaTokens     int64     `json:"quota_tokens"`
-	MeasuredTokens  int64     `json:"measured_tokens"`
-	EstimateTokens  int64     `json:"estimate_tokens"`
-	TotalTokens     int64     `json:"total_tokens"`
-	RemainingTokens int64     `json:"remaining_tokens"`
-	UsedPct         float64   `json:"used_pct"`
-	Alert           string    `json:"alert,omitempty"` // ""|warn70|warn90|over
-	UnmeasuredTasks int       `json:"unmeasured_tasks"`
-	ByBot           []CostRow `json:"by_bot"`
-	ByModel         []CostRow `json:"by_model"`
-	ByProject       []CostRow `json:"by_project"`
-	USD             *float64  `json:"usd,omitempty"`
-	USDNote         string    `json:"usd_note"`
-	Suggestions     []string  `json:"suggestions,omitempty"`
-	CheapModel      string    `json:"cheap_model,omitempty"`
-	AskDefault      string    `json:"ask_default,omitempty"`
-	WeeklyBudgetUSD float64   `json:"weekly_budget_usd,omitempty"`
+	WeekStart       time.Time      `json:"week_start"`
+	QuotaTokens     int64          `json:"quota_tokens"`
+	MeasuredTokens  int64          `json:"measured_tokens"`
+	EstimateTokens  int64          `json:"estimate_tokens"`
+	TotalTokens     int64          `json:"total_tokens"`
+	RemainingTokens int64          `json:"remaining_tokens"`
+	UsedPct         float64        `json:"used_pct"`
+	Alert           string         `json:"alert,omitempty"` // ""|warn70|warn90|over
+	UnmeasuredTasks int            `json:"unmeasured_tasks"`
+	ByBot           []CostRow      `json:"by_bot"`
+	ByModel         []CostRow      `json:"by_model"`
+	ByProject       []CostRow      `json:"by_project"`
+	USD             *float64       `json:"usd,omitempty"`
+	USDNote         string         `json:"usd_note"`
+	Suggestions     []string       `json:"suggestions,omitempty"`
+	CheapModel      string         `json:"cheap_model,omitempty"`
+	AskDefault      string         `json:"ask_default,omitempty"`
+	WeeklyBudgetUSD float64        `json:"weekly_budget_usd,omitempty"`
 	LiteLLM         map[string]any `json:"litellm,omitempty"` // absorbed token-usage mod data
 }
 
@@ -231,6 +231,9 @@ func (a *app) applySmartRouting() ([]string, error) {
 }
 
 func (a *app) cmdCost(args []string) error {
+	if len(args) > 0 && args[0] == "budget" {
+		return a.cmdCostBudget(args[1:])
+	}
 	_, flags := parseArgs(args)
 	settings := a.costSettings()
 	changed := false

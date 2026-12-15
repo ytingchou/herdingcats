@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.12.0"
+const Version = "0.13.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -75,7 +75,7 @@ type Task struct {
 	Error           string         `json:"error,omitempty"`
 	Artifacts       []string       `json:"artifacts,omitempty"`
 	Usage           *Usage         `json:"usage,omitempty"`
-	Source          string         `json:"source,omitempty"` // run|delegate|mention|review|inbox|race|schedule|group|trigger|web|ask
+	Source          string         `json:"source,omitempty"` // run|delegate|mention|review|inbox|schedule|group|trigger|web|ask (legacy: race|interrupt)
 	ProjectID       string         `json:"project_id,omitempty"`
 	ProjectName     string         `json:"project_name,omitempty"`
 	ProjectContext  string         `json:"project_context,omitempty"` // truncated conventions injected at runtime
@@ -85,7 +85,7 @@ type Task struct {
 	Branch          string         `json:"branch,omitempty"`
 	Worktree        string         `json:"worktree,omitempty"`
 	WorktreeRemoved bool           `json:"worktree_removed,omitempty"`
-	RaceID          string         `json:"race_id,omitempty"`
+	RaceID          string         `json:"race_id,omitempty"`      // legacy race record link, preserved
 	RaceOutcome     string         `json:"race_outcome,omitempty"` // winner|loser
 	DurationMS      int64          `json:"duration_ms,omitempty"`
 	Evidence        []Evidence     `json:"evidence,omitempty"`
@@ -138,14 +138,15 @@ type InboxItem struct {
 	ResolvedAt time.Time `json:"resolved_at,omitempty"`
 }
 
-// Race is one agent-race group (v0.2): same objective, parallel Bots.
+// Race is a legacy agent-race record (engine removed in the
+// convergence; kept so old state.json parses and re-saves losslessly).
 type Race struct {
 	ID        string    `json:"id"`
 	Objective string    `json:"objective"`
 	BotIDs    []string  `json:"bot_ids"`
 	TaskIDs   []string  `json:"task_ids"`
 	Winner    string    `json:"winner,omitempty"`
-	Status    string    `json:"status"` // running|completed|picked
+	Status    string    `json:"status"` // legacy: running|completed|picked|migrated
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -160,6 +161,8 @@ type Worker struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// Host is a legacy SSH-host record (host/SSH worker removed;
+// preserved verbatim in state, never probed or executed).
 type Host struct {
 	Name         string    `json:"name"`
 	SSHTarget    string    `json:"ssh_target"` // alias from user's ~/.ssh/config; never credentials
@@ -202,6 +205,8 @@ type Memory struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// Registry is a legacy Git-registry record (registry removed;
+// preserved verbatim, on-disk checkouts left untouched).
 type Registry struct {
 	Name      string    `json:"name"`
 	Source    string    `json:"source"` // local path or git URL
@@ -289,8 +294,17 @@ type Artifact struct {
 	ProjectName    string            `json:"project_name,omitempty"`
 	CurrentVersion int               `json:"current_version"`
 	Versions       []ArtifactVersion `json:"versions"`
+	Comments       []ArtifactComment `json:"comments,omitempty"`
 	CreatedAt      time.Time         `json:"created_at"`
 	UpdatedAt      time.Time         `json:"updated_at"`
+}
+
+type ArtifactComment struct {
+	ID        string    `json:"id"`
+	Author    string    `json:"author"` // human | bot id
+	Body      string    `json:"body"`
+	Version   int       `json:"version,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type ArtifactVersion struct {
@@ -611,6 +625,9 @@ type ModelAttempt struct {
 	Status string `json:"status"`
 	Error  string `json:"error,omitempty"`
 }
+
+// Checkpoint is a legacy interrupt-stack record (interrupt/stack
+// removed; open ones are marked migrated on load, never deleted).
 type Checkpoint struct {
 	ID           string    `json:"id"`
 	BotID        string    `json:"bot_id"`

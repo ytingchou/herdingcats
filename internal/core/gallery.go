@@ -374,7 +374,7 @@ func galTheme(id, name, label, emoji, desc string, t Theme) GalleryEntry {
 	t.Prompt = "使用 " + label + " 主題"
 	return GalleryEntry{ID: id, Kind: "theme", Name: name, Label: label, Emoji: emoji,
 		Description: desc, Category: "主題",
-		Colors: []string{t.Bg, t.Accent, t.Surface, t.Ink}, Theme: &t}
+		Colors: paletteSwatches(t), Theme: &t}
 }
 
 func themeBase(mode, bg, sidebar, surface, surface2, ink, muted, accent, line, variant string) Theme {
@@ -452,7 +452,7 @@ func galleryCatalog() []GalleryEntry {
 			out = append(out, GalleryEntry{ID: "theme-" + preset.ID, Kind: "theme",
 				Name: preset.ID, Label: preset.Name, Emoji: preset.Emoji,
 				Description: preset.Desc + "（prompt：「" + preset.Prompt + "」）",
-				Category: "主題", Colors: []string{t.Bg, t.Accent, t.Surface, t.Ink}, Theme: &t})
+				Category: "主題", Colors: paletteSwatches(t), Theme: &t})
 		}
 	}
 	return out

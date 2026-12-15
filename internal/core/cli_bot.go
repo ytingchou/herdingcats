@@ -12,7 +12,7 @@ import (
 
 func (a *app) cmdBot(args []string) error {
 	if len(args) == 0 {
-		return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback|eval")
+		return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|memory|soul|feedback|eval")
 	}
 	pos, flags := parseArgs(args[1:])
 	if handled, err := a.cmdBotGrowth(args[0], pos, flags); handled {
@@ -187,10 +187,7 @@ func (a *app) cmdBot(args []string) error {
 		}
 		return a.botImport(pos[0], flags["yes"] == "true")
 	case "install":
-		if len(pos) < 1 {
-			return usageErr("bot install <registry>/<bot-id>  (see: herdingcats registry list)")
-		}
-		return a.botInstall(pos[0])
+		return usageErr("bot install 已移除（registry 已移除）。遷移：請用 Gallery 私有 pack 匯入（herdingcats gallery import）或 bot import <share 檔>")
 	}
 	return usageErr("bot new|list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback|eval")
 }
@@ -411,7 +408,7 @@ func titleCase(s string) string {
 
 func (a *app) cmdGroup(args []string) error {
 	if len(args) == 0 {
-		return usageErr("group list|show|create|chat|share|restore-backup|install")
+		return usageErr("group list|show|create|chat|share|restore-backup")
 	}
 	pos, flags := parseArgs(args[1:])
 	switch args[0] {
@@ -537,7 +534,7 @@ func (a *app) cmdGroup(args []string) error {
 		a.printf("✅ 已還原群組 %s 的備份（%s）。", pos[0], ts)
 		return nil
 	case "install":
-		return fmt.Errorf("group install from registry is partial: add the registry (herdingcats registry add), then copy groups/<id>.yaml into %s and install member bots with `herdingcats bot install <registry>/<bot>`", filepath.Join(a.store.Home, "groups"))
+		return usageErr("group install 已移除（registry 已移除）。遷移：請用 group share / Gallery 私有 pack 分享群組")
 	}
-	return usageErr("group list|show|create|chat|share|restore-backup|install")
+	return usageErr("group list|show|create|chat|share|restore-backup")
 }

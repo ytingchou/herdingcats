@@ -38,7 +38,7 @@ type app struct {
 }
 
 // refreshExternal merges external state.json changes (another CLI
-// process) into memory. Long-running web/watch/daemon call it per
+// process) into memory. Long-running web/watch call it per
 // request/tick; short commands load fresh under the command lock.
 // Errors are logged to errw but never fatal: in-memory state stays.
 func (a *app) refreshExternal() {
@@ -94,7 +94,7 @@ Getting started:
   init                     Initialize ~/.herdingcats and install 17 Bots + 6 Groups
   setup                    AI 連線精靈：沿用現有 Pi 設定，或設定公司 LiteLLM
   setup --use-existing-pi [--provider X --model Y] | setup show | setup remove --yes
-  doctor                   Check Git, Herdr, Pi, SSH capabilities (never fakes success)
+  doctor                   Check Git, Herdr, Pi capabilities (never fakes success)
   version                  Print version
   home                     首頁四區：需要你決定/進行中/等待中/已規劃（--json 亦可）
   status                   同 home 四區 + Bots/任務摘要
@@ -122,6 +122,7 @@ Bots:
   artifact handoff <id> <bot> ["指示"]        交給另一位 Bot 審查/改進，產出新版
   bot eval add|list|run|history <bot>         Bot 評測（測試案例+回歸警告）
   cost [--quota tokens] [--rate model=usd] [--cheap model] [--csv]  成本中心
+  cost budget set --per-task <tokens> --per-day <tokens> [--group <id>]|show  預算護欄
   gallery list [--kind layout|mod|theme|space]|install <id>|uninstall <id>  內建離線 Gallery（不用連外網）
   space list|create "幫我做一個 sprint 看板" [--bot <id>]|template <id>|show <id>  Bot 空間（互動小 app）
   space data <id>|update-data <id> --table t --rows-json '[...]'|export <id> [--with-data]|restore <id> <v>|delete <id>|from-artifact <id>
@@ -151,6 +152,7 @@ Groups & collaboration:
 
 Tasks & workers:
   task list|show <id>|cancel <id>|retry <id>|fork <id>|logs <id>
+  task evidence <id> --note "..."|--file <path>  補任務證據（證據門）
   worker list
   worktree list|show <task-id>|cleanup <task-id> --yes [--force]
   review <task-id> [--note "path:line comment"]... [--commit-message]
@@ -205,13 +207,11 @@ func commandLockClass(args []string) (readOnly, longRunning bool) {
 		return runtime.GOOS != "windows", runtime.GOOS == "windows"
 	}
 	switch args[0] {
-	case "version", "status", "home", "health", "usage", "stop":
+	case "version", "status", "home", "health":
 		return true, false
-	case "patience":
-		return len(args) == 1, false // show = read-only, set = write
 	case "config":
 		return len(args) < 2 || args[1] == "show", false
-	case "open", "watch", "daemon", "start", "tui", "quickstart":
+	case "open", "watch", "quickstart":
 		return false, true
 	}
 	return false, false
@@ -221,6 +221,12 @@ func Main(args []string, in io.Reader, out, errw io.Writer) int {
 	if len(args) > 0 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprint(out, usageText)
 		return 0
+	}
+	if len(args) > 0 {
+		if hint, removed := removedCommandHint(args[0]); removed {
+			fmt.Fprintln(errw, "usage error:", hint)
+			return 2
+		}
 	}
 	readOnly, longRunning := commandLockClass(args)
 	// Lock BEFORE OpenStore so the load itself is inside the critical
@@ -258,7 +264,7 @@ func Main(args []string, in io.Reader, out, errw io.Writer) int {
 	a := &app{store: store, in: in, out: out, errw: errw}
 	a.ensureLayoutFiles() // built-in layouts + agent guide, never overwrites edits
 	if longRunning {
-		// Web/watch/daemon/tui run indefinitely: holding the lock would
+		// Web/watch run indefinitely: holding the lock would
 		// block every other CLI write. Save's short lock + merge and
 		// Refresh() keep state consistent from here on.
 		store.ReleaseCommandLock()
@@ -306,8 +312,8 @@ func (a *app) printJSON(v any) {
 func (a *app) printf(format string, args ...any) { fmt.Fprintf(a.out, format+"\n", args...) }
 
 func (a *app) dispatch(cmd string, args []string) error {
-	if warn, ok := deprecatedWarning(cmd); ok && a.errw != nil {
-		fmt.Fprintln(a.errw, warn)
+	if hint, removed := removedCommandHint(cmd); removed {
+		return usageErr("%s", hint)
 	}
 	switch cmd {
 	case "automation":
@@ -327,8 +333,6 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdSetup(args)
 	case "status":
 		return a.cmdStatus()
-	case "tui":
-		return a.cmdTUI()
 	case "bot":
 		return a.cmdBot(args)
 	case "group":
@@ -355,18 +359,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdReview(args)
 	case "inbox":
 		return a.cmdInbox(args)
-	case "race":
-		return a.cmdRace(args)
-	case "interrupt":
-		return a.cmdInterrupt(args)
-	case "stack":
-		return a.cmdStack(args)
 	case "trust":
 		return a.cmdTrust(args)
-	case "evidence":
-		return a.cmdEvidence(args)
-	case "budget":
-		return a.cmdBudget(args)
 	case "patrol":
 		return a.cmdPatrol(args)
 	case "ask":
@@ -385,41 +379,24 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdLook(args)
 	case "skill":
 		return a.cmdSkill(args)
-	case "patience":
-		return a.cmdPatience(args)
 	case "share":
 		return a.cmdShare(args)
 	case "import-pack":
 		return a.cmdImportPack(args)
-	case "tour":
-		return a.cmdTour(args)
 	case "quickstart":
 		return a.cmdQuickstart(args)
 	case "home":
 		return a.cmdHomeDashboard()
 	case "open":
 		return a.cmdOpen(args)
-	case "host":
-		return a.cmdHost(args)
-	case "registry":
-		return a.cmdRegistry(args)
 	case "schedule":
 		return a.cmdSchedule(args)
-	case "daemon", "start":
-		return a.cmdDaemon(args)
-	case "stop":
-		a.printf("HerdingCats daemon is a foreground process; stop it with Ctrl+C in its terminal. No background service is installed by default.")
-		return nil
 	case "memory":
 		return a.cmdMemory(args)
-	case "usage":
-		return a.cmdUsage()
 	case "config":
 		return a.cmdConfig(args)
 	case "report":
 		return a.cmdReport(args)
-	case "jira":
-		return a.cmdJira(args)
 	case "herdr":
 		return a.cmdHerdr(args)
 	case "pi":
@@ -441,7 +418,7 @@ func (a *app) dispatch(cmd string, args []string) error {
 	case "mcp":
 		return a.cmdMCP(args)
 	}
-	return usageErr("unknown command %q", cmd)
+	return usageErr("unknown command %q（herdingcats help 看指令清單；舊指令已移除者會顯示遷移路徑）", cmd)
 }
 
 func (a *app) cmdInit(args []string) error {
@@ -484,14 +461,14 @@ func (a *app) cmdStatus() error {
 	if a.json {
 		a.printJSON(map[string]any{"home": a.store.Home, "bots": len(bots), "groups": len(groups),
 			"tasks": len(a.store.State.Tasks), "tasks_by_status": byStatus,
-			"workers": len(a.store.State.Workers), "hosts": len(a.store.State.Hosts),
+			"workers":   len(a.store.State.Workers),
 			"schedules": len(a.store.State.Schedules), "messages": len(a.store.State.Messages),
-			"inbox_open": a.openInboxCount(), "races": len(a.store.State.Races),
-			"dashboard": a.buildHome()})
+			"inbox_open": a.openInboxCount(),
+			"dashboard":  a.buildHome()})
 		return nil
 	}
 	a.printf("Home: %s", a.store.Home)
-	a.printf("Bots: %d  Groups: %d  Hosts: %d  Schedules: %d", len(bots), len(groups), len(a.store.State.Hosts), len(a.store.State.Schedules))
+	a.printf("Bots: %d  Groups: %d  Schedules: %d", len(bots), len(groups), len(a.store.State.Schedules))
 	a.printf("Tasks: %d %v  Workers: %d  Messages: %d", len(a.store.State.Tasks), byStatus, len(a.store.State.Workers), len(a.store.State.Messages))
 	if n := a.openInboxCount(); n > 0 {
 		a.printf("Inbox: %d item(s) need you — herdingcats inbox list", n)
@@ -500,13 +477,12 @@ func (a *app) cmdStatus() error {
 	return nil
 }
 
-// execOptions controls one task execution (v0.2: worktree/source/race).
+// execOptions controls one task execution (worktree/source/evidence).
 type execOptions struct {
 	forceDemo         bool
 	worktree          bool
 	repo              string
 	source            string
-	raceID            string
 	evidenceCmd       string
 	waiveEvidence     string
 	route             string
@@ -598,7 +574,7 @@ func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID stri
 		ID: a.store.NextID("task"), BotID: bot.ID, GroupID: groupID,
 		Objective: objective, Status: "Queued", Attempts: 1,
 		CreatedAt: now, UpdatedAt: now, Model: bot.Model,
-		Source: opts.source, RaceID: opts.raceID,
+		Source:      opts.source,
 		EvidenceCmd: opts.evidenceCmd, EvidenceWaiver: opts.waiveEvidence, Route: opts.route,
 		Temporary: opts.temporary, GoalID: opts.goalID, ArtifactID: opts.artifactID,
 	}
@@ -1176,7 +1152,10 @@ func truncate(s string, n int) string {
 
 func (a *app) cmdTask(args []string) error {
 	if len(args) == 0 {
-		return usageErr("task list|show|cancel|retry|fork|logs")
+		return usageErr("task list|show|cancel|retry|fork|logs|evidence")
+	}
+	if args[0] == "evidence" {
+		return a.cmdTaskEvidence(args[1:])
 	}
 	pos, _ := parseArgs(args[1:])
 	switch args[0] {
@@ -1278,7 +1257,7 @@ func (a *app) cmdTask(args []string) error {
 			return err
 		}
 	}
-	return usageErr("task list|show|cancel|retry|fork|logs")
+	return usageErr("task list|show|cancel|retry|fork|logs|evidence")
 }
 
 func (a *app) cmdWorker(args []string) error {

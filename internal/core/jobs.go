@@ -141,35 +141,6 @@ func patienceLabel(p string) string {
 	return "一般"
 }
 
-func (a *app) cmdPatience(args []string) error {
-	pos, _ := parseArgs(args)
-	if len(pos) == 0 {
-		th := a.patienceThresholds()
-		a.printf("耐心程度：%s（%s）— 沒消息 %s 提醒、單一工具跑超過 %s 提醒、總共超過 %s 升級提醒",
-			patienceLabel(a.store.State.Patience), firstNonEmpty(a.store.State.Patience, "normal"),
-			th.Idle, th.LongTool, th.LongTotal)
-		a.printf("改法：herdingcats patience fast|normal|patient（快速提醒/一般/耐心），或在網頁「設定」裡選。")
-		return nil
-	}
-	switch pos[0] {
-	case "fast", "normal", "patient", "快速提醒", "一般", "耐心":
-		v := map[string]string{"快速提醒": "fast", "一般": "normal", "耐心": "patient"}[pos[0]]
-		if v == "" {
-			v = pos[0]
-		}
-		a.mu.Lock()
-		a.store.State.Patience = v
-		err := a.store.Save()
-		a.mu.Unlock()
-		if err != nil {
-			return err
-		}
-		a.printf("✅ 耐心程度改為「%s」。Bot 卡住時會照這個節奏提醒你，不會自己把 Bot 殺掉。", patienceLabel(v))
-		return nil
-	}
-	return usageErr("patience [fast|normal|patient]")
-}
-
 // jobRuntime is the in-memory side of a Job: control, replay buffer, subs.
 type jobRuntime struct {
 	job     *Job

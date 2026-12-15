@@ -206,18 +206,6 @@ func TestTemplatesInstall16And6(t *testing.T) {
 	}
 }
 
-func TestRegistryLocalScan(t *testing.T) {
-	root := t.TempDir()
-	dir := filepath.Join(root, "bots", "team-bot")
-	if err := WriteBotFiles(dir, "team-bot", "Team Bot", "custom", "desc", nil, "", ""); err != nil {
-		t.Fatal(err)
-	}
-	bots := scanRegistryBots(root)
-	if len(bots) != 1 || bots[0].ID != "team-bot" {
-		t.Fatalf("scan=%v", bots)
-	}
-}
-
 func TestHerdrRefusesOutsidePane(t *testing.T) {
 	t.Setenv("HERDR_ENV", "")
 	if _, err := HerdrControl([]string{"workspace", "list"}, false); err == nil {
@@ -225,15 +213,5 @@ func TestHerdrRefusesOutsidePane(t *testing.T) {
 	}
 	if err := func() error { _, e := HerdrStartAgent("Bad Name!", "pi", "w1:p1", nil, true); return e }(); err == nil {
 		t.Fatal("expected agent name validation error")
-	}
-}
-
-func TestSSHCommandPreservesHostKeyChecking(t *testing.T) {
-	args := strings.Join(SSHCommand("myhost", "echo hi"), " ")
-	if strings.Contains(args, "StrictHostKeyChecking=no") {
-		t.Fatal("host key checking disabled")
-	}
-	if !strings.Contains(args, "BatchMode=yes") {
-		t.Fatal("BatchMode missing")
 	}
 }

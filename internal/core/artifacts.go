@@ -20,6 +20,7 @@ var artifactKinds = map[string]string{
 	"markdown": "📄 文件", "mermaid": "🗺️ 架構圖", "api-spec": "🔌 API Spec",
 	"sql": "🗄️ SQL", "report": "📊 報告", "diff": "🔀 Code Diff",
 	"test-report": "🧪 測試報告", "html": "🌐 HTML 原型",
+	"csv": "🧮 表格", "json": "🧾 JSON", "chart": "📈 圖表",
 }
 
 func detectArtifactKind(content, objective string) string {
@@ -34,6 +35,10 @@ func detectArtifactKind(content, objective string) string {
 		return "api-spec"
 	case strings.Contains(content, "\n@@ ") || (strings.Contains(content, "--- a/") && strings.Contains(content, "+++ b/")):
 		return "diff"
+	case strings.HasPrefix(strings.TrimSpace(lower), "{") || strings.HasPrefix(strings.TrimSpace(lower), "["):
+		return "json"
+	case isCSVContent(content):
+		return "csv"
 	case strings.Contains(lower, "<!doctype html") || strings.Contains(lower, "<html"):
 		return "html"
 	case strings.Contains(obj, "sql") || strings.HasPrefix(strings.TrimSpace(lower), "select ") ||
@@ -360,4 +365,13 @@ func (a *app) cmdArtifact(args []string) error {
 		return runErr
 	}
 	return usageErr("artifact list|show|diff|restore|handoff|add")
+}
+
+func isCSVContent(content string) bool {
+	lines := strings.Split(strings.TrimSpace(content), "\n")
+	if len(lines) < 2 {
+		return false
+	}
+	n := strings.Count(lines[0], ",")
+	return n >= 1 && strings.Count(lines[1], ",") == n && !strings.Contains(lines[0], " ")
 }

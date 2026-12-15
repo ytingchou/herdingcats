@@ -68,18 +68,17 @@ func TestExternalChangeMergePatienceAndJob(t *testing.T) {
 
 // Same scenario through the real CLI entry point (Main locks, loads,
 // writes) while a "web" store stays open.
-func TestMainPatienceWhileWebRunningNotLost(t *testing.T) {
+func TestMainMemoryWhileWebRunningNotLost(t *testing.T) {
 	a, _ := testApp(t)
-	a.store.State.Patience = "normal"
 	if err := a.store.Save(); err != nil {
 		t.Fatal(err)
 	}
 	var out, errw bytes.Buffer
-	code := Main([]string{"patience", "patient"}, strings.NewReader(""), &out, &errw)
+	code := Main([]string{"memory", "add", "cli wrote this"}, strings.NewReader(""), &out, &errw)
 	if code != 0 {
-		t.Fatalf("patience exit=%d err=%s", code, errw.String())
+		t.Fatalf("memory add exit=%d err=%s", code, errw.String())
 	}
-	// Web saves a job afterwards; patience must remain "patient".
+	// Web saves a job afterwards; the CLI memory must remain.
 	a.mu.Lock()
 	a.store.State.Jobs = append(a.store.State.Jobs, &Job{ID: "job-after-cli", Status: "running"})
 	err := a.store.Save()
@@ -88,13 +87,13 @@ func TestMainPatienceWhileWebRunningNotLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := readStateFile(t, a.store.Home)
-	if st.Patience != "patient" || len(st.Jobs) != 1 {
-		t.Fatalf("lost update: patience=%q jobs=%d", st.Patience, len(st.Jobs))
+	if len(st.Memories) != 1 || st.Memories[0].Body != "cli wrote this" || len(st.Jobs) != 1 {
+		t.Fatalf("lost update: memories=%+v jobs=%d", st.Memories, len(st.Jobs))
 	}
 	// Refresh also surfaces it without a Save.
 	a.refreshExternal()
-	if a.store.State.Patience != "patient" {
-		t.Fatalf("refresh patience=%q", a.store.State.Patience)
+	if len(a.store.State.Memories) != 1 {
+		t.Fatalf("refresh memories=%+v", a.store.State.Memories)
 	}
 }
 
@@ -107,7 +106,7 @@ func TestWriteCommandFailsClearlyWhenLockedStatusStillWorks(t *testing.T) {
 	defer l.release()
 	t.Setenv("HERDINGCATS_LOCK_TIMEOUT_MS", "200")
 	var out, errw bytes.Buffer
-	code := Main([]string{"patience", "fast"}, strings.NewReader(""), &out, &errw)
+	code := Main([]string{"cost", "budget", "set", "--per-day", "999"}, strings.NewReader(""), &out, &errw)
 	if code == 0 {
 		t.Fatal("write command should fail while lock held, not proceed best-effort")
 	}

@@ -8,52 +8,6 @@ import (
 	"time"
 )
 
-func TestInterruptPushPopResume(t *testing.T) {
-	a, buf := testApp(t)
-	arch, _ := FindBot(a.store.Home, "architect")
-	current, err := a.prepareTask(arch, "long design work", nil, "", execOptions{source: "run"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.store.Save()
-	if err := a.cmdInterrupt([]string{"architect", "--demo", "urgent: prod is down"}); err != nil {
-		t.Fatal(err)
-	}
-	if len(a.store.State.Checkpoints) != 1 {
-		t.Fatalf("checkpoints=%d", len(a.store.State.Checkpoints))
-	}
-	cp := a.store.State.Checkpoints[0]
-	if cp.Status != "popped" || cp.TaskID != current.ID || cp.UrgentTaskID == "" {
-		t.Fatalf("checkpoint=%+v", cp)
-	}
-	if current.Status != "Completed" || current.Attempts < 2 || !strings.Contains(current.Objective, "Resumed after interrupt") {
-		t.Fatalf("resumed task status=%s attempts=%d objective=%q", current.Status, current.Attempts, current.Objective)
-	}
-	out := buf.String()
-	if !strings.Contains(out, "stack push") || !strings.Contains(out, "stack pop") {
-		t.Fatalf("push/pop not reported: %s", out)
-	}
-	// no running task: urgent only, says so
-	buf.Reset()
-	if err := a.cmdInterrupt([]string{"assistant", "--demo", "quick question"}); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(buf.String(), "no running task") {
-		t.Fatalf("expected no-running-task note: %s", buf.String())
-	}
-	// depth limit: seed 5 pushed checkpoints
-	for i := 0; i < 5; i++ {
-		a.store.State.Checkpoints = append(a.store.State.Checkpoints, &Checkpoint{
-			ID: a.store.NextID("ckpt"), BotID: "architect", TaskID: "task-x", Status: "pushed", Depth: i + 1})
-	}
-	another, _ := a.prepareTask(arch, "more work", nil, "", execOptions{source: "run"})
-	_ = another
-	if err := a.cmdInterrupt([]string{"architect", "--demo", "one too many"}); err == nil ||
-		!strings.Contains(err.Error(), "depth limit") {
-		t.Fatalf("expected depth limit refusal, got %v", err)
-	}
-}
-
 func TestTrustPromoteDemoteRevokeGate(t *testing.T) {
 	a, _ := testApp(t)
 	arch, _ := FindBot(a.store.Home, "architect")
@@ -139,7 +93,7 @@ func TestEvidenceGatePassFailWaiver(t *testing.T) {
 	if waitTask.Status != "WaitingForHuman" || evidenceLabel(waitTask) != "missing" {
 		t.Fatalf("missing evidence: status=%s label=%s", waitTask.Status, evidenceLabel(waitTask))
 	}
-	if err := a.cmdEvidence([]string{"add", waitTask.ID, "--note", "manually verified, no code change needed"}); err != nil {
+	if err := a.cmdTask([]string{"evidence", waitTask.ID, "--note", "manually verified, no code change needed"}); err != nil {
 		t.Fatal(err)
 	}
 	if waitTask.Status != "Completed" || evidenceLabel(waitTask) != "note" {
@@ -162,7 +116,7 @@ func TestBudgetRefuseAndRoutingFallback(t *testing.T) {
 	a, _ := testApp(t)
 	t.Setenv("HERDINGCATS_DEMO_TOKENS", "600")
 	bot, _ := FindBot(a.store.Home, "assistant")
-	if err := a.cmdBudget([]string{"set", "--per-day", "1000", "--per-task", "10000"}); err != nil {
+	if err := a.cmdCost([]string{"budget", "set", "--per-day", "1000", "--per-task", "10000"}); err != nil {
 		t.Fatal(err)
 	}
 	// first task uses 600, second 600 (today 1200), third refused before running
@@ -190,7 +144,7 @@ func TestBudgetRefuseAndRoutingFallback(t *testing.T) {
 	}
 	// per-task budget: fresh app, tiny per-task limit
 	a2, _ := testApp(t)
-	if err := a2.cmdBudget([]string{"set", "--per-task", "100"}); err != nil {
+	if err := a2.cmdCost([]string{"budget", "set", "--per-task", "100"}); err != nil {
 		t.Fatal(err)
 	}
 	over, _ := a2.executeTask(bot, "expensive", nil, "", true)

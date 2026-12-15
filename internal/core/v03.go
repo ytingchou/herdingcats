@@ -1,6 +1,6 @@
 package core
 
-// v0.3 original five: interrupt stack, trust ladder, evidence gate,
+// Trust ladder, evidence gate,
 // cost guardrail + model routing, patrol Bots.
 // Honest limits: trust propose-only is prompt-level + workflow gate, not a
 // sandbox. Budget enforcement only works when usage is actually reported
@@ -253,7 +253,7 @@ func (a *app) addEvidence(t *Task, kind, summary, detail string, exit *int) {
 		Detail: Redact(truncate(detail, 8000)), ExitCode: exit, CreatedAt: time.Now()})
 }
 
-// evidenceGate is the completion gate used by run/chat/delegate/race/mention
+// evidenceGate is the completion gate used by run/chat/delegate/mention
 // (all funnel through applyResult). Worktree/code tasks need a diff, a
 // passing evidence command, manual evidence, or an explicit waiver.
 // Conversational tasks record the preserved result as evidence.
@@ -282,7 +282,7 @@ func (a *app) evidenceGate(t *Task) error {
 			a.addEvidence(t, "diff", fmt.Sprintf("worktree diff: %d file(s) vs base %s", len(files), shortSHA(t.BaseCommit)), diffStat, nil)
 			return nil
 		}
-		return fmt.Errorf("evidence missing: worktree task produced no diff and no evidence command/waiver was given; add evidence (herdingcats evidence add %s --note \"...\") or waive explicitly", t.ID)
+		return fmt.Errorf("evidence missing: worktree task produced no diff and no evidence command/waiver was given; add evidence (herdingcats task evidence %s --note \"...\") or waive explicitly", t.ID)
 	}
 	// non-code task: preserved result is the evidence artifact
 	a.addEvidence(t, "result", "worker result preserved as evidence (non-code task)", truncate(t.Result, 1000), nil)
@@ -310,64 +310,41 @@ func runShellCommand(dir, command string) (string, int) {
 	return string(out), code
 }
 
-func (a *app) cmdEvidence(args []string) error {
-	if len(args) == 0 {
-		return usageErr("evidence show <task-id>|add <task-id> --note \"...\"|--file <path>")
-	}
-	pos, flags := parseArgs(args[1:])
-	if len(pos) < 1 {
-		return usageErr("evidence %s <task-id>", args[0])
+// cmdTaskEvidence adds manual evidence to a task (`task evidence
+// <id> --note ...|--file ...`); viewing evidence is `task show`.
+// The standalone `evidence` command was removed in the convergence.
+func (a *app) cmdTaskEvidence(args []string) error {
+	pos, flags := parseArgs(args)
+	if len(pos) < 1 || (flags["note"] == "" && flags["file"] == "") {
+		return usageErr("task evidence <task-id> --note \"...\"|--file <path>")
 	}
 	t := a.store.FindTask(pos[0])
 	if t == nil {
 		return fmt.Errorf("task %q not found — check the id with: herdingcats task list", pos[0])
 	}
-	switch args[0] {
-	case "show":
-		if a.json {
-			a.printJSON(map[string]any{"task_id": t.ID, "evidence": t.Evidence, "waiver": t.EvidenceWaiver, "label": evidenceLabel(t)})
-			return nil
-		}
-		a.printf("Task %s [%s] evidence=%s", t.ID, t.Status, evidenceLabel(t))
-		if len(t.Evidence) == 0 {
-			a.printf("(no evidence recorded — add: herdingcats evidence add %s --note \"test output / what you verified\")", t.ID)
-		}
-		for _, e := range t.Evidence {
-			a.printf("[%s] %s (%s)", e.Kind, e.Summary, e.CreatedAt.Format("2006-01-02 15:04"))
-			if e.Detail != "" {
-				a.printf("%s", truncate(e.Detail, 2000))
-			}
-		}
-		return nil
-	case "add":
-		if flags["note"] == "" && flags["file"] == "" {
-			return usageErr("evidence add <task-id> --note \"...\"|--file <path>")
-		}
-		if flags["note"] != "" {
-			a.addEvidence(t, "note", truncate(flags["note"], 200), flags["note"], nil)
-		}
-		if flags["file"] != "" {
-			data, err := os.ReadFile(flags["file"])
-			if err != nil {
-				return fmt.Errorf("cannot read evidence file %q: %w", flags["file"], err)
-			}
-			a.addEvidence(t, "file", "file "+filepath.Base(flags["file"]), string(data), nil)
-		}
-		// evidence supplied for a task waiting on it completes the gate
-		if t.Status == "WaitingForHuman" && strings.Contains(t.Error, "evidence missing") {
-			a.store.Transition(t, "Verifying")
-			t.Error = ""
-			a.store.Transition(t, "Completed")
-			a.syncInbox()
-			a.printf("evidence added; task %s completed (evidence=%s)", t.ID, evidenceLabel(t))
-		} else {
-			a.printf("evidence added to task %s (evidence=%s)", t.ID, evidenceLabel(t))
-		}
-		a.store.Audit("evidence.add", t.ID)
-		a.store.Save()
-		return nil
+	if flags["note"] != "" {
+		a.addEvidence(t, "note", truncate(flags["note"], 200), flags["note"], nil)
 	}
-	return usageErr("evidence show <task-id>|add <task-id> --note \"...\"|--file <path>")
+	if flags["file"] != "" {
+		data, err := os.ReadFile(flags["file"])
+		if err != nil {
+			return fmt.Errorf("cannot read evidence file %q: %w", flags["file"], err)
+		}
+		a.addEvidence(t, "file", "file "+filepath.Base(flags["file"]), string(data), nil)
+	}
+	// evidence supplied for a task waiting on it completes the gate
+	if t.Status == "WaitingForHuman" && strings.Contains(t.Error, "evidence missing") {
+		a.store.Transition(t, "Verifying")
+		t.Error = ""
+		a.store.Transition(t, "Completed")
+		a.syncInbox()
+		a.printf("evidence added; task %s completed (evidence=%s)", t.ID, evidenceLabel(t))
+	} else {
+		a.printf("evidence added to task %s (evidence=%s)", t.ID, evidenceLabel(t))
+	}
+	a.store.Audit("evidence.add", t.ID)
+	a.store.Save()
+	return nil
 }
 
 // ---------- Budget guardrail ----------
@@ -414,7 +391,7 @@ func (a *app) checkBudgetBeforeRun(bot *Bot, t *Task) error {
 		return nil
 	}
 	if used >= b.PerDayTokens {
-		return fmt.Errorf("daily token budget exceeded: used %d of %d tokens today%s; task refused before running (raise it: herdingcats budget set --per-day <n>)",
+		return fmt.Errorf("daily token budget exceeded: used %d of %d tokens today%s; task refused before running (raise it: herdingcats cost budget set --per-day <n>)",
 			used, b.PerDayTokens, map[bool]string{true: " for group " + b.GroupID, false: ""}[b.GroupID != ""])
 	}
 	return nil
@@ -436,9 +413,12 @@ func (a *app) checkPerTaskBudget(t *Task) error {
 	return nil
 }
 
-func (a *app) cmdBudget(args []string) error {
+// cmdCostBudget is `cost budget set|show`: the per-task/per-day
+// token guardrail, folded into the cost center (standalone `budget`
+// command removed in the convergence; existing budgets still enforce).
+func (a *app) cmdCostBudget(args []string) error {
 	if len(args) == 0 {
-		return usageErr("budget set --per-task <tokens> --per-day <tokens> [--group <id>]|show")
+		return usageErr("cost budget set --per-task <tokens> --per-day <tokens> [--group <id>]|show")
 	}
 	_, flags := parseArgs(args[1:])
 	switch args[0] {
@@ -474,7 +454,7 @@ func (a *app) cmdBudget(args []string) error {
 			return nil
 		}
 		if len(a.store.State.Budgets) == 0 {
-			a.printf("(no budget set — default guardrail is generous; set one: herdingcats budget set --per-day 200000)")
+			a.printf("(no budget set — default guardrail is generous; set one: herdingcats cost budget set --per-day 200000)")
 		}
 		for _, b := range a.store.State.Budgets {
 			used, measured := a.todayUsage(b.GroupID)
@@ -485,7 +465,7 @@ func (a *app) cmdBudget(args []string) error {
 		}
 		return nil
 	}
-	return usageErr("budget set|show")
+	return usageErr("cost budget set|show")
 }
 func groupSuffix(g string) string {
 	if g == "" {
@@ -493,143 +473,6 @@ func groupSuffix(g string) string {
 	}
 	return " (group " + g + ")"
 }
-
-// ---------- Interrupt stack ----------
-
-func (a *app) openCheckpoints(botID string) []*Checkpoint {
-	var out []*Checkpoint
-	for _, c := range a.store.State.Checkpoints {
-		if c.BotID == botID && c.Status == "pushed" {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-func (a *app) cmdInterrupt(args []string) error {
-	pos, flags := parseArgs(args)
-	if len(pos) < 2 {
-		return usageErr("interrupt <bot> \"<urgent objective>\" [--task <running-task-id>]")
-	}
-	bot, err := FindBot(a.store.Home, pos[0])
-	if err != nil {
-		return err
-	}
-	urgent := strings.Join(pos[1:], " ")
-	// find task to checkpoint
-	var current *Task
-	if flags["task"] != "" {
-		current = a.store.FindTask(flags["task"])
-		if current == nil {
-			return fmt.Errorf("task %q not found — check: herdingcats task list", flags["task"])
-		}
-		if current.BotID != bot.ID {
-			return fmt.Errorf("task %s belongs to %s, not %s", current.ID, current.BotID, bot.ID)
-		}
-	} else {
-		for i := len(a.store.State.Tasks) - 1; i >= 0; i-- {
-			t := a.store.State.Tasks[i]
-			if t.BotID == bot.ID && t.Status != "Completed" && t.Status != "Cancelled" && t.Status != "Failed" {
-				current = t
-				break
-			}
-		}
-	}
-	if current != nil && (current.Status == "Completed" || current.Status == "Cancelled" || current.Status == "Failed") {
-		a.printf("task %s is already %s; nothing to checkpoint, running urgent task only", current.ID, current.Status)
-		current = nil
-	}
-	depth := len(a.openCheckpoints(bot.ID)) + 1
-	if current != nil {
-		if depth > 5 {
-			return fmt.Errorf("interrupt stack depth limit (5) reached for %s; finish or cancel a checkpointed task first (herdingcats stack list)", bot.ID)
-		}
-		for _, c := range a.openCheckpoints(bot.ID) {
-			if c.TaskID == current.ID {
-				return fmt.Errorf("task %s is already checkpointed on the interrupt stack (cycle-safe refusal)", current.ID)
-			}
-		}
-	}
-	var cp *Checkpoint
-	if current != nil {
-		cp = &Checkpoint{
-			ID: a.store.NextID("ckpt"), BotID: bot.ID, TaskID: current.ID,
-			Objective: current.Objective, Status: "pushed", Depth: depth, CreatedAt: time.Now(),
-			Progress:    fmt.Sprintf("status=%s attempts=%d evidence=%s", current.Status, current.Attempts, evidenceLabel(current)),
-			ResultSoFar: truncate(current.Result, 1000),
-		}
-		a.store.State.Checkpoints = append(a.store.State.Checkpoints, cp)
-		if CanTransition(current.Status, "Paused") {
-			a.store.Transition(current, "Paused")
-		} else if current.Status != "Paused" {
-			// Queued/Waiting states: record checkpoint, keep status resumable
-			cp.Progress += " (kept status " + current.Status + ")"
-		}
-		a.store.Audit("interrupt.push", fmt.Sprintf("%s bot=%s task=%s depth=%d", cp.ID, bot.ID, current.ID, depth))
-		a.store.Save()
-		a.printf("[stack push depth=%d] checkpointed task %s (%s)", depth, current.ID, truncate(current.Objective, 60))
-	} else {
-		a.printf("[interrupt] %s has no running task; running urgent task only", bot.ID)
-	}
-	urgentTask, runErr := a.executeTaskOpts(bot, urgent, nil, flags["group"], execOptions{
-		forceDemo: flags["demo"] == "true", source: "interrupt",
-		evidenceCmd: flags["evidence-cmd"], waiveEvidence: firstNonEmpty(flags["waive-evidence"], flags["no-evidence"]),
-		route: flags["route"]})
-	if urgentTask != nil {
-		a.printf("[urgent task %s | %s]", urgentTask.ID, urgentTask.Status)
-		a.printf("%s", urgentTask.Result)
-		if cp != nil {
-			cp.UrgentTaskID = urgentTask.ID
-		}
-	}
-	if cp == nil || current == nil {
-		a.store.Save()
-		return runErr
-	}
-	// pop + resume checkpointed task with context
-	cp.Status = "popped"
-	cp.PoppedAt = time.Now()
-	current.Attempts++
-	current.Objective += fmt.Sprintf("\n\n[Resumed after interrupt %s: urgent task %s handled. Checkpoint progress: %s. Continue the original objective; do not restart from scratch.]",
-		cp.ID, cp.UrgentTaskID, cp.Progress)
-	if current.Status == "Paused" {
-		a.store.Transition(current, "Queued")
-	}
-	a.store.Audit("interrupt.pop", fmt.Sprintf("%s bot=%s task=%s", cp.ID, bot.ID, current.ID))
-	a.store.Save()
-	a.printf("[stack pop depth=%d] resuming task %s (attempt %d)", cp.Depth, current.ID, current.Attempts)
-	resumeErr := a.runExistingTaskErr(bot, current, flags["demo"] == "true")
-	a.printf("[resumed task %s | %s]", current.ID, current.Status)
-	a.printf("%s", current.Result)
-	if runErr != nil {
-		return runErr
-	}
-	return resumeErr
-}
-
-func (a *app) runExistingTaskErr(bot *Bot, t *Task, forceDemo bool) error {
-	_, err := a.runExistingTask(bot, t, forceDemo)
-	return err
-}
-
-func (a *app) cmdStack(args []string) error {
-	if len(args) > 0 && args[0] != "list" {
-		return usageErr("stack list")
-	}
-	if a.json {
-		a.printJSON(a.store.State.Checkpoints)
-		return nil
-	}
-	if len(a.store.State.Checkpoints) == 0 {
-		a.printf("(interrupt stack empty — try: herdingcats interrupt architect \"urgent: prod is down\")")
-	}
-	for _, c := range a.store.State.Checkpoints {
-		a.printf("%s [%s] bot=%s depth=%d task=%s urgent=%s %s", c.ID, c.Status, c.BotID, c.Depth, c.TaskID, c.UrgentTaskID, truncate(c.Objective, 60))
-	}
-	return nil
-}
-
-// ---------- Patrol Bots ----------
 
 var patrolChecks = map[string]bool{
 	"failed-tasks": true, "stale-worktrees": true, "inbox-backlog": true,
@@ -679,7 +522,7 @@ func (a *app) cmdPatrol(args []string) error {
 		a.store.Audit("patrol.create", p.ID+" "+name+" "+check)
 		a.store.Save()
 		a.printf("patrol %s (%s) check=%s cron=%q next=%s — silent unless anomaly", p.ID, p.Name, p.Check, p.Cron, p.NextRun.Format("2006-01-02 15:04 MST"))
-		a.printf("Run it now: herdingcats patrol run %s   (daemon also runs due patrols)", p.Name)
+		a.printf("Run it now: herdingcats patrol run %s   (watch runs due patrols via migrated automation triggers)", p.Name)
 		return nil
 	case "list":
 		if a.json {

@@ -407,7 +407,7 @@ func diffSnapshot(old, new map[string]string) []string {
 }
 
 // pollTriggers checks every enabled trigger once; returns runs created.
-// Called by `watch`, daemon, and the web server loop. It never holds
+// Called by `watch` and the web server loop. It never holds
 // a.mu across file walks, Jira/Git calls, or task execution: trigger
 // list is snapshotted under a.mu and each poll locks only to read/
 // update trigger fields. Firing runs in the caller's goroutine (the
