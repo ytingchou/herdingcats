@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — Bot growth pack （記憶＋主動巡視＋教一次就會）
+
+- Bot memory: per-Bot SOUL.md + MEMORY.md (one fact per line) + memory/
+  topics, visible/editable in web （個性與記憶） and CLI (`bot memory
+  list|add|forget|undo|candidates|approve|reject|auto`, `bot soul`).
+  Completed tasks + 👍/👎 feedback produce 待確認記憶 candidates
+  (rules-based extraction, dedupe, supersede conflicts shown, undo
+  snapshot; low-risk auto-save opt-in). Relevant memories injected into
+  prompts (top 8, redacted, truncated). Memory excluded from share by
+  default; explicit opt-in (`--include-memory` / web checkbox) shares
+  sanitized facts, import applies them.
+- Proactive look-around: read-only scan (stale git branches, long-dirty
+  projects, failed/flaky tasks, inbox backlog, failing triggers, stale
+  worktrees, Jira due-soon when configured) producing 今日建議 cards
+  (why/evidence/suggested Bot+prompt, 就這樣做/忽略/稍後）. Approval
+  creates a normal gated task; dismissals lower that kind's priority.
+  Daily/twice-daily schedule + quiet hours while web/watch runs;
+  CLI `look`/`briefing`.
+- Teach-once skills: successful task -> 存成技能 draft (name/when/steps/
+  inputs/verification, user edits+approves), stored as SKILL.md +
+  state, attachable to Bots, ask-time matching suggestion, run with
+  input form, success/failure stats, version history, shareable via
+  sanitized bot-share packs (`skill teach|list|show|run|share|attach`).
+
 ## Unreleased — project binding + triggers
 
 - Project binding: `project add|list|use|remove|pin|note|default` + web

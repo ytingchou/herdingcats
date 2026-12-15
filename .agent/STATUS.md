@@ -5,6 +5,17 @@ Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
 ## Fully implemented and tested
+- Bot growth pack: per-Bot SOUL.md/MEMORY.md/memory topics visible+editable
+  (web 個性與記憶 + CLI bot memory/soul/feedback), rules-based candidate
+  extraction from completed tasks + feedback (pending confirmation default,
+  dedupe/supersede/undo, low-risk auto-save opt-in), relevant-memory prompt
+  injection (redacted), share memory opt-in only (sanitized). Proactive
+  read-only look-around （今日建議： stale branches/long-dirty/failed+flaky
+  tasks/inbox backlog/failing triggers/stale worktrees/Jira due-soon),
+  approve creates gated task, dismissal learning, daily schedule + quiet
+  hours. Teach-once skills from successful tasks (draft/edit/approve,
+  SKILL.md, attach, ask matching, run+inputs, stats, version history,
+  sanitized share/import). 71 tests pass; live Pi/Jira/Windows unverified.
 - Project binding + triggers: project add/list/use/pin/note/default,
   web header selector + projects tab, git/stack/README/AGENTS detection,
   cwd + worktree-default + truncated/redacted conventions injection,

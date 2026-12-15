@@ -13,9 +13,12 @@ import (
 
 func (a *app) cmdBot(args []string) error {
 	if len(args) == 0 {
-		return usageErr("bot list|show|create|clone|validate|export|import|share|restore-backup|remove|install")
+		return usageErr("bot list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback")
 	}
 	pos, flags := parseArgs(args[1:])
+	if handled, err := a.cmdBotGrowth(args[0], pos, flags); handled {
+		return err
+	}
 	switch args[0] {
 	case "list":
 		bots, errs := LoadBots(a.store.Home)
@@ -169,7 +172,7 @@ func (a *app) cmdBot(args []string) error {
 		}
 		return a.botInstall(pos[0])
 	}
-	return usageErr("bot list|show|create|clone|validate|export|import|share|restore-backup|remove|install")
+	return usageErr("bot list|show|create|clone|validate|export|import|share|restore-backup|remove|install|memory|soul|feedback")
 }
 
 func zipDir(src, dest string) error {

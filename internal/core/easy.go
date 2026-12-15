@@ -244,6 +244,10 @@ func (a *app) cmdAsk(args []string) error {
 	if err != nil {
 		return err
 	}
+	for _, sk := range a.matchSkills(question) {
+		a.printf("🎓 %s", pick(fmt.Sprintf("你有現成技能「%s」可能適用：herdingcats skill run %s", sk.Name, sk.ID),
+			fmt.Sprintf("Learned skill %q may fit: herdingcats skill run %s", sk.Name, sk.ID)))
+	}
 	label := pick(rule.labelZh, rule.labelEn)
 	a.printf("🐱 %s", pick(fmt.Sprintf("交給%s（%s），你不用管 Bot。", label, bot.ID),
 		fmt.Sprintf("Routing to %s (%s) — no Bot management needed.", label, bot.ID)))

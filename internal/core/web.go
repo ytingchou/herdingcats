@@ -188,6 +188,11 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		ws.jobsAPI(w, r, path)
 		return
 	}
+	if strings.HasPrefix(path, "growth/") || path == "skills" || strings.HasPrefix(path, "skills/") ||
+		(strings.HasPrefix(path, "bots/") && strings.Contains(path, "/growth")) {
+		ws.growthAPI(w, r, path)
+		return
+	}
 	// Sync ask/chat/group execute tasks, which lock a.mu in segments.
 	syncExec := (path == "ask" || path == "chat" || path == "group") && r.Method == "POST"
 	if !syncExec {
@@ -507,12 +512,14 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		}
 	case strings.HasPrefix(path, "bot-share/") && r.Method == "POST":
 		var body struct {
-			BotIDs  []string `json:"bot_ids"`
-			GroupID string   `json:"group_id"`
-			Author  string   `json:"author"`
+			BotIDs        []string `json:"bot_ids"`
+			GroupID       string   `json:"group_id"`
+			Author        string   `json:"author"`
+			IncludeMemory bool     `json:"include_memory"`
+			SkillIDs      []string `json:"skill_ids"`
 		}
 		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
-		pack, redactions, err := a.buildSharePack(body.BotIDs, body.GroupID, body.Author)
+		pack, redactions, err := a.buildSharePackOpts(body.BotIDs, body.GroupID, body.Author, body.IncludeMemory, body.SkillIDs)
 		if err != nil {
 			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
 			return

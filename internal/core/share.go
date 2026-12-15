@@ -79,6 +79,18 @@ type SharedBot struct {
 	PromptAgents       string            `json:"prompt_agents"`
 	Examples           string            `json:"examples,omitempty"`
 	GroupMemberships   []string          `json:"group_memberships,omitempty"`
+	Memory             []string          `json:"memory,omitempty"` // opt-in only, sanitized
+}
+
+// SharedSkill is a teach-once skill in a share pack (sanitized).
+type SharedSkill struct {
+	ID           string       `json:"id"`
+	Name         string       `json:"name"`
+	WhenToUse    string       `json:"when_to_use,omitempty"`
+	Steps        string       `json:"steps"`
+	Inputs       []SkillInput `json:"inputs,omitempty"`
+	Verification string       `json:"verification,omitempty"`
+	BotIDs       []string     `json:"bot_ids,omitempty"`
 }
 
 type SharedGroup struct {
@@ -93,13 +105,14 @@ type SharedGroup struct {
 }
 
 type BotSharePack struct {
-	Schema     string       `json:"schema"`
-	Kind       string       `json:"kind"` // bot|bots|group
-	Author     string       `json:"author,omitempty"`
-	ExportedAt string       `json:"exported_at"`
-	Bots       []SharedBot  `json:"bots"`
-	Group      *SharedGroup `json:"group,omitempty"`
-	Checksum   string       `json:"checksum"`
+	Schema     string        `json:"schema"`
+	Kind       string        `json:"kind"` // bot|bots|group
+	Author     string        `json:"author,omitempty"`
+	ExportedAt string        `json:"exported_at"`
+	Bots       []SharedBot   `json:"bots"`
+	Group      *SharedGroup  `json:"group,omitempty"`
+	Skills     []SharedSkill `json:"skills,omitempty"`
+	Checksum   string        `json:"checksum"`
 }
 
 func (p *BotSharePack) computeChecksum() string {
@@ -402,6 +415,12 @@ func cleanModelName(s *sanitizer, field, m string) string {
 }
 
 func (a *app) buildSharePack(botIDs []string, groupID, author string) (*BotSharePack, []Redaction, error) {
+	return a.buildSharePackOpts(botIDs, groupID, author, false, nil)
+}
+
+// buildSharePackOpts: includeMemory is explicit opt-in (default never
+// shared); skillIDs attaches teach-once skills, sanitized like prompts.
+func (a *app) buildSharePackOpts(botIDs []string, groupID, author string, includeMemory bool, skillIDs []string) (*BotSharePack, []Redaction, error) {
 	a.ensureDefaults()
 	s := a.shareSanitizer()
 	groups, _ := LoadGroups(a.store.Home)
@@ -421,7 +440,7 @@ func (a *app) buildSharePack(botIDs []string, groupID, author string) (*BotShare
 			MaxTaskRetries:       g.MaxTaskRetries,
 		}
 	}
-	if len(botIDs) == 0 {
+	if len(botIDs) == 0 && len(skillIDs) == 0 {
 		return nil, nil, fmt.Errorf("沒有指定要分享的 Bot")
 	}
 	if len(botIDs) > maxShareBots {
@@ -490,8 +509,17 @@ func (a *app) buildSharePack(botIDs []string, groupID, author string) (*BotShare
 		if len(perms) == 0 {
 			perms = nil
 		}
+		var sharedMemory []string
+		if mems := readBotMemories(b); len(mems) > 0 {
+			if includeMemory {
+				sharedMemory = s.cleanSlice(b.ID+".memory", mems)
+			} else {
+				s.add(b.ID, "未匯出記憶", "Bot 記憶預設不分享（要分享請勾選包含記憶）", len(mems))
+			}
+		}
 		bots = append(bots, SharedBot{
-			ID: b.ID, Name: s.clean(b.ID+".name", b.Name),
+			Memory: sharedMemory,
+			ID:     b.ID, Name: s.clean(b.ID+".name", b.Name),
 			Version: b.Version, Description: s.clean(b.ID+".description", b.Description),
 			Role: s.clean(b.ID+".role", b.Role), Tags: s.cleanSlice(b.ID+".tags", b.Tags),
 			Model:              SharedModel{Provider: provider, Model: model, Models: models, Thinking: thinking},
@@ -506,7 +534,24 @@ func (a *app) buildSharePack(botIDs []string, groupID, author string) (*BotShare
 			GroupMemberships:   memberships,
 		})
 	}
+	var sharedSkills []SharedSkill
+	for _, sid := range skillIDs {
+		sk := a.findSkill(sid)
+		if sk == nil {
+			return nil, nil, fmt.Errorf("找不到技能 %s", sid)
+		}
+		sharedSkills = append(sharedSkills, SharedSkill{
+			ID: sk.ID, Name: s.clean("skill."+sk.ID+".name", sk.Name),
+			WhenToUse: s.clean("skill."+sk.ID+".when", sk.WhenToUse),
+			Steps:     s.clean("skill."+sk.ID+".steps", sk.Steps),
+			Inputs:    sk.Inputs, Verification: s.clean("skill."+sk.ID+".verification", sk.Verification),
+			BotIDs: sk.BotIDs,
+		})
+	}
 	kind := "bot"
+	if len(bots) == 0 && len(sharedSkills) > 0 {
+		kind = "skill"
+	}
 	if sharedGroup != nil {
 		kind = "group"
 	} else if len(bots) > 1 {
@@ -516,7 +561,7 @@ func (a *app) buildSharePack(botIDs []string, groupID, author string) (*BotShare
 		Schema: shareSchema, Kind: kind,
 		Author:     s.clean("author", strings.TrimSpace(author)),
 		ExportedAt: time.Now().Format(time.RFC3339),
-		Bots:       bots, Group: sharedGroup,
+		Bots:       bots, Group: sharedGroup, Skills: sharedSkills,
 	}
 	pack.seal()
 	return pack, s.list(), nil
@@ -646,7 +691,7 @@ func (a *app) cmdBotShare(pos []string, flags map[string]string) error {
 	if len(ids) == 0 && groupID == "" {
 		return usageErr("bot share <id>[,<id>...] [--out file] [--code] [--author \"顯示名稱\"] | bot share --all-custom | bot share --group <group-id>")
 	}
-	pack, redactions, err := a.buildSharePack(ids, groupID, flags["author"])
+	pack, redactions, err := a.buildSharePackOpts(ids, groupID, flags["author"], flags["include-memory"] == "true", nil)
 	if err != nil {
 		return err
 	}
@@ -729,7 +774,7 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 	if pack.Checksum == "" || pack.Checksum != pack.computeChecksum() {
 		return nil, nil, fmt.Errorf("⚠️ 校驗碼不符：這個分享檔可能被修改或損壞，已拒絕匯入。請同事重新分享一次。")
 	}
-	if len(pack.Bots) == 0 || len(pack.Bots) > maxShareBots {
+	if (len(pack.Bots) == 0 && len(pack.Skills) == 0) || len(pack.Bots) > maxShareBots {
 		return nil, nil, fmt.Errorf("分享檔裡的 Bot 數量不合理（%d）", len(pack.Bots))
 	}
 	// Re-scan on import: a hand-crafted pack must not smuggle secrets in.
@@ -755,6 +800,7 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 		b.PromptSoul = s.clean(b.ID+".prompt_soul", b.PromptSoul)
 		b.PromptAgents = s.clean(b.ID+".prompt_agents", b.PromptAgents)
 		b.Examples = s.clean(b.ID+".examples", b.Examples)
+		b.Memory = s.cleanSlice(b.ID+".memory", b.Memory)
 		b.Model.Provider = cleanModelName(s, b.ID+".model", b.Model.Provider)
 		b.Model.Model = cleanModelName(s, b.ID+".model", b.Model.Model)
 		for j, m := range b.Model.Models {
@@ -771,6 +817,13 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 			}
 			b.Permissions[k] = s.clean(b.ID+".permissions."+k, v)
 		}
+	}
+	for i := range pack.Skills {
+		sk := &pack.Skills[i]
+		sk.Name = s.clean("skill."+sk.ID+".name", sk.Name)
+		sk.WhenToUse = s.clean("skill."+sk.ID+".when", sk.WhenToUse)
+		sk.Steps = s.clean("skill."+sk.ID+".steps", sk.Steps)
+		sk.Verification = s.clean("skill."+sk.ID+".verification", sk.Verification)
 	}
 	if pack.Group != nil {
 		if !ValidID(pack.Group.ID) || len(pack.Group.Members) == 0 {
@@ -1222,6 +1275,13 @@ func (a *app) applyImport(pack *BotSharePack, mode string) (*importResult, error
 		// Memory, schedules, patrols in state are untouched; no schedules
 		// are created for imported Bots. Trust is capped at supervised.
 		a.capTrustAfterImport(memberMap[sb.ID])
+		if len(sb.Memory) > 0 {
+			if nb, err := FindBot(a.store.Home, memberMap[sb.ID]); err == nil {
+				for _, fact := range sb.Memory {
+					addBotMemory(nb, fact) // sanitized on import; dedupe/supersede
+				}
+			}
+		}
 		if res.FirstBotID == "" {
 			res.FirstBotID = memberMap[sb.ID]
 			res.FirstBot = sb.Name
@@ -1249,6 +1309,14 @@ func (a *app) applyImport(pack *BotSharePack, mode string) (*importResult, error
 			}
 			res.GroupID, res.GroupAction = targetID, "created"
 		}
+	}
+	for _, ss := range pack.Skills {
+		sk := &LearnedSkill{Name: ss.Name, WhenToUse: ss.WhenToUse, Steps: ss.Steps,
+			Inputs: ss.Inputs, Verification: ss.Verification, BotIDs: ss.BotIDs}
+		if ex := a.findSkill(ss.ID); ex != nil && mode == "update" {
+			sk.ID = ex.ID
+		}
+		a.saveSkill(sk)
 	}
 	a.store.Audit("bot.import.share", fmt.Sprintf("mode=%s created=%v updated=%v group=%s",
 		mode, res.Created, res.Updated, res.GroupID))

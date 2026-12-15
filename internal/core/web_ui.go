@@ -114,6 +114,13 @@ pre{white-space:pre-wrap;background:#2b2118;color:#ffe9d6;padding:14px;border-ra
 <button onclick="sendAsk()">送出 ➤</button>
 <div class="hint">Enter 送出（中文選字時不會誤送），Shift+Enter 換行。可以拖放檔案或直接貼上圖片。</div>
 </div>
+<h2>🌅 今日建議</h2>
+<div class="hint">Bot 團隊會主動巡視（只看不動），發現值得處理的事就列在這裡，你點頭才做。</div>
+<div id="briefingList"><div class="item">巡視中…</div></div>
+<div id="candidateList"></div>
+<h2>🎓 學會的技能</h2>
+<div class="hint">任務成功後按「存成技能」，下次同類的事一鍵重做，也可以分享給同事。</div>
+<div id="skillList"><div class="item">還沒有技能。</div></div>
 <h2>Bot 團隊（點一位直接聊）</h2>
 <div class="cards" id="bots"></div>
 <h2>團隊群組</h2>
@@ -261,6 +268,7 @@ function loadBots(){api('bots').then(function(bots){botsCache=bots;
   return '<div class="card"><div class="emoji">'+b.Emoji+'</div><div class="name">'+esc(b.Name)+'</div><div class="job">'+esc(b.Description||b.Role)+'</div>'+
   '<div class="row"><button onclick="openChat(\''+b.ID+'\',\''+esc(b.Name)+'\')">💬 聊聊</button>'+
   '<button class="secondary" onclick="shareBots([\''+b.ID+'\'],\'\')">📤 分享</button>'+
+  '<button class="secondary" onclick="openBotGrowth(\''+b.ID+'\')">🧠 個性與記憶</button>'+
   '<label style="align-self:center"><input type="checkbox" class="sharePick" value="'+b.ID+'"> 勾選</label></div></div>'}).join('')});
  api('groups').then(function(gs){document.getElementById('groups').innerHTML=(gs||[]).map(function(g){
   return '<div class="card"><div class="emoji">👥</div><div class="name">'+esc(g.name)+'</div><div class="job">'+esc((g.members||[]).join('、'))+'</div>'+
@@ -338,7 +346,14 @@ function followJob(job,prefixText){
      document.getElementById('stuckArea').innerHTML='<div class="stuck"><b>這個工作沒有完成。</b><div>'+
      '<button class="green" onclick="jobAct(\'retry\')">🔁 重新試一次</button>'+
      '<button onclick="jobAct(\'cheap\')">⚡ 換快速模型重跑</button></div></div>'}
-    loadHealth()})}}
+    loadHealth();
+    if(r.job&&r.job.task_id&&ev.type==='done'){
+     var fb=document.createElement('div');fb.className='row';
+     fb.innerHTML='<button class="secondary" onclick="feedback(\''+r.job.bot_id+'\',\''+r.job.task_id+'\',\'up\')">👍 做得好</button>'+
+     '<button class="secondary" onclick="feedback(\''+r.job.bot_id+'\',\''+r.job.task_id+'\',\'down\')">👎 不太對</button>'+
+     '<button class="secondary" onclick="teachSkill(\''+r.job.task_id+'\')">🎓 存成技能</button>';
+     document.getElementById('messages').appendChild(fb);maybeScroll(fb)}
+    loadBriefing()})}}
  ['text','tool','status','notice','done','error','heartbeat'].forEach(function(t){
   es.addEventListener(t,onEv)});
  es.onerror=function(){/* EventSource auto-reconnects with Last-Event-ID */}}
@@ -725,7 +740,89 @@ function triggerAct(id,act){api('triggers/'+id+'/'+act,{method:'POST',body:'{}'}
  if(r.error){toast('❌ '+esc(r.error));return}
  if(r.message)toast('✅ '+esc(r.message));loadTriggers()})}
 
-loadHealth();loadBots();loadWelcome();reattachJobs();loadProjects();
+
+// ---- Bot growth: briefing, memory, skills ----
+function loadBriefing(){api('growth/briefing').then(function(r){
+ var el=document.getElementById('briefingList');
+ var ss=r.suggestions||[];
+ el.innerHTML=ss.length?ss.map(function(s){
+  return '<div class="item"><b>'+esc(s.title)+'</b><div>為什麼：'+esc(s.why)+'</div>'+
+  (s.evidence?'<div class="hint">證據：'+esc(s.evidence)+'</div>':'')+
+  '<div class="hint">建議交給 '+esc(s.bot_id)+'：'+esc(s.prompt)+'</div>'+
+  '<button class="green" onclick="suggApprove(\''+s.id+'\')">✅ 就這樣做</button>'+
+  '<button class="secondary" onclick="suggAct(\''+s.id+'\',\'snooze\')">⏰ 稍後</button>'+
+  '<button class="secondary" onclick="suggAct(\''+s.id+'\',\'dismiss\')">✖ 忽略</button></div>'}).join('')
+  :'<div class="item">✅ 目前沒發現需要處理的事。</div>';
+ var cs=r.candidates||[];var cel=document.getElementById('candidateList');
+ cel.innerHTML=cs.length?'<h3>🧠 待確認記憶（Bot 想記住這些，你點頭才算）</h3>'+cs.map(function(c){
+  return '<div class="item"><b>'+esc(c.bot_id)+'</b>：'+esc(c.fact)+
+  (c.supersedes?'<div class="warn">⚠️ 會取代舊記憶：'+esc(c.supersedes)+'</div>':'')+
+  '<button class="green" onclick="candAct(\''+c.id+'\',\'approve\')">✅ 記住</button>'+
+  '<button class="secondary" onclick="candAct(\''+c.id+'\',\'reject\')">✖ 不要記</button></div>'}).join(''):''})}
+function suggAct(id,act){api('growth/suggestions/'+id+'/'+act,{method:'POST',body:'{}'}).then(loadBriefing)}
+function suggApprove(id){api('growth/suggestions/approve',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){
+ if(r.job){show('chat');addBubble('🌅 開始處理今日建議…','me');followJob(r.job,'')}else toast('❌ '+(r.error||'失敗'))})}
+function candAct(id,act){api('growth/candidates/'+id,{method:'POST',body:JSON.stringify({action:act})}).then(function(){loadBriefing();toast(act==='approve'?'🧠 已記住':'已略過')})}
+function feedback(bot,task,verdict){var corr='';
+ if(verdict==='down'){corr=prompt('哪裡不對？寫一句，Bot 以後會避開：');if(!corr)return}
+ api('growth/feedback',{method:'POST',body:JSON.stringify({bot:bot,task_id:task,verdict:verdict,correction:corr})})
+ .then(function(r){toast(r.error?'❌ '+r.error:'🧠 謝謝回饋，Bot 學起來了');loadBriefing()})}
+function openBotGrowth(id){api('bots/'+id+'/growth').then(function(r){
+ var box=document.getElementById('shareModalBox');
+ box.innerHTML='<h3>🧠 '+esc(r.name)+' 的個性與記憶</h3>'+
+ '<label>個性與職責（SOUL）</label><textarea id="soulText" style="min-height:140px">'+esc(r.soul)+'</textarea>'+
+ '<button onclick="soulSave(\''+id+'\')">💾 儲存個性</button>'+
+ '<h4>記得的事（'+(r.memories||[]).length+'）</h4>'+
+ ((r.memories||[]).map(function(m){return '<div class="item">'+esc(m)+
+  ' <button class="secondary" onclick="memForget(\''+id+'\',this)" data-fact="'+esc(m)+'">🗑️ 忘記</button></div>'}).join('')||'<div class="item">還沒有記憶。</div>')+
+ '<input type="text" id="memNew" placeholder="教它記住一件事，例如：週報一律用繁體中文">'+
+ '<button class="green" onclick="memAdd(\''+id+'\')">➕ 記住這件事</button>'+
+ '<button class="secondary" onclick="memUndo(\''+id+'\')">↩️ 還原上次記憶變更</button>'+
+ '<button class="secondary" onclick="closeModal()">關閉</button>';
+ document.getElementById('shareModal').style.display='flex'})}
+function soulSave(id){api('bots/'+id+'/growth/soul',{method:'POST',body:JSON.stringify({soul:document.getElementById('soulText').value})}).then(function(r){toast(r.error?'❌ '+r.error:'✅ 個性已更新')})}
+function memAdd(id){var v=document.getElementById('memNew').value.trim();if(!v)return;
+ api('bots/'+id+'/growth/memory',{method:'POST',body:JSON.stringify({fact:v})}).then(function(r){
+  toast(r.error?'❌ '+r.error:(r.superseded?'✅ 已更新記憶（取代舊的）':'🧠 記住了'));openBotGrowth(id)})}
+function memForget(id,btn){api('bots/'+id+'/growth/forget',{method:'POST',body:JSON.stringify({text:btn.getAttribute('data-fact')})}).then(function(){openBotGrowth(id)})}
+function memUndo(id){api('bots/'+id+'/growth/undo',{method:'POST',body:'{}'}).then(function(r){toast(r.error?'❌ '+r.error:'↩️ 已還原');openBotGrowth(id)})}
+var skillDraft=null;
+function teachSkill(taskId){api('skills/teach',{method:'POST',body:JSON.stringify({task_id:taskId})}).then(function(r){
+ if(r.error){toast('❌ '+r.error);return}skillDraft=r.draft;
+ var box=document.getElementById('shareModalBox');
+ box.innerHTML='<h3>🎓 存成技能</h3><label>技能名稱</label><input type="text" id="skName" value="'+esc(skillDraft.name)+'">'+
+ '<label>什麼時候用</label><input type="text" id="skWhen" value="'+esc(skillDraft.when_to_use)+'">'+
+ '<label>步驟（可以改）</label><textarea id="skSteps" style="min-height:160px">'+esc(skillDraft.steps)+'</textarea>'+
+ '<label>怎麼驗證</label><input type="text" id="skVerify" value="'+esc(skillDraft.verification)+'">'+
+ '<button class="green" onclick="saveSkillDraft()">💾 存成技能</button>'+
+ '<button class="secondary" onclick="closeModal()">取消</button>';
+ document.getElementById('shareModal').style.display='flex'})}
+function saveSkillDraft(){skillDraft.name=document.getElementById('skName').value;
+ skillDraft.when_to_use=document.getElementById('skWhen').value;
+ skillDraft.steps=document.getElementById('skSteps').value;
+ skillDraft.verification=document.getElementById('skVerify').value;
+ api('skills/save',{method:'POST',body:JSON.stringify(skillDraft)}).then(function(r){
+  closeModal();toast(r.error?'❌ '+r.error:'🎓 技能已存好');loadSkills()})}
+function loadSkills(){api('skills').then(function(ss){var el=document.getElementById('skillList');
+ el.innerHTML=(ss&&ss.length)?ss.map(function(sk){
+  return '<div class="item"><b>🎓 '+esc(sk.name)+'</b> <span class="hint">v'+sk.version+'・執行 '+(sk.runs||0)+' 次（成功 '+(sk.success||0)+'）</span>'+
+  '<div class="hint">'+esc(sk.when_to_use)+'</div>'+
+  '<button class="green" onclick="runSkillUI(\''+sk.id+'\')">▶️ 執行</button>'+
+  '<button class="secondary" onclick="shareSkillUI(\''+sk.id+'\')">📤 分享技能</button></div>'}).join('')
+  :'<div class="item">還沒有技能。任務成功後按「存成技能」。</div>'})}
+function runSkillUI(id){toast('🎓 執行技能中…');
+ api('skills/'+id+'/run',{method:'POST',body:'{}'}).then(function(r){
+  toast(r.error?'❌ '+r.error:'✅ 技能完成');loadSkills();loadHealth()})}
+function shareSkillUI(id){api('bot-share/export',{method:'POST',body:JSON.stringify({skill_ids:[id]})}).then(function(r){
+ if(r.error){toast('❌ '+r.error);return}
+ var box=document.getElementById('shareModalBox');
+ box.innerHTML='<h3>📤 分享技能</h3><div class="hint">已去敏檢查。把分享碼貼給同事，同事按「匯入 Bot」貼上就好。</div>'+
+ '<textarea readonly style="min-height:120px">'+esc(r.code)+'</textarea>'+
+ '<button onclick="navigator.clipboard&&navigator.clipboard.writeText(this.previousElementSibling.value);toast(\'📋 已複製\')">📋 複製分享碼</button>'+
+ '<button class="secondary" onclick="closeModal()">關閉</button>';
+ document.getElementById('shareModal').style.display='flex'})}
+
+loadHealth();loadBots();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();
 setInterval(loadHealth,15000);
 </script>
 </body>

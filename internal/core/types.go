@@ -229,6 +229,87 @@ type State struct {
 	CurrentProjectID string               `json:"current_project_id,omitempty"`
 	Triggers         []*Trigger           `json:"triggers,omitempty"`
 	TriggerRuns      []*TriggerRun        `json:"trigger_runs,omitempty"`
+	MemoryCandidates []*MemoryCandidate   `json:"memory_candidates,omitempty"`
+	Suggestions      []*Suggestion        `json:"suggestions,omitempty"`
+	SuggestionPrefs  map[string]int       `json:"suggestion_dismissals,omitempty"` // kind -> dismiss count (learning)
+	LearnedSkills    []*LearnedSkill      `json:"learned_skills,omitempty"`
+	Growth           *GrowthSettings      `json:"growth,omitempty"`
+}
+
+// GrowthSettings: Bot 養成 preferences (memory auto-save, look-around cadence).
+type GrowthSettings struct {
+	MemoryAutoSave bool      `json:"memory_auto_save,omitempty"` // auto-save low-risk candidates
+	LookFrequency  string    `json:"look_frequency,omitempty"`   // off|daily|twice-daily|manual
+	QuietStart     int       `json:"quiet_start,omitempty"`      // hour 0-23, -1 = unset via pointer below
+	QuietEnd       int       `json:"quiet_end,omitempty"`
+	QuietSet       bool      `json:"quiet_set,omitempty"`
+	LastLookAt     time.Time `json:"last_look_at,omitempty"`
+}
+
+// MemoryCandidate is a proposed Bot memory awaiting user confirmation.
+type MemoryCandidate struct {
+	ID         string    `json:"id"`
+	BotID      string    `json:"bot_id"`
+	Fact       string    `json:"fact"`
+	Kind       string    `json:"kind"` // preference|decision|correction|convention|feedback
+	Source     string    `json:"source,omitempty"`
+	TaskID     string    `json:"task_id,omitempty"`
+	Status     string    `json:"status"`               // pending|approved|rejected|auto-saved
+	Supersedes string    `json:"supersedes,omitempty"` // old fact this would replace
+	Risk       string    `json:"risk,omitempty"`       // low|normal
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+// Suggestion is one read-only look-around finding; nothing runs until approved.
+type Suggestion struct {
+	ID         string    `json:"id"`
+	Key        string    `json:"key"` // dedupe key
+	Kind       string    `json:"kind"`
+	Title      string    `json:"title"`
+	Why        string    `json:"why"`
+	Evidence   string    `json:"evidence,omitempty"`
+	BotID      string    `json:"bot_id"`
+	Prompt     string    `json:"prompt"`
+	ProjectID  string    `json:"project_id,omitempty"`
+	Priority   int       `json:"priority,omitempty"` // higher = sooner
+	Status     string    `json:"status"`             // open|dismissed|snoozed|done
+	SnoozeTill time.Time `json:"snooze_till,omitempty"`
+	TaskID     string    `json:"task_id,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type SkillInput struct {
+	Name     string `json:"name"`
+	Label    string `json:"label,omitempty"`
+	Required bool   `json:"required,omitempty"`
+	Default  string `json:"default,omitempty"`
+}
+
+type SkillVersion struct {
+	Version   int       `json:"version"`
+	Steps     string    `json:"steps"`
+	Note      string    `json:"note,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// LearnedSkill is a teach-once skill distilled from a successful task.
+type LearnedSkill struct {
+	ID           string         `json:"id"`
+	Name         string         `json:"name"`
+	WhenToUse    string         `json:"when_to_use,omitempty"`
+	Steps        string         `json:"steps"`
+	Inputs       []SkillInput   `json:"inputs,omitempty"`
+	Verification string         `json:"verification,omitempty"`
+	BotIDs       []string       `json:"bot_ids,omitempty"`
+	Version      int            `json:"version"`
+	History      []SkillVersion `json:"history,omitempty"`
+	Runs         int            `json:"runs,omitempty"`
+	Success      int            `json:"success,omitempty"`
+	Failure      int            `json:"failure,omitempty"`
+	SourceTaskID string         `json:"source_task_id,omitempty"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
 }
 
 // Job is one async streaming execution (web chat/ask/group, switch-bot,

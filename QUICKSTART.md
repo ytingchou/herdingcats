@@ -79,3 +79,9 @@ Everything else (patrols, budget guardrail, retries, memory) is automatic.
 More: [docs/for-colleagues.md](docs/for-colleagues.md) · [繁體中文](QUICKSTART.zh-TW.md)
 
 **Project binding + triggers**: bind a folder (`herdingcats project add <path>` or the web 📁 tab) and Bots work there automatically (worktree by default for code changes, conventions injected). Triggers (file/schedule/Jira/git/webhook) dispatch Bots automatically with cooldown, daily caps, dry-run and loop protection; they run while the web UI or `herdingcats watch` is open. See [docs/projects-triggers.zh-TW.md](docs/projects-triggers.zh-TW.md).
+
+## Bots that learn
+
+- Home shows 今日建議 (daily suggestions): Bots look around read-only and propose; nothing runs until you approve.
+- After a task, tap 👍/👎 or 🎓 存成技能 (save as skill) to reuse the approach.
+- Each Bot card has 🧠 個性與記憶 (personality & memory): view/edit what it remembers.

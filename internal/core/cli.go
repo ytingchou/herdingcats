@@ -38,7 +38,7 @@ var boolFlags = map[string]bool{
 	"insecure": true, "online": true, "use-existing-pi": true,
 	"use-pi-default": true, "refresh": true,
 	"code": true, "all-custom": true, "create": true, "update": true, "stream": true, "no-stream": true,
-	"no-worktree": true, "no-project": true, "enable": true, "current": true, "pin": true,
+	"no-worktree": true, "no-project": true, "enable": true, "current": true, "pin": true, "include-memory": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -84,6 +84,13 @@ Bots:
   bot share --all-custom|--group <group-id>   Sanitized share file/code (preview + redaction report)
   bot import <file.herdingcats-bot.json|HC-BOT-1:...> [--create|--update]
   bot restore-backup <id>                     Roll back last import update
+  bot memory list|add|forget|undo <bot>       Bot 記憶（看得見、改得動、可還原）
+  bot memory candidates|approve <id>|reject <id>  待確認記憶
+  bot soul <id> [--set "..."]                 Bot 個性與職責
+  bot feedback <bot> <task> up|down ["糾正"]  回饋讓 Bot 學起來
+  look | briefing                             今日建議（主動巡視，只看不動）
+  look approve|dismiss|snooze <id>            就這樣做/忽略/稍後
+  skill list|show|teach <task>|run <id>|share <id>  教一次就會的技能
   group share <id> [--out file] [--code] [--yes] | group restore-backup <id>
   chat <bot> [message] [--stream]  Direct conversation, replies stream live on a tty
   run <bot> "<task>" [--stream]    Run one task headlessly (live deltas with --stream)
@@ -275,6 +282,10 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdTrigger(args)
 	case "watch":
 		return a.cmdWatch(args)
+	case "look", "briefing":
+		return a.cmdLook(args)
+	case "skill":
+		return a.cmdSkill(args)
 	case "patience":
 		return a.cmdPatience(args)
 	case "share":
@@ -553,6 +564,7 @@ func (a *app) applyResult(bot *Bot, t *Task, w *Worker, result string, usage *Us
 		a.syncInbox()
 	}
 	a.store.Audit("task.complete", fmt.Sprintf("%s bot=%s status=%s", t.ID, bot.ID, t.Status))
+	a.onTaskCompleted(bot, t) // Bot 養成：萃取候選記憶（預設待確認）
 	a.store.Save()
 	return nil
 }
@@ -623,6 +635,9 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 	}
 	started := time.Now()
 	objective := t.Objective
+	if mc := memoryContext(bot, objective); mc != "" {
+		objective = mc + "\n## 任務\n\n" + objective
+	}
 	if t.ProjectContext != "" {
 		objective = t.ProjectContext + "\n\n## 任務\n\n" + objective
 	}

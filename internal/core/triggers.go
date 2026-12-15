@@ -797,6 +797,9 @@ func (a *app) startTriggerLoop() {
 		for {
 			a.mu.Lock()
 			a.pollTriggers(time.Now())
+			if a.lookDue(time.Now()) {
+				a.lookAround(time.Now()) // 主動巡視：只產生建議，不動手
+			}
 			a.mu.Unlock()
 			time.Sleep(2 * time.Second)
 		}
