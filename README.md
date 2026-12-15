@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.12.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.13.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -21,7 +21,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 ---
 
-> **Convergence (v0.11):** nav first layer is Home/Chat/Needs-you/Spaces/Gallery with advanced collapsed; skill creation lives in the Skill Workshop, appearance in the Gallery shop, budget+LiteLLM usage in Cost Center, triggers/schedules/patrol/suggestions in unified Automation (auto-migrated). Deprecated CLI (works with warning, removed next version): tour, tui, daemon/start/stop, registry, host, jira, interrupt/stack, race, evidence, patience, usage, budget. See `docs/convergence-review.zh-TW.md`.
+> **Convergence (v0.11):** nav first layer is Home/Chat/Needs-you/Spaces/Gallery with advanced collapsed; skill creation lives in the Skill Workshop, appearance in the Gallery shop, budget+LiteLLM usage in Cost Center, triggers/schedules/patrol/suggestions in unified Automation (auto-migrated). Removed CLI (deprecated in v0.11, now refused with a migration hint): tour, tui, daemon/start/stop, registry, host, jira, interrupt/stack, race, evidence, patience, usage, budget. Legacy state records are preserved, never deleted. See `docs/convergence-review.zh-TW.md`.
 
 ## 🖥️ Web UI
 
@@ -237,8 +237,8 @@ delegate work to another Bot without you copy-pasting between terminals.
 - **6 built-in Bot Groups** — engineering, Python/Java full-stack, data
   engineering, project management, design & quality teams
 - **Create Bots four ways** — interactive wizard, clone an existing Bot,
-  generate from a natural-language description, or install from a Git
-  registry; no code required
+  generate from a natural-language description, or import a sanitized
+  share pack; no code required
 - **Plain-file definitions** — `bot.yaml` + `SOUL.md` + `AGENTS.md` +
   skills/examples, with schema validation and useful error messages
 - **✨ Bot creation wizard** — describe the job in plain Chinese
@@ -285,10 +285,6 @@ delegate work to another Bot without you copy-pasting between terminals.
 - **Needs-you inbox** (v0.2) — approvals, questions, and failed tasks in
   one durable queue: `inbox list|approve|reject|answer`, optional
   terminal bell (`HERDINGCATS_BELL=1`)
-- **Agent race** (v0.2) — same objective to 2–5 Bots in parallel, compare
-  status/duration/diff, pick a winner: `race --bots a,b,c "..."`
-- **Interrupt stack** (v0.3) — urgent task checkpoints the current one,
-  runs, then resumes it with context: `interrupt <bot> "urgent: ..."`
 - **Trust ladder** (v0.3) — propose-only → supervised → autonomous;
   autonomy is earned with approved results, revocable in one command
 - **Evidence gate** (v0.3) — code tasks complete only with a diff,
@@ -302,7 +298,7 @@ delegate work to another Bot without you copy-pasting between terminals.
   drag/drop/paste attachments, inbox + tasks pages, no Electron
 - **Ease of use** (v0.3) — bare `herdingcats` home screen, `ask`
   auto-routing, presets by job, `health`, team-pack `share`/`import-pack`,
-  guided `tour` — colleagues never manage Bots
+  web onboarding guide — colleagues never manage Bots
 - **Per-Bot quick sharing** — share one/many Bots or a Group as a
   sanitized `*.herdingcats-bot.json` file or `HC-BOT-1:` code (secret
   scanner + redaction report before export; credentials, env values,
@@ -316,7 +312,7 @@ delegate work to another Bot without you copy-pasting between terminals.
 - **Headless workers** — Pi RPC mode (`pi --mode rpc`, strict JSONL) with
   structured events, cancellation, timeouts, and usage reporting
 - **Capability-checked, never faked** — `herdingcats doctor` probes Git /
-  Herdr / Pi / SSH; without Pi, a clearly labeled **DEMO runtime** lets
+  Herdr / Pi; without Pi, a clearly labeled **DEMO runtime** lets
   you evaluate the full workflow without consuming tokens
 - **Reuse your Pi setup** — already configured Pi? The first-run wizard
   detects it (`pi --list-models`, settings defaults, provider names only —
@@ -337,7 +333,7 @@ delegate work to another Bot without you copy-pasting between terminals.
   button, and reload reattach; a quiet Bot triggers a stuck banner with
   one-click keep-waiting / nudge (Pi steer) / switch Bot with context /
   fast-model rerun / stop — never an auto-kill. Patience level is
-  configurable (`herdingcats patience fast|normal|patient`); CLI
+  configurable in Web Settings; CLI
   `ask/chat/run --stream` streams too (default on a tty)
 - **Company LiteLLM setup wizard** — first run guides you through URL +
   API key + model selection (web UI or `herdingcats setup`); the key is
@@ -366,16 +362,14 @@ delegate work to another Bot without you copy-pasting between terminals.
   in Traditional Chinese or English, distinguishing implemented vs.
   tested vs. verified work
 
-### 🌐 Sharing, hosts & integrations
-- **Git-native registry** — share Bots, Groups, and skills through any
-  Git repo (GitHub, GitLab, internal mirrors, local folders, offline);
-  search, preview, install, export, import, lock file included
-- **SSH remote hosts** — reuse your existing `~/.ssh/config`; host
-  capability discovery and health checks, host-key verification preserved
-- **Jira Data Center** — read-only client with capability detection and
-  pagination (JQL search); writes are preview-and-approve by design
-- **Usage tracking** — tokens/cost when the provider reports them;
-  unavailable metrics stay "unavailable", never fabricated
+### 🌐 Sharing & integrations
+- **Gallery private packs** — share Bots, Groups, mods, layouts, themes
+  and spaces as sanitized packs through private GitLab/Azure or local
+  folders, with permission/code audit before install
+- **Jira Data Center** — read-only client behind Jira triggers and MCP
+  tools (JQL polling with baseline dedupe); no direct CLI
+- **Usage tracking** — tokens/cost in the cost center when the provider
+  reports them; unavailable metrics stay "unavailable", never fabricated
 
 ### 🔒 Local-first by design
 - **One Go executable, zero dependencies** — no Docker, Kubernetes,
@@ -389,13 +383,13 @@ delegate work to another Bot without you copy-pasting between terminals.
 
 ```mermaid
 flowchart LR
-    You([You]) --> CLI[HerdingCats CLI / TUI]
-    CLI --> Core[Bot · Group · Task · Message Bus<br/>Scheduler · Memory · Registry]
+    You([You]) --> CLI[HerdingCats CLI / Web UI]
+    CLI --> Core[Bot · Group · Task · Message Bus<br/>Automation · Memory · Gallery packs]
     Core -->|headless| RPC[Pi RPC worker]
     Core -->|interactive| Herdr[Herdr workspace / pane]
     Herdr --> PiTUI[Pi TUI worker]
     Core -->|SSH| Remote[Remote host<br/>Herdr + Pi]
-    Core --> Git[(Git registry<br/>share Bots & Groups)]
+    Core --> Git[(Private GitLab/Azure<br/>share packs)]
     RPC --> Delegate{Delegate to<br/>another Bot}
     PiTUI --> Delegate
     Delegate --> Core
@@ -444,9 +438,8 @@ Create and share your own Bot:
 herdingcats bot create --from-description "Senior Python engineer specializing in FastAPI"
 herdingcats bot clone assistant my-assistant
 herdingcats bot export my-assistant my-assistant.zip
-herdingcats registry add team ~/team-bots        # or a Git URL
-herdingcats registry search python
-herdingcats bot install team/backend-engineer
+herdingcats bot share my-assistant               # sanitized share file/code
+herdingcats gallery import <private-pack>        # audited private pack install
 ```
 
 Delegate between Bots:
@@ -462,7 +455,7 @@ Schedule recurring work:
 ```sh
 herdingcats schedule create --cron "0 9 * * 5" --bot weekly-reporter \
   --prompt "Summarize my engineering work this week" --tz Asia/Taipei
-herdingcats daemon
+herdingcats watch
 ```
 
 A Bot definition is just files:
@@ -523,28 +516,26 @@ Built-in Groups: `engineering-team`, `python-fullstack-team`,
 ## CLI overview
 
 ```text
-herdingcats init | doctor | version | home | status | open | setup | tui
+herdingcats init | doctor | version | home | status | open | setup
 herdingcats ask "<what you want done>" [--chief]   # auto-routed single entry
-herdingcats bot new|list|show|create|clone|validate|export|import|install|remove
+herdingcats bot new|list|show|create|clone|validate|export|import|share|remove
 herdingcats chat <bot> [message]        herdingcats run <bot> "<task>"
 herdingcats group list|show|create|chat
 herdingcats team run|board|list|pause|resume|cancel|say|reassign
 herdingcats meeting start|list|watch|say|stop
 herdingcats delegate --from <bot> --to <bot> --task <id> "<objective>"
-herdingcats task list|show|cancel|retry|fork|logs
-herdingcats inbox list|approve|reject|answer    herdingcats race --bots a,b "<goal>"
-herdingcats interrupt|stack|trust|evidence|budget|patrol   # v0.3 original five
+herdingcats task list|show|cancel|retry|fork|logs|evidence
+herdingcats inbox list|approve|reject|answer
+herdingcats trust|patrol   # trust ladder, patrol Bots
 herdingcats project add|list|use|pin|note      herdingcats trigger|watch
 herdingcats goal|artifact|cost|context|skill   # goals, library, cost, memory, skills
 herdingcats mod list|check|enable|disable|remove|install
 herdingcats gallery list|install|uninstall|import|export   # offline catalog
 herdingcats mcp list|test|tools|call
-herdingcats host add|list|doctor|remove          # SSH hosts
-herdingcats registry add|list|search|sync        # Git registries
 herdingcats schedule create|list|pause|resume|run|history
 herdingcats memory add|search|list|export
-herdingcats usage | report weekly | jira doctor|search | herdr|pi doctor
-herdingcats share | import-pack | preset | tour | health | patience | config
+herdingcats cost | report weekly | herdr|pi doctor
+herdingcats share | import-pack | preset | health | config
 ```
 
 Most commands support `--json` for automation. Exit codes: `0` ok,
@@ -572,9 +563,8 @@ offline and in restricted corporate environments.
 | Create your first Bot | [docs/create-your-first-bot.md](docs/create-your-first-bot.md) · [繁中](docs/create-your-first-bot.zh-TW.md) |
 | Bot configuration | [docs/bot-configuration.md](docs/bot-configuration.md) |
 | Bot Groups & communication | [docs/bot-groups.md](docs/bot-groups.md) · [docs/bot-communication.md](docs/bot-communication.md) |
-| Share your Bot / Git registry | [docs/share-your-bot.md](docs/share-your-bot.md) · [docs/git-registry.md](docs/git-registry.md) |
+| Share your Bot | [docs/share-your-bot.md](docs/share-your-bot.md) |
 | Herdr / Pi integration | [docs/herdr-integration.md](docs/herdr-integration.md) · [docs/pi-integration.md](docs/pi-integration.md) |
-| SSH hosts | [docs/ssh-hosts.md](docs/ssh-hosts.md) |
 | Memory & context | [docs/memory-and-context.md](docs/memory-and-context.md) |
 | Automation & weekly reports | [docs/automation.md](docs/automation.md) · [docs/weekly-reporter.md](docs/weekly-reporter.md) |
 | Jira Data Center | [docs/jira-data-center.md](docs/jira-data-center.md) |
@@ -601,12 +591,12 @@ offline and in restricted corporate environments.
 
 ## Project status
 
-**v0.12.0.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
-durable tasks/messages, delegation limits, scheduler, Git registry, SSH
-host management, memory, weekly report, Jira Data Center read-only
-client, Pi RPC + Herdr adapters (capability-checked, fake-fixture
+**v0.13.0.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
+durable tasks/messages, delegation limits, automation triggers,
+memory, weekly report, Jira Data Center read-only client (triggers/MCP),
+Pi RPC + Herdr adapters (capability-checked, fake-fixture
 tested), Pi extension bridge, parallel worktrees, review loop, @mention
-handoff, needs-you inbox, agent race, interrupt stack, trust ladder,
+handoff, needs-you inbox, trust ladder,
 evidence gate, budget guardrail, patrol Bots, company LiteLLM setup,
 Bot wizard + home, growth pack, project binding + triggers, streaming +
 stuck detection, team collaboration, context management + Goal Mode,
@@ -615,9 +605,8 @@ meetings, office scene, agent-editable layout files, and sandboxed mods, Bot Spa
 Christmas/K-pop themes, convergence, and the v0.12 design-system refactor
 with a built-in offline Gallery (see [CHANGELOG.md](CHANGELOG.md)).
 
-Honestly partial: full-screen TUI, remote worker lifecycle/reconnect,
-registry version pinning/rollback, Pi/OpenCode activity adapters for
-weekly reports. Live Pi/Herdr integration still needs validation on a
+Honestly partial: remote worker lifecycle/reconnect (herdr SSH),
+Pi/OpenCode activity adapters for weekly reports. Live Pi/Herdr integration still needs validation on a
 machine where both are installed — HerdingCats reports that instead of
 faking it. See [`.agent/STATUS.md`](.agent/STATUS.md) for the full
 implemented / partial / not-implemented classification and
@@ -635,8 +624,7 @@ credentials in Bot definitions, label demo execution as DEMO, and run
 
 Bot definitions must never contain credentials — validation rejects
 credential literals, provider config stays in Pi, secrets are redacted
-from logs and reports, SSH host-key verification is preserved, and
-child Bots cannot exceed the original task's authorization. Details in
+from logs and reports, and child Bots cannot exceed the original task's authorization. Details in
 [docs/security.md](docs/security.md).
 
 ## License
@@ -653,3 +641,10 @@ added, all rights are reserved by default.
 </div>
 
 
+
+
+## v0.13 Artifacts / Design
+
+![Artifacts preview](docs/screenshots/artifacts-preview.svg)
+
+![Gallery thumbnails](docs/screenshots/gallery-thumbnails.svg)

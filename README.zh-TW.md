@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.12.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.13.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -21,7 +21,7 @@
 
 ---
 
-> **收斂（v0.11）**：導覽第一層只剩首頁/對話/需要你/空間/Gallery，進階收合；技能建立統一技能工坊、外觀統一 Gallery 商店、預算＋LiteLLM 用量併入成本中心、觸發器/排程/巡邏/今日建議統一自動化（自動遷移）。Deprecated CLI（這版仍可用＋警告，下一版移除）：tour、tui、daemon/start/stop、registry、host、jira、interrupt/stack、race、evidence、patience、usage、budget。見 `docs/convergence-review.zh-TW.md`。
+> **收斂（v0.11）**：導覽第一層只剩首頁/對話/需要你/空間/Gallery，進階收合；技能建立統一技能工坊、外觀統一 Gallery 商店、預算＋LiteLLM 用量併入成本中心、觸發器/排程/巡邏/今日建議統一自動化（自動遷移）。已移除 CLI（v0.11 deprecated、現在打了會給遷移提示並拒絕）：tour、tui、daemon/start/stop、registry、host、jira、interrupt/stack、race、evidence、patience、usage、budget。舊 state 紀錄保留不刪。見 `docs/convergence-review.zh-TW.md`。
 
 ## 🖥️ Web 介面
 
@@ -222,7 +222,7 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 - **6 個內建 Bot 群組** — 工程團隊、Python/Java 全端、資料工程、
   專案管理、設計與品質團隊
 - **四種建立方式** — 互動精靈、clone 現有 Bot、用自然語言描述生成、
-  從 Git registry 安裝；不用寫程式
+  匯入去敏分享包；不用寫程式
 - **純檔案定義** — `bot.yaml` + `SOUL.md` + `AGENTS.md` + skills／範例，
   含 schema 驗證與清楚的錯誤訊息
 - **✨ 建立 Bot 精靈** — 用中文描述工作（「幫我盯 Airflow 失敗」）→
@@ -263,15 +263,12 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 - **Needs-you inbox**（v0.2）— 核准、提問、失敗任務集中在一個持久佇列：
   `inbox list|approve|reject|answer`，可選終端機鈴聲
   （`HERDINGCATS_BELL=1`）
-- **Agent race**（v0.2）— 同一目標同時給 2–5 個 Bot 平行執行，比較
-  狀態／耗時／diff 後選贏家：`race --bots a,b,c "..."`
-- **插單堆疊**（v0.3）— 緊急任務先 checkpoint 目前工作、處理完自動接回
 - **信任階梯**（v0.3）— propose-only → supervised → autonomous，自主權用核准賺
 - **證據門**（v0.3）— 改 code 的任務要有 diff／證據指令通過／明確 waiver 才算完成
 - **成本守門 + model 路由**（v0.3）— 每任務／每日 token 預算，便宜 model 先上
 - **巡邏 Bot**（v0.3）— 定時檢查失敗任務／stale worktree／Jira 逾期，沒事不吵你
 - **本機網頁介面**（v0.3）— `herdingcats open`／雙擊桌面捷徑：繁中瀏覽器介面、loopback+token、中文選字不誤送、@ 選 Bot、拖放貼上附件、inbox 與任務頁，免 Electron
-- **易用層**（v0.3）— 裸打 `herdingcats` 首頁、`ask` 自動派工、preset、health、團隊包分享、tour
+- **易用層**（v0.3）— 裸打 `herdingcats` 首頁、`ask` 自動派工、preset、health、團隊包分享、Web 新手引導
 - **專案綁定 + 觸發器** — 綁定資料夾 Bot 自動在那工作（worktree 預設、規範注入）；檔案/Jira/Git/排程/webhook 自動派工，見 [docs/projects-triggers.zh-TW.md](docs/projects-triggers.zh-TW.md)
 - **串流回覆 + 卡住偵測** — 網頁對話逐字串流（SSE）、白話工具進度
 - **團隊協作** — 給一群 Bot 一個目標，協調者拆成共享任務板：獨立任務平行、相依任務等交接（摘要＋成果＋證據），隨時 @Bot 插話、暫停、改派，預算/重複/檔案衝突都有上限把關，詳見 [docs/team-collaboration.zh-TW.md](docs/team-collaboration.zh-TW.md)
@@ -281,7 +278,7 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
   （正在讀檔案/跑指令…）、計時、中止按鈕、重整接回；Bot 太久沒消息
   跳提醒，一鍵繼續等/輕推（Pi steer）/換 Bot 接手（帶上下文）/
   快速模型重跑/中止，永不自動殺掉。耐心程度可調
-  （`herdingcats patience fast|normal|patient`）。CLI
+  （Web 設定頁調整）。CLI
   `ask/chat/run --stream` 同步支援（tty 預設開）
 
 ### ⚙️ 執行層：Herdr + Pi
@@ -289,7 +286,7 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
   切進去接手對話
 - **Headless Worker** — Pi RPC 模式（`pi --mode rpc`，嚴格 JSONL），
   結構化事件、取消、逾時、用量回報
-- **能力查核、絕不假裝** — `herdingcats doctor` 檢查 Git／Herdr／Pi／SSH；
+- **能力查核、絕不假裝** — `herdingcats doctor` 檢查 Git／Herdr／Pi；
   沒有 Pi 時用明確標示的 **DEMO runtime** 評估完整流程，不消耗 token
 - **沿用你的 Pi 設定** — 本地已設定好 Pi 的話，初始化精靈會偵測到
   （`pi --list-models`、預設 provider/model，只讀名稱不讀金鑰），
@@ -319,15 +316,12 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 - **週報** — 依 HerdingCats 任務 + Git 證據生成，繁中／英文，
   區分已實作／已測試／已驗證
 
-### 🌐 分享、主機與整合
-- **Git-native registry** — 用任何 Git repo 分享 Bot、群組與 skill
-  （GitHub、GitLab、內部鏡像、本機資料夾、離線）；搜尋、預覽、安裝、
-  匯出、匯入、lock file
-- **SSH 遠端主機** — 沿用既有 `~/.ssh/config`；能力發現與健康檢查，
-  保留 host key 驗證
-- **Jira Data Center** — 唯讀 client，能力偵測與分頁（JQL 搜尋）；
-  寫入操作預設先預覽再核准
-- **用量追蹤** — provider 有回報才顯示 token／成本；沒有就顯示
+### 🌐 分享與整合
+- **Gallery 私有 pack** — Bot、群組、mod、版面、主題、空間以去敏 pack
+  經私有 GitLab/Azure 或本機資料夾分享，安裝前審查權限與程式碼
+- **Jira Data Center** — 唯讀 client 在 Jira 觸發器與 MCP 工具之後
+  （JQL 輪詢＋baseline 去重）；無直連 CLI
+- **用量追蹤** — provider 有回報才在成本中心顯示 token／成本；沒有就顯示
   unavailable，絕不編造
 
 ### 🔒 Local-first 設計
@@ -342,13 +336,12 @@ Bot 是持久的身分，不是常駐的 LLM 程序。Worker 需要時才啟動�
 
 ```mermaid
 flowchart LR
-    You([你]) --> CLI[HerdingCats CLI / TUI]
-    CLI --> Core[Bot · 群組 · 任務 · 訊息匯流排<br/>排程 · 記憶 · Registry]
+    You([你]) --> CLI[HerdingCats CLI / Web 介面]
+    CLI --> Core[Bot · 群組 · 任務 · 訊息匯流排<br/>自動化 · 記憶 · Gallery pack]
     Core -->|headless| RPC[Pi RPC worker]
     Core -->|互動| Herdr[Herdr workspace / pane]
     Herdr --> PiTUI[Pi TUI worker]
-    Core -->|SSH| Remote[遠端主機<br/>Herdr + Pi]
-    Core --> Git[(Git registry<br/>分享 Bot 與群組)]
+    Core --> Git[(私有 GitLab/Azure<br/>分享 pack)]
     RPC --> Delegate{委派給<br/>另一個 Bot}
     PiTUI --> Delegate
     Delegate --> Core
@@ -363,10 +356,9 @@ flowchart LR
 | 元件 | 需要嗎 | 說明 |
 |---|---|---|
 | HerdingCats 執行檔 | ✅ | 單一執行檔，Windows/Linux x64 |
-| Git | ✅ | Worktree、registry、分享 |
+| Git | ✅ | Worktree、分享 |
 | Pi Coding Agent | 建議 | Headless RPC + 互動 TUI；沒有可用 DEMO runtime |
 | Herdr | 建議 | 在 workspace/pane 跑互動 Worker |
-| SSH | 選用 | 遠端 Worker；沿用既有 SSH 設定 |
 | Docker／DB／SaaS／GPU | ❌ 永遠不用 | Local-first 設計 |
 
 ## 快速開始
@@ -395,9 +387,8 @@ herdingcats group chat engineering-team "Design a paginated orders API"
 herdingcats bot create --from-description "Senior Python engineer specializing in FastAPI"
 herdingcats bot clone assistant my-assistant
 herdingcats bot export my-assistant my-assistant.zip
-herdingcats registry add team ~/team-bots        # 或 Git URL
-herdingcats registry search python
-herdingcats bot install team/backend-engineer
+herdingcats bot share my-assistant               # 去敏分享檔/分享碼
+herdingcats gallery import <private-pack>        # 審查後安裝私有 pack
 ```
 
 Bot 之間委派：
@@ -413,7 +404,7 @@ herdingcats task list
 ```sh
 herdingcats schedule create --cron "0 9 * * 5" --bot weekly-reporter \
   --prompt "Summarize my engineering work this week" --tz Asia/Taipei
-herdingcats daemon
+herdingcats watch
 ```
 
 Bot 定義就是檔案：
@@ -474,28 +465,26 @@ spec:
 ## CLI 一覽
 
 ```text
-herdingcats init | doctor | version | home | status | open | setup | tui
+herdingcats init | doctor | version | home | status | open | setup
 herdingcats ask "<what you want done>" [--chief]   # 自動派工單一入口
-herdingcats bot new|list|show|create|clone|validate|export|import|install|remove
+herdingcats bot new|list|show|create|clone|validate|export|import|share|remove
 herdingcats chat <bot> [message]        herdingcats run <bot> "<task>"
 herdingcats group list|show|create|chat
 herdingcats team run|board|list|pause|resume|cancel|say|reassign
 herdingcats meeting start|list|watch|say|stop
 herdingcats delegate --from <bot> --to <bot> --task <id> "<objective>"
-herdingcats task list|show|cancel|retry|fork|logs
-herdingcats inbox list|approve|reject|answer    herdingcats race --bots a,b "<goal>"
-herdingcats interrupt|stack|trust|evidence|budget|patrol   # v0.3 原創五件套
+herdingcats task list|show|cancel|retry|fork|logs|evidence
+herdingcats inbox list|approve|reject|answer
+herdingcats trust|patrol   # 信任階梯、巡邏 Bot
 herdingcats project add|list|use|pin|note      herdingcats trigger|watch
 herdingcats goal|artifact|cost|context|skill   # 目標、成果庫、成本、記憶、技能
 herdingcats mod list|check|enable|disable|remove|install
 herdingcats gallery list|install|uninstall|import|export   # 離線目錄
 herdingcats mcp list|test|tools|call
-herdingcats host add|list|doctor|remove          # SSH 主機
-herdingcats registry add|list|search|sync        # Git registry
 herdingcats schedule create|list|pause|resume|run|history
 herdingcats memory add|search|list|export
-herdingcats usage | report weekly | jira doctor|search | herdr|pi doctor
-herdingcats share | import-pack | preset | tour | health | patience | config
+herdingcats cost | report weekly | herdr|pi doctor
+herdingcats share | import-pack | preset | health | config
 ```
 
 多數指令支援 `--json`。Exit codes：`0` 成功、`1` 錯誤、`2` 用法錯誤。
@@ -521,9 +510,8 @@ go vet ./... && go test ./...
 | 建立第一個 Bot | [docs/create-your-first-bot.zh-TW.md](docs/create-your-first-bot.zh-TW.md) · [EN](docs/create-your-first-bot.md) |
 | Bot 設定 | [docs/bot-configuration.md](docs/bot-configuration.md) |
 | Bot 群組與溝通 | [docs/bot-groups.md](docs/bot-groups.md) · [docs/bot-communication.md](docs/bot-communication.md) |
-| 分享 Bot / Git registry | [docs/share-your-bot.md](docs/share-your-bot.md) · [docs/git-registry.md](docs/git-registry.md) |
+| 分享 Bot | [docs/share-your-bot.md](docs/share-your-bot.md) |
 | Herdr / Pi 整合 | [docs/herdr-integration.md](docs/herdr-integration.md) · [docs/pi-integration.md](docs/pi-integration.md) |
-| SSH 主機 | [docs/ssh-hosts.md](docs/ssh-hosts.md) |
 | 記憶與 context | [docs/memory-and-context.md](docs/memory-and-context.md) |
 | 自動化與週報 | [docs/automation.md](docs/automation.md) · [docs/weekly-reporter.md](docs/weekly-reporter.md) |
 | Jira Data Center | [docs/jira-data-center.md](docs/jira-data-center.md) |
@@ -551,18 +539,18 @@ go vet ./... && go test ./...
 ## 專案狀態
 
 **v0.9.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
-持久任務／訊息、委派上限、排程、Git registry、SSH 主機管理、記憶、
-週報、Jira Data Center 唯讀 client、Pi RPC + Herdr adapter（能力查核、
+持久任務／訊息、委派上限、自動化觸發器、記憶、
+週報、Jira Data Center 唯讀 client（觸發器/MCP）、Pi RPC + Herdr adapter（能力查核、
 fake fixture 測試）、Pi extension bridge、平行 worktree、review loop、
-@mention 交棒、needs-you 收件匣、agent race、插單堆疊、信任階梯、
+@mention 交棒、needs-you 收件匣、信任階梯、
 證據門、成本守門、巡邏 Bot、公司 LiteLLM 設定、Bot 精靈與首頁、
 養成包、專案綁定與觸發器、串流與卡住偵測、團隊協作、Context 管理與
 Goal Mode、成果庫／評測／成本中心、技能工坊、MCP 工具池、Bot 自主
 會議、辦公室場景、agent 可編輯版面檔案、沙箱 mod 與內建離線 Gallery
 （見 [CHANGELOG.md](CHANGELOG.md)）。
 
-誠實標示部分完成：全螢幕 TUI、遠端 Worker 生命週期／重連、
-registry 版本 pinning／rollback、週報的 Pi/OpenCode 活動 adapter。
+誠實標示部分完成：遠端 Worker 生命週期／重連（herdr SSH）、
+週報的 Pi/OpenCode 活動 adapter。
 真實 Pi/Herdr 整合仍需在兩者都安裝的機器上驗證 — HerdingCats 會誠實
 回報，不假裝。完整分類見 [`.agent/STATUS.md`](.agent/STATUS.md)，
 下一步見 [`ROADMAP.md`](ROADMAP.md)。
@@ -577,7 +565,7 @@ stdlib-only、Bot 定義不放憑證、DEMO 執行要標示、提交前跑
 ## 安全
 
 Bot 定義絕不含憑證 — 驗證會拒絕憑證字面值，provider 設定留在 Pi，
-log 與報表自動遮罩，SSH host key 驗證保留，子 Bot 不能超出原任務授權。
+log 與報表自動遮罩，子 Bot 不能超出原任務授權。
 詳見 [docs/security.md](docs/security.md)。
 
 ## 授權
@@ -593,3 +581,10 @@ log 與報表自動遮罩，SSH host key 驗證保留，子 Bot 不能超出原�
 
 </div>
 
+
+
+## v0.13 Artifacts / Design
+
+![Artifacts preview](docs/screenshots/artifacts-preview.svg)
+
+![Gallery thumbnails](docs/screenshots/gallery-thumbnails.svg)

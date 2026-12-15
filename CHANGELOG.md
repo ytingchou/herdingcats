@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.13.0 — artifacts collaboration, design phase 2, deprecated removal — deprecated removal
+
+- Removed CLI engines/dispatch deprecated in v0.11: tour, tui,
+  daemon/start/stop, registry (+ bot/group install), host/SSH worker,
+  jira direct, interrupt/stack, race, evidence/patience standalone,
+  usage/budget aliases. Running a removed command exits 2 with a
+  migration hint and does not touch state.
+- Folded, not lost: evidence -> `task show` / `task evidence <id>
+  --note`; budget guardrail -> `cost budget set|show`; patience -> Web
+  Settings; usage -> cost center; Jira client remains behind triggers/
+  MCP; evidence gate and budget enforcement unchanged.
+- Safe state migration: legacy hosts/registries/races/checkpoints/
+  budgets/patience still parse and re-save verbatim (no data loss);
+  open interrupt checkpoints are marked migrated and their paused
+  task un-paused; running races marked migrated. On-disk registry
+  checkouts are left untouched.
+- Docs: git-registry/ssh-hosts docs and team-registry example removed;
+  README/skill/help updated. Old theme Gallery entry is parallel work.
+
 ## v0.12.0 — design refactor
 
 - Design system v2, refined palettes/office/themes/mod-space CSS,

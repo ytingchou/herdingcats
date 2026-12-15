@@ -51,6 +51,7 @@ herdingcats ask --chief "<anything>"        # Chief of Staff dispatches
 herdingcats team run "<goal>" --group <id> [--parallel N] [--budget tokens]
 herdingcats goal new "<outcome>" [--bot X] [--run]   # acceptance + evidence
 herdingcats task list|show <id>|cancel <id>|retry <id>|logs <id>
+herdingcats task evidence <id> --note "..."   # manual evidence for the gate
 ```
 
 `@<bot-id>` mentions in group chat / Bot replies hand off a delegated task.
@@ -250,7 +251,7 @@ If the Pi extension API is unrecognized it throws loudly — never pretends.
 ## Troubleshooting
 
 - Bot stuck: UI escalates (wait / nudge / switch Bot / cheap model / cancel);
-  it never auto-kills. CLI: `herdingcats patience [fast|normal|patient]`.
+  it never auto-kills. Patience level: Web Settings (fast/normal/patient).
 - AI not connected: `herdingcats setup` → reuse Pi settings or LiteLLM;
   DEMO label means no real model yet.
 - Approve/health slow: fixed in v0.5.3+ (async jobs + cached health);
@@ -388,7 +389,7 @@ Full CLI reference: `herdingcats --help`. Docs in repo `docs/` (zh-TW):
   `theme-christmas`, `layout-kpop-neon`, `theme-kpop-neon`.
   Reduced-motion / anim none disables overlays.
 
-## Convergence / deprecated (v0.11)
+## Convergence / removed CLI
 
 Web nav first layer: 首頁/對話/需要你/空間/Gallery; advanced collapsed
 （協作/成果與技能/自動化/專案/任務/成本/設定）; Cmd-K reaches everything.
@@ -397,12 +398,24 @@ Gallery shop; cost center absorbs budget + LiteLLM token usage
 (`herdingcats cost`); automation unified page + `herdingcats automation
 list` (legacy schedules/patrols auto-migrate to triggers, originals
 disabled, no double-run); eval/context/report are Bot card tabs.
-Deprecated CLI (still work this version with warning + migration hint,
-hidden from help, removed next version — do not use in new scripts):
-tour, tui, daemon/start/stop, registry, host, jira, interrupt/stack,
-race, evidence, patience, usage, budget.
+Removed CLI (deprecated v0.11, now refused with a migration hint,
+exit 2 — never use): tour, tui, daemon/start/stop, registry, host,
+jira (direct), interrupt/stack, race, evidence, patience, usage,
+budget. Replacements: daemon→`watch`, registry/host→Gallery private
+packs / herdr SSH, jira→Jira trigger or MCP, race→`team run` / Bot
+eval, evidence→`task show` + `task evidence <id> --note`, patience→Web
+Settings, usage/budget→`cost` (+ `cost budget set|show` guardrail).
+Legacy hosts/registries/races/checkpoints in state.json are preserved
+verbatim (open checkpoints marked migrated, paused task un-paused);
+evidence gate, budget guardrail and Jira trigger engine remain.
 
 
 ## Design system v2 (v0.12)
 
 Web UI uses an Apple-grade design system: 8pt spacing, neutral color ramp, hairline borders, layered elevation, restrained accent. Gallery layouts/mods/themes/spaces share the same tokens; office scene palettes are desaturated with plank floors. Screenshots in README are regenerated from a consistent DEMO seed at 1440x900.
+
+## v0.13
+
+- Artifacts: preview Markdown/HTML-sandbox/CSV-chart/JSON, `POST /api/artifacts/edit`, `POST /api/artifacts/comment`, export `download?format=html|print`, bot revise via handoff.
+- Design: SVG icons, assets in `internal/core/assets/{web.html,web.css,web.js}` go:embed, palette registry single source, Gallery thumbnails.
+- Removed CLI: tour/tui/daemon/start/stop/registry/host/jira/interrupt/stack/race/evidence/patience/usage/budget — exit 2 with migration hint. Use automation/cost/task evidence/cost budget.
