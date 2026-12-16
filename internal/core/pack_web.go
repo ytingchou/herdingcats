@@ -132,6 +132,9 @@ func (ws *webServer) packAPI(w http.ResponseWriter, r *http.Request, path string
 		}
 		var rows []row
 		for _, art := range sortedArtifacts(a.store.State.Artifacts) {
+			if r.URL.Query().Get("all") != "1" && isChatLikeArtifact(art) {
+				continue // legacy chat transcripts are not deliverables
+			}
 			preview := ""
 			if v := art.current(); v != nil {
 				preview = truncateRunes(strings.TrimSpace(v.Content), 160)

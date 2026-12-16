@@ -148,6 +148,39 @@ func compactState(st *State) map[string]int {
 		dropped["eval_runs"] = len(st.EvalRuns) - maxRuns
 		st.EvalRuns = st.EvalRuns[len(st.EvalRuns)-maxRuns:]
 	}
+	if len(st.ChatMessages) > chatMessagesCap {
+		// Drop oldest bubbles of archived threads first, then oldest overall;
+		// never drop a running job's bubble.
+		archived := map[string]bool{}
+		for _, c := range st.Conversations {
+			if c.Archived {
+				archived[c.ID] = true
+			}
+		}
+		drop := len(st.ChatMessages) - chatMessagesCap
+		kept := st.ChatMessages[:0]
+		for _, m := range st.ChatMessages {
+			if drop > 0 && archived[m.ConversationID] && m.Status != "running" {
+				drop--
+				dropped["chat_messages"]++
+				continue
+			}
+			kept = append(kept, m)
+		}
+		st.ChatMessages = kept
+		if drop > 0 {
+			kept = st.ChatMessages[:0]
+			for _, m := range st.ChatMessages {
+				if drop > 0 && m.Status != "running" {
+					drop--
+					dropped["chat_messages"]++
+					continue
+				}
+				kept = append(kept, m)
+			}
+			st.ChatMessages = kept
+		}
+	}
 	if len(st.Messages) > maxMessages {
 		dropped["messages"] = len(st.Messages) - maxMessages
 		st.Messages = st.Messages[len(st.Messages)-maxMessages:]

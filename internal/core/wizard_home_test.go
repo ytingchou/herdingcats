@@ -231,6 +231,7 @@ func TestWizardTestDriveAPI(t *testing.T) {
 
 func TestHomeAggregationCounts(t *testing.T) {
 	a, _ := testApp(t)
+	a.store.State.EnabledBots = map[string]bool{"assistant": true, "weekly-reporter": true, "cat-helper": true, "architect": true, "python-engineer": true}
 	now := time.Now()
 	// needs-you: open inbox + pending candidate
 	a.store.State.Inbox = append(a.store.State.Inbox, &InboxItem{

@@ -258,7 +258,7 @@ func TestChiefRoutingAndTemplates(t *testing.T) {
 func TestPackWebAPI(t *testing.T) {
 	ws, h := testWeb(t)
 	a := ws.app
-	art := a.createArtifact("週報", "report", "# 本週完成\n- 功能 A", "weekly-reporter", "", "", "", "")
+	art := a.createArtifact("週報", "report", "# 週報\n\n## 本週完成\n- 功能 A\n\n## 下週計畫\n- 功能 B\n\n## 風險\n- 無", "weekly-reporter", "", "", "", "")
 	a.store.Save()
 	if rec := webReq(h, "GET", "/api/artifacts", "", ""); rec.Code != 401 {
 		t.Fatalf("artifacts no token=%d", rec.Code)

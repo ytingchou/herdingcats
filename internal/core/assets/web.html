@@ -10,46 +10,50 @@
 <div id="app">
 <aside id="sidebar" aria-label="側邊欄">
 <div class="logo"><span class="mark">🐱</span><span><b>HerdingCats</b><small>貓咪團隊 · 你的 AI 同事們</small></span></div>
-<button class="paletteBtn" onclick="openPalette()" aria-label="開啟指令面板">🔍 搜尋 Bot、專案、動作… <kbd>⌘K</kbd></button>
-<div id="projectBar"><span>📁 目前專案</span>
+<button class="paletteBtn" style="display:none" onclick="openPalette()" aria-label="開啟指令面板">🔍 搜尋 Bot、專案、動作… <kbd>⌘K</kbd></button>
+<div id="projectBar" style="display:none"><span>📁 目前專案</span>
 <select id="projectSelect" onchange="useProject(this.value)" aria-label="目前專案"></select>
 <button class="secondary" onclick="show('projects')" class="secondary">綁定專案</button></div>
 
-<div class="navLabel">每天用</div>
+<div class="navLabel">HerdingCats</div>
 <nav aria-label="主要導覽">
 <div class="tabs">
 <button aria-label="通用助理" id="tab-assistant" onclick="openAssistant()">💬 通用助理</button>
-<button aria-label="導覽" id="tab-home" class="on" onclick="show('home')">🏠 首頁</button>
-<button aria-label="導覽" id="tab-morning" onclick="show('morning')">🌅 晨報</button>
-<button aria-label="導覽" id="tab-offwork" onclick="show('offwork')">🌙 下班交接</button>
-<button aria-label="導覽" id="tab-chat" onclick="show('chat')">💬 對話</button>
+<button aria-label="導覽" id="tab-home" style="display:none" class="on" onclick="show('home')">🏠 首頁</button>
+<button aria-label="導覽" id="tab-morning" style="display:none" onclick="show('morning')">🌅 晨報</button>
+<button aria-label="導覽" id="tab-offwork" style="display:none" onclick="show('offwork')">🌙 下班交接</button>
+<button aria-label="導覽" id="tab-chat" style="display:none" onclick="show('chat')">💬 對話</button>
+<button aria-label="週報" id="tab-weekly-main" onclick="openWeeklyBot()">📊 週報</button>
+<button aria-label="成果" id="tab-artifacts-main" onclick="show('artifacts')">📦 成果</button>
+<button aria-label="空間" id="tab-spaces-main" onclick="show('spaces')">🪟 空間</button>
 <button aria-label="導覽" id="tab-inbox" onclick="show('inbox')">🔔 需要你</button>
-<button aria-label="導覽" id="tab-spaces" onclick="show('spaces')">🪟 空間</button>
-<button aria-label="導覽" id="tab-gallery" onclick="show('gallery')">🛍️ Gallery</button>
+<button aria-label="設定" id="tab-settings-main" onclick="show('settings')">⚙️ 設定</button>
+<button aria-label="導覽" id="tab-spaces" style="display:none" onclick="show('spaces')">🪟 空間</button>
+<button aria-label="導覽" id="tab-gallery" style="display:none" onclick="show('gallery')">🛍️ Gallery</button>
 </div>
-<details class="advNav" id="advNav"><summary>▸ 進階</summary>
+<details class="advNav" id="advNav" style="display:none"><summary>▸ 進階</summary>
 <div class="navLabel">協作</div><div class="tabs">
-<button aria-label="導覽" id="tab-team" onclick="show('team')">👥 團隊協作</button>
-<button aria-label="導覽" id="tab-meetings" onclick="show('meetings')">🗣️ Bot 會議</button>
-<button aria-label="導覽" id="tab-goals" onclick="show('goals')">🎯 目標</button>
+<button aria-label="導覽" id="tab-team" style="display:none" onclick="show('team')">👥 團隊協作</button>
+<button aria-label="導覽" id="tab-meetings" style="display:none" onclick="show('meetings')">🗣️ Bot 會議</button>
+<button aria-label="導覽" id="tab-goals" style="display:none" onclick="show('goals')">🎯 目標</button>
 </div>
 <div class="navLabel">成果與技能</div><div class="tabs">
 <button aria-label="導覽" id="tab-artifacts" onclick="show('artifacts')">📦 成果庫</button>
-<button aria-label="導覽" id="tab-weekly" onclick="show('weekly')">🏆 Bot 週報</button>
-<button aria-label="導覽" id="tab-wall" onclick="show('wall')">🧱 私有分享牆</button>
-<button aria-label="導覽" id="tab-skills" onclick="show('skills')">🎓 技能工坊</button>
+<button aria-label="導覽" id="tab-weekly" onclick="show('weekly')">📊 週報</button>
+<button aria-label="導覽" id="tab-wall" style="display:none" onclick="show('wall')">🧱 私有分享牆</button>
+<button aria-label="導覽" id="tab-skills" style="display:none" onclick="show('skills')">🎓 技能工坊</button>
 </div>
 <div class="navLabel">自動化與管理</div><div class="tabs">
-<button aria-label="導覽" id="tab-triggers" onclick="show('triggers')">⚡ 自動化</button>
-<button aria-label="導覽" id="tab-projects" onclick="show('projects')">📁 專案</button>
-<button aria-label="導覽" id="tab-tasks" onclick="show('tasks')">📋 任務</button>
-<button aria-label="導覽" id="tab-cost" onclick="show('cost')">💰 成本中心</button>
+<button aria-label="導覽" id="tab-triggers" style="display:none" onclick="show('triggers')">⚡ 自動化</button>
+<button aria-label="導覽" id="tab-projects" style="display:none" onclick="show('projects')">📁 專案</button>
+<button aria-label="導覽" id="tab-tasks" style="display:none" onclick="show('tasks')">📋 任務</button>
+<button aria-label="導覽" id="tab-cost" style="display:none" onclick="show('cost')">💰 成本中心</button>
 <button aria-label="導覽" id="tab-settings" onclick="show('settings')">⚙️ 設定</button>
 </div>
 </details>
 </nav>
-<div class="navLabel">🪟 空間</div>
-<div id="sideSpaces"><span class="hint">還沒有空間</span></div>
+<div class="navLabel" style="display:none">🪟 空間</div>
+<div id="sideSpaces" style="display:none"><span class="hint">還沒有空間</span></div>
 <div class="navLabel">Bot 團隊</div>
 <div id="sideRoster"><span class="hint">載入中…</span></div>
 <div id="sideFoot">
@@ -220,6 +224,14 @@
 <button class="secondary" onclick="ctxAct('handoff')">📜 看交接摘要</button></div>
 <div class="hint">對話太長 Bot 會變笨：系統會自動清理、整理交接摘要、必要時開新段落，你永遠跟同一位 Bot 聊，不用重新交代。</div>
 <div id="ctxResult"></div></div>
+<div class="convBar">
+<select id="convSelect" aria-label="對話紀錄" onchange="switchConversation(this.value)"></select>
+<button class="secondary" onclick="newConversation()">＋ 新對話</button>
+<input id="convSearch" type="search" placeholder="搜尋對話…" aria-label="搜尋對話" oninput="debounceConvSearch(this.value)">
+<button class="secondary" onclick="archiveConversation()">封存</button>
+<label class="hint"><input type="checkbox" id="convArchived" onchange="loadConversationList()"> 已封存</label>
+</div>
+<button id="convOlder" class="secondary" style="display:none" onclick="loadOlderMessages()">↑ 載入更早的訊息</button>
 <div id="chatEmpty">
 <div class="assistantFace" aria-hidden="true">🐱</div>
 <p><b>嗨，我在。</b>直接像聊天一樣跟我說就好，不用下指令、不用填表。</p>
@@ -376,8 +388,8 @@
 <div class="hint">否決會取消尚未執行的行動任務；已完成的行動不會自動還原。</div>
 </div>
 <h3>過去的會議（點開重播紀錄）</h3><div id="meetingHistory"></div></section>
-<section id="view-artifacts" style="display:none"><h2>📦 成果庫：Bot 的工作成果都在這裡</h2>
-<div class="hint">Bot 完成任務後成果自動保存、版本化。可以預覽、複製、下載、比較版本、回復舊版，或交給另一位 Bot 審查改進（自動變新版）。</div>
+<section id="view-artifacts" style="display:none"><h2>📦 成果：一次性交付物</h2>
+<div class="hint"><b>成果＝靜態檔案/報告</b>（版本化、可預覽下載）。需要持續更新、反覆使用的看板/追蹤/儀表板，助理會自動做成「🪟 空間」；一般聊天不會塞進這裡。成果可一鍵變空間，空間也可存成成果快照。</div>
 <div id="artifactList"><div class="item">載入中…</div></div>
 <div id="artifactDetail"></div></section>
 
@@ -414,8 +426,8 @@
 <button class="secondary" onclick="downloadCSV()">⬇️ 匯出 CSV</button></div>
 <div class="hint">金額只來自 provider 回報或你輸入的費率；沒有費率就只顯示 token，不猜價格。估算與實測分開標示。</div></div></section>
 <section id="view-spaces" style="display:none">
-<h2>🪟 Bot 空間：互動小 app</h2>
-<div class="hint">一句話建立，資料持久化，人和 Bot 都能更新。空間跑在沙箱裡：不能連網/讀檔，只能透過權限橋讀寫自己的資料。</div>
+<h2>🪟 空間：活的互動 app</h2>
+<div class="hint"><b>空間＝會持續更新的看板/儀表板/追蹤工具</b>，資料持久化、人和 Bot 都能更新。一次性報告/文件請看「📦 成果」。助理會自己判斷要做成果還是空間，並在對話說明理由。</div>
 <div class="item"><b>✨ 一句話建立空間</b>
 <div class="row"><input type="text" id="spacePrompt" placeholder="例如：幫我做一個 sprint 看板" style="flex:1" aria-label="空間 prompt">
 <button class="green" onclick="createSpace()">建立空間</button></div>
@@ -462,6 +474,7 @@
 <button class="green" onclick="savePiPath('setupPiPath','setupPiResult')">💾 儲存 Pi 路徑</button>
 </div>
 <div id="setupPiResult" class="hint" style="margin-top:6px"></div></div>
+<div class="item"><b>🤖 Bot 開關</b><div class="hint">預設只啟用通用助理、週報 Bot、貓咪小幫手。其他 Bot 保留但隱藏，需要時在這裡重新啟用。</div><div id="botToggles">載入中…</div></div>
 <div id="setupSummary" class="item">載入中…</div>
 <div class="wiz"><div class="step" id="existingCard">
 <label>✅ 使用現有的 Pi 設定（推薦，已設定好 Pi 的人選這個）</label>

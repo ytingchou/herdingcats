@@ -447,3 +447,7 @@ body.effect-christmas button.green{background:linear-gradient(135deg,#c81e3a,#9f
 .meetSpeech.slack .bubbleToggle{color:var(--ink)}
 #view-chat .askbox{position:sticky;bottom:12px;z-index:6;box-shadow:var(--shadow-lg)}
 #ctxBar{padding:10px 14px;margin:10px 0}
+
+.convBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.convBar select{max-width:280px}.convBar input[type=search]{max-width:180px}
+#messages .bubble{content-visibility:auto;contain-intrinsic-size:auto 80px}

@@ -6,13 +6,13 @@ function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':t
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function safeColor(c,fb){return /^#[0-9a-fA-F]{6}$/.test(String(c||''))?String(c):(fb||'#ffe3cc')}
 function jsa(s){return esc(JSON.stringify(String(s==null?'':s)))}
-function show(v){['home','morning','offwork','weekly','wall','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
- var mounted=(typeof layoutState!=='undefined'&&!layoutState.legacy&&
+function show(v){try{localStorage.setItem('hc-view',v)}catch(e){} currentView=v;['home','morning','offwork','weekly','wall','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
+ var mounted=(typeof layoutState!=='undefined'&&layoutState&&!layoutState.legacy&&
   Object.keys(layoutBlockViews).some(function(b){return layoutBlockViews[b]===x&&layoutState.blocks[b]}));
  document.getElementById('view-'+x).style.display=(x===v||mounted?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
  if(typeof layoutShowHook==='function')layoutShowHook(v);
- if(v==='home')loadHome(); if(v==='morning')loadMorning(); if(v==='offwork')loadOffwork(); if(v==='weekly')loadWeekly(); if(v==='wall')loadWall(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='spaces')loadSpaces(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='morning')loadMorning(); if(v==='offwork')loadOffwork(); if(v==='weekly')loadWeekly(); if(v==='wall')loadWall(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='spaces')loadSpaces(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP();loadBotToggles()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 var healthPending=false,homePending=false;
 var needsCount=0;
@@ -84,8 +84,103 @@ function loadBots(){api('bots').then(function(bots){botsCache=bots;
   return '<div class="card"><div class="emoji">👥</div><div class="name">'+esc(g.name)+'</div><div class="job">'+esc((g.members||[]).join('、'))+'</div>'+
   '<div class="row"><button onclick="openGroup('+jsa(g.id)+','+jsa(g.name)+')">💬 群聊</button>'+
   '<button class="secondary" onclick="shareBots([],'+jsa(g.id)+')">📤 分享群組</button></div></div>'}).join('')})}
-function openChat(id,name){currentBot=id;currentGroup='';document.getElementById('chatTitle').textContent='💬 '+name;show('chat');loadContext();refreshCapture();loadSkillChips();document.getElementById('chatText').focus()}
-function openGroup(id,name){currentGroup=id;currentBot='';document.getElementById('chatTitle').textContent='👥 '+name;show('chat');document.getElementById('chatText').focus()}
+function openChat(id,name){try{localStorage.setItem('hc-bot',id);localStorage.setItem('hc-bot-name',name||id)}catch(e){} currentBot=id;currentGroup='';document.getElementById('chatTitle').textContent='💬 '+name;show('chat');restoreConversation();loadContext();refreshCapture();loadSkillChips();document.getElementById('chatText').focus()}
+function openGroup(id,name){currentGroup=id;currentBot='';document.getElementById('chatTitle').textContent='👥 '+name;show('chat');restoreConversation();document.getElementById('chatText').focus()}
+/* ---------- Persistent conversations (v0.19) ---------- */
+var currentConv='',convOldestId='',convSearchTimer=null,draftTimer=null,draftBound=false;
+function convQuery(){var q=[];
+ if(currentGroup)q.push('group='+encodeURIComponent(currentGroup));
+ else if(currentBot)q.push('bot='+encodeURIComponent(currentBot));
+ var arch=document.getElementById('convArchived');
+ if(arch&&arch.checked)q.push('archived=1');
+ var search=document.getElementById('convSearch');
+ if(search&&search.value.trim())q.push('q='+encodeURIComponent(search.value.trim()));
+ return q.length?('?'+q.join('&')):''}
+function loadConversationList(selectId){
+ return api('conversations'+convQuery()).then(function(list){
+  var sel=document.getElementById('convSelect');if(!sel)return list;
+  sel.innerHTML=(list||[]).map(function(c){
+   return '<option value="'+esc(c.id)+'">'+esc(c.title)+'（'+c.message_count+'）</option>'}).join('');
+  if(selectId)sel.value=selectId;
+  else if(currentConv)sel.value=currentConv;
+  return list}).catch(function(){return []})}
+function renderHistoryMessages(msgs,prepend){
+ var box=document.getElementById('messages');if(!box)return;
+ var frag=document.createDocumentFragment();
+ (msgs||[]).forEach(function(m){
+  if(m.role==='bot'&&m.status==='running'&&!m.body)return;
+  var d=document.createElement('div');
+  d.className='bubble '+(m.role==='user'?'me':'bot');
+  d.dataset.msgId=m.id;
+  fillBubble(d,m.body||'',m.role==='user'?'me':'bot');
+  frag.appendChild(d)});
+ if(prepend){var m0=chatScroller();var before=m0?m0.scrollHeight:0;
+  box.insertBefore(frag,box.firstChild);
+  if(m0)m0.scrollTop+=m0.scrollHeight-before}
+ else{box.innerHTML='';box.appendChild(frag)}
+ var empty=document.getElementById('chatEmpty');
+ if(empty)empty.style.display=box.children.length?'none':'block'}
+function loadConversationHistory(id){
+ if(!id){renderHistoryMessages([]);return Promise.resolve()}
+ currentConv=id;
+ var sel=document.getElementById('convSelect');if(sel)sel.value=id;
+ return api('conversations/'+encodeURIComponent(id)+'?limit=50').then(function(r){
+  if(r.error)return;
+  var msgs=r.messages||[];
+  convOldestId=msgs.length?msgs[0].id:'';
+  var older=document.getElementById('convOlder');
+  if(older)older.style.display=r.has_older?'block':'none';
+  renderHistoryMessages(msgs,false);
+  var draft=(r.conversation&&r.conversation.draft)||'';
+  var el=document.getElementById('chatText');
+  if(el&&draft&&!el.value)el.value=draft;
+  var saved=0;try{saved=+sessionStorage.getItem('hc-scroll-'+id)||0}catch(e){}
+  var m=chatScroller();
+  if(m&&saved>0){m.scrollTop=saved;chatPinned=chatNearBottom()}
+  else chatScrollToBottom(true);
+  if(r.running_job&&!streamingJob){
+   addBubble('（接回進行中的回覆…）','bot');
+   followJob(r.running_job,r.running_job.partial_text||'')}
+ }).catch(function(){})}
+function restoreConversation(){
+ bindDraftSave();
+ return loadConversationList().then(function(list){
+  if(list&&list.length)return loadConversationHistory(list[0].id);
+  currentConv='';renderHistoryMessages([])})}
+function switchConversation(id){if(id)loadConversationHistory(id)}
+function newConversation(){
+ api('conversations',{method:'POST',body:JSON.stringify({bot:currentBot,group:currentGroup})})
+ .then(function(r){if(r.conversation){currentConv=r.conversation.id;
+  loadConversationList(currentConv).then(function(){loadConversationHistory(currentConv)})}})}
+function archiveConversation(){
+ if(!currentConv)return;
+ var arch=document.getElementById('convArchived');
+ api('conversations/'+encodeURIComponent(currentConv)+'/archive',
+  {method:'POST',body:JSON.stringify({archived:!(arch&&arch.checked)})})
+ .then(function(){toast('🗄️ 已封存（勾「已封存」可找回）');currentConv='';restoreConversation()})}
+function debounceConvSearch(v){clearTimeout(convSearchTimer);
+ convSearchTimer=setTimeout(function(){loadConversationList()},300)}
+function loadOlderMessages(){
+ if(!currentConv||!convOldestId)return;
+ api('conversations/'+encodeURIComponent(currentConv)+'?limit=50&before='+encodeURIComponent(convOldestId))
+ .then(function(r){var msgs=r.messages||[];
+  if(msgs.length)convOldestId=msgs[0].id;
+  var older=document.getElementById('convOlder');
+  if(older)older.style.display=r.has_older?'block':'none';
+  renderHistoryMessages(msgs,true)})}
+function bindDraftSave(){
+ if(draftBound)return;draftBound=true;
+ var el=document.getElementById('chatText');if(!el)return;
+ el.addEventListener('input',function(){
+  clearTimeout(draftTimer);
+  draftTimer=setTimeout(function(){
+   if(currentConv)api('conversations/'+encodeURIComponent(currentConv)+'/draft',
+    {method:'POST',body:JSON.stringify({draft:el.value})}).catch(function(){})},600)});
+ var m=chatScroller();
+ if(m)m.addEventListener('scroll',function(){
+  if(currentConv)try{sessionStorage.setItem('hc-scroll-'+currentConv,String(m.scrollTop))}catch(e){}
+ },{passive:true})}
+
 var LONG_MSG_CHARS=600,LONG_MSG_LINES=9,STREAM_TAIL_CHARS=12000;
 function isLongText(t){return t.length>LONG_MSG_CHARS||t.split('\n').length>LONG_MSG_LINES}
 function fillBubble(d,text,who){
@@ -278,7 +373,19 @@ function followJob(job,prefixText){
       teach.onclick=function(){teachSkill(r.job.task_id)};
       fb.appendChild(up);fb.appendChild(down);fb.appendChild(teach)}
      document.getElementById('messages').appendChild(fb);
-     showFollowUps(fullText,r.job&&r.job.follow_up_suggestions,job.id);chatScrollToBottom(false)}
+     showFollowUps(fullText,r.job&&r.job.follow_up_suggestions,job.id);
+     if(r.job&&(r.job.output_kind==='artifact'||r.job.output_kind==='space')){
+      var card=document.createElement('div');card.className='item outputCard';
+      if(r.job.output_kind==='space'){
+       card.innerHTML='<b>🪟 我幫你做成空間了</b><div class="hint">'+esc(r.job.output_reason||'')+'</div>'+
+       '<div class="row"><button class="green" onclick="openSpace('+jsa(r.job.space_id)+')">打開空間</button>'+
+       '<button class="secondary" onclick="spaceToArtifact('+jsa(r.job.space_id)+')">📦 存成成果快照</button></div>'}
+      else{
+       card.innerHTML='<b>📦 交付物已存進成果庫</b><div class="hint">'+esc(r.job.output_reason||'')+'</div>'+
+       '<div class="row"><button class="green" onclick="show(\'artifacts\')">預覽成果</button>'+
+       '<button class="secondary" onclick="artifactToSpace('+jsa(r.job.artifact_id)+')">🪟 變成空間</button></div>'}
+      document.getElementById('messages').appendChild(card)}
+     chatScrollToBottom(false)}
     loadBriefing()})}}
  ['text','tool','status','notice','done','error','heartbeat'].forEach(function(t){
   es.addEventListener(t,onEv)});
@@ -300,7 +407,7 @@ function doSend(text,chief){
  chatPinned=true;chatScrollToBottom(true);
  var pending=addBubble('⏳ 送出中…','bot pending');
  setProgress('🤔 思考中…');
- var body={text:text,bot:currentBot,group:currentGroup,attachments:attachments.map(function(a){return a.path}),chief:!!chief};
+ var body={text:text,bot:currentBot,group:currentGroup,conversation_id:currentConv,attachments:attachments.map(function(a){return a.path}),chief:!!chief};
  attachments=[];renderAttachments();
  api('jobs',{method:'POST',body:JSON.stringify(body)}).then(function(r){
   if(pending.parentNode)pending.parentNode.removeChild(pending);
@@ -308,6 +415,7 @@ function doSend(text,chief){
   var prefix=r.routed_to?('（交給 '+r.routed_to+'）\n'):'';
   /* Conversation continuity: follow-ups stay with the bot that replied,
      and its memory bar becomes visible. */
+  if(r.job.conversation_id)currentConv=r.job.conversation_id;
   if(r.job.bot_id&&!currentGroup){currentBot=r.job.bot_id;loadContext()}
   followJob(r.job,prefix);
  }).catch(function(e){
@@ -330,21 +438,17 @@ function reattachJobs(){api('jobs').then(function(jobs){
   document.getElementById('stuckArea').innerHTML='<div class="stuck"><b>要重新試一次嗎？</b><div>'+
   '<button class="green" onclick="jobAct(\'retry\')">🔁 重新試一次</button>'+
   '<button onclick="jobAct(\'cheap\')">⚡ 換快速模型重跑</button></div></div>'}})}
-function sendAsk(){var el=document.getElementById('askText');var t=el.value.trim();if(!t)return;el.value='';currentBot='';currentGroup='';doSend(t)}
+function sendAsk(){var el=document.getElementById('askText');var t=el.value.trim();if(!t)return;el.value='';currentBot='';currentGroup='';currentConv='';doSend(t)}
 function sendChat(){var el=document.getElementById('chatText');var t=el.value.trim();if(!t)return;el.value='';
  if(streamingJob&&currentJob){
   /* Natural interrupt: typing while it replies steers the reply. */
   addBubble('👉 '+t,'me');jobAct('steer',t);return}
  doSend(t)}
 /* ---------- General assistant (default, chat-first) ---------- */
-function openAssistant(){
+function openAssistant(){try{localStorage.setItem('hc-bot','assistant');localStorage.setItem('hc-bot-name','通用助理')}catch(e){}
  currentBot='assistant';currentGroup='';
  document.getElementById('chatTitle').textContent='💬 通用助理';
- show('chat');loadContext();refreshCapture();loadSkillChips();
- var msgs=document.getElementById('messages');
- if(msgs&&!msgs.children.length){
-  var empty=document.getElementById('chatEmpty');
-  if(empty)empty.style.display='block'}
+ show('chat');restoreConversation();loadContext();refreshCapture();loadSkillChips();
  setTimeout(function(){document.getElementById('chatText').focus()},60)}
 function quickAction(prefix){
  if(currentView==='home'){
@@ -1109,8 +1213,10 @@ function homeCard(c){
   (acts?'<div class="row">'+acts+'</div>':'')+'</div></div>'}
 function renderZone(id,cards,empty){
  document.getElementById(id).innerHTML=(cards&&cards.length)?cards.map(homeCard).join(''):'<div class="hint">'+empty+'</div>'}
+var lastHomeJSON='';
 function loadHome(){if(homePending)return;homePending=true;api('home').then(function(h){
  if(!h||h.error)return;
+ var hj=JSON.stringify(h);if(hj===lastHomeJSON)return;lastHomeJSON=hj;
  document.getElementById('homeBanner').textContent=(h.health&&h.health.banner)||'';
  document.getElementById('cntNeeds').textContent=h.counts.needs_you;
  document.getElementById('cntRunning').textContent=h.counts.running;
@@ -1368,10 +1474,14 @@ function maybeMorningFirstOpen(){api('daily/morning').then(function(m){
  if(m.first_open_today){var w=document.getElementById('welcome');
   if(!w||w.style.display==='none')show('morning')}}).catch(function(){})}
 
-loadHealth();loadBots();if(typeof loadAssistant==='function')loadAssistant();setTimeout(maybeMorningFirstOpen,1200);loadSpaces();loadTheme();loadLayout();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadSkillPatterns();loadHome();
-setInterval(function(){if(!document.hidden)loadHealth()},15000);
-setInterval(function(){if(!document.hidden)pollLayout()},3000);
-setInterval(function(){if(!document.hidden&&document.getElementById('view-home').style.display!=='none')loadHome()},5000);
+loadHealth();loadBots();if(typeof loadAssistant==='function')loadAssistant();setTimeout(maybeMorningFirstOpen,1200);loadTheme();loadLayout();loadWelcome();loadHome();
+setTimeout(function(){var v='',b='',bn='';try{v=localStorage.getItem('hc-view')||'';b=localStorage.getItem('hc-bot')||'';bn=localStorage.getItem('hc-bot-name')||b}catch(e){}
+ if(v==='chat'&&b){if(b==='assistant')openAssistant();else openChat(b,bn)}
+ else{openAssistant()}},0);
+setTimeout(function(){loadSpaces();loadProjects();loadBriefing();loadSkills();loadSkillPatterns()},900);
+setInterval(function(){if(!document.hidden)loadHealth()},30000);
+setInterval(function(){if(!document.hidden&&typeof layoutState!=='undefined'&&layoutState&&!layoutState.legacy)pollLayout()},15000);
+setInterval(function(){if(!document.hidden&&currentView==='home')loadHome()},15000);
 
 function loadContext(){var bar=document.getElementById('ctxBar');if(!currentBot){bar.style.display='none';return}
  api('context/'+currentBot).then(function(st){bar.style.display='block';
@@ -1924,6 +2034,7 @@ function officeRoute(from,to){
  if(Math.abs(from.y-to.y)>90&&pts.length===0)pts.push({x:from.x,y:578},{x:to.x,y:578});
  pts.push({x:to.x,y:to.y});return pts}
 function renderOffice(h){lastHome=h;
+ if(!curTheme||curTheme.scene!=='office')return; /* office OFF by default: zero canvas work until opened */
  if(h.desk_order)office.deskOrder=h.desk_order;
  var bots=orderedOfficeBots();var meeting={};(h.meeting||[]).forEach(function(id){meeting[id]=true});
  var meetList=h.meeting||[];var seat={};
@@ -1954,7 +2065,8 @@ function renderOffice(h){lastHome=h;
  officeStart()}
 function officeReduced(){return (curTheme&&curTheme.anim==='none')||
  (window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}
-function officeStart(){var cv=document.getElementById('officeCanvas');if(!cv)return;
+function officeStart(){if(!curTheme||curTheme.scene!=='office')return;
+ var cv=document.getElementById('officeCanvas');if(!cv)return;
  if(!office.fitDone||office.cam.z<0.1){officeFit()}
  if(office.raf)return;office.last=performance.now();
  var step=function(now){office.raf=0;
@@ -3403,3 +3515,18 @@ function wallImport(id,confirmIt,allowHost){
    return}
   toast(r.message||'✅ 已匯入');loadWall();loadBots()})}
 function wallRate(id,n){api('friction/wall/rate',{method:'POST',body:JSON.stringify({id:id,rating:n})}).then(loadWall)}
+
+/* ---------- Minimal mode (v0.19) ---------- */
+function openWeeklyBot(){openChat('weekly-reporter','週報 Bot')}
+function loadBotToggles(){api('bots?all=1').then(function(bots){
+ var el=document.getElementById('botToggles');if(!el)return;
+ el.innerHTML=(bots||[]).map(function(b){
+  return '<label style="display:flex;gap:8px;align-items:center;padding:4px 0">'+
+  '<input type="checkbox" '+(b.Enabled?'checked':'')+' onchange="toggleBotEnabled('+jsa(b.ID)+',this.checked)">'+
+  esc(b.Emoji||'🤖')+' '+esc(b.Name)+' <small>'+esc(b.ID)+'</small></label>'}).join('')}).catch(function(){})}
+function toggleBotEnabled(id,on){
+ api('bots/'+encodeURIComponent(id)+'/enabled',{method:'POST',body:JSON.stringify({enabled:on})})
+ .then(function(){toast(on?'✅ 已啟用':'🙈 已隱藏');loadBots();loadHome()})}
+
+function spaceToArtifact(id){api('spaces/'+encodeURIComponent(id)+'/to-artifact',{method:'POST',body:'{}'})
+ .then(function(r){toast(r.error?'❌ '+r.error:r.message);if(!r.error)show('artifacts')})}

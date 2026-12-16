@@ -137,6 +137,7 @@ func (a *app) captureArtifact(bot *Bot, t *Task, result string) {
 		if art := a.findArtifact(t.ArtifactID); art != nil {
 			a.addArtifactVersion(art, result, "由 "+bot.ID+" 交接處理", bot.ID, t.ID)
 			t.Artifacts = appendUnique(t.Artifacts, art.ID)
+			t.OutputKind, t.OutputReason = "artifact", "交接成果的新版本。"
 			return
 		}
 	}
@@ -145,8 +146,29 @@ func (a *app) captureArtifact(bot *Bot, t *Task, result string) {
 			return // already captured (retry/resume)
 		}
 	}
-	art := a.createArtifact(artifactTitle(t.Objective), "", result, bot.ID, t.ID, t.ProjectID, t.ProjectName, "任務完成自動保存")
-	t.Artifacts = appendUnique(t.Artifacts, art.ID)
+	if t.SpaceID != "" {
+		return
+	}
+	dec := decideOutput(t.Objective, result)
+	t.OutputKind, t.OutputReason = dec.Kind, dec.Reason
+	switch dec.Kind {
+	case "space":
+		m, problems := a.createSpaceFromPrompt(t.Objective, bot.ID)
+		if len(problems) == 0 {
+			t.SpaceID = m.ID
+		} else {
+			// Space creation failed: fall back to artifact, say so.
+			art := a.createArtifact(artifactTitle(t.Objective), "", dec.Content, bot.ID, t.ID, t.ProjectID, t.ProjectName, "空間建立失敗，改存成果")
+			t.Artifacts = appendUnique(t.Artifacts, art.ID)
+			t.OutputKind = "artifact"
+			t.OutputReason = "原本想做成空間但建立失敗（" + problems[0] + "），先存成成果。"
+		}
+	case "artifact":
+		art := a.createArtifact(artifactTitle(t.Objective), "", dec.Content, bot.ID, t.ID, t.ProjectID, t.ProjectName, "交付物自動保存")
+		t.Artifacts = appendUnique(t.Artifacts, art.ID)
+	case "chat":
+		// Conversational reply: stays in conversation history only.
+	}
 }
 
 func appendUnique(in []string, v string) []string {

@@ -907,6 +907,44 @@ func (ws *webServer) spaceAPI(w http.ResponseWriter, r *http.Request, path strin
 			"message": "🪟 成果已變成空間「" + m.Label + "」"})
 		return
 	}
+	if strings.HasPrefix(path, "spaces/") && strings.HasSuffix(path, "/to-artifact") && r.Method == "POST" {
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "spaces/"), "/to-artifact")
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		m, _, data, problems := loadSpace(a.store.Home, id)
+		if len(problems) > 0 {
+			writeJSON(w, 404, map[string]any{"error": strings.Join(problems, "；")})
+			return
+		}
+		var b strings.Builder
+		b.WriteString("# " + m.Label + "（空間快照）\n\n")
+		for _, tbl := range m.Tables {
+			b.WriteString("## " + tbl.Label + "\n\n")
+			rows := data.Tables[tbl.Name]
+			if len(rows) == 0 {
+				b.WriteString("（尚無資料）\n\n")
+				continue
+			}
+			b.WriteString("| " + strings.Join(tbl.Columns, " | ") + " |\n|")
+			for range tbl.Columns {
+				b.WriteString("---|")
+			}
+			b.WriteString("\n")
+			for _, row := range rows {
+				cells := []string{}
+				for _, c := range tbl.Columns {
+					cells = append(cells, fmt.Sprintf("%v", row[c]))
+				}
+				b.WriteString("| " + strings.Join(cells, " | ") + " |\n")
+			}
+			b.WriteString("\n")
+		}
+		art := a.createArtifact(m.Label+" 快照", "report", b.String(), m.AuthorBot, "", "", "", "由空間匯出快照")
+		a.store.Save()
+		writeJSON(w, 200, map[string]any{"ok": true, "artifact_id": art.ID,
+			"message": "📦 已把空間目前資料存成成果快照（靜態檔案，可下載）"})
+		return
+	}
 	if len(parts) < 2 || !layoutNameRe.MatchString(parts[1]) {
 		writeJSON(w, 400, map[string]any{"error": "space id 不合法"})
 		return

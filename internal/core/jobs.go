@@ -324,7 +324,20 @@ func (a *app) launchJob(bot *Bot, t *Task, objective, groupID, label string, opt
 		ProjectID: t.ProjectID, ProjectName: t.ProjectName,
 		StartedAt: now, UpdatedAt: now, LastProgress: "🤔 思考中…",
 	}
+	if opts.conversationID != "" {
+		job.ConversationID = opts.conversationID
+	} else if opts.source == "web" {
+		job.ConversationID = a.activeConversationLocked(bot.ID, groupID).ID
+	}
 	a.store.State.Jobs = append(a.store.State.Jobs, job)
+	if job.ConversationID != "" {
+		if conv := a.findConversationLocked(job.ConversationID); conv != nil {
+			conv.BotID, conv.GroupID = bot.ID, groupID
+			conv.Draft = ""
+			a.appendChatLocked(conv, "user", "", job.ID, firstNonEmpty(opts.displayText, objective), "")
+			a.syncJobChatLocked(job)
+		}
+	}
 	// keep state bounded: drop oldest finished jobs beyond 100
 	if len(a.store.State.Jobs) > 100 {
 		kept := a.store.State.Jobs[:0]
@@ -415,6 +428,7 @@ func (a *app) runJob(rt *jobRuntime, bot *Bot, t *Task, opts execOptions) {
 	if t.Result != "" && rt.job.PartialText == "" {
 		rt.job.PartialText = t.Result
 	}
+	a.syncJobChatLocked(rt.job)
 	status, errText, lastProgress := rt.job.Status, rt.job.Error, rt.job.LastProgress
 	suggestions := followUpSuggestions(rt.job.Objective, firstNonEmpty(t.Result, rt.job.PartialText), status)
 	a.store.Save()
@@ -579,7 +593,7 @@ func (a *app) jobAction(jobID, action, botID, text string) (*Job, error) {
 		if rt != nil && job.Status == "running" {
 			rt.control.Cancel()
 		}
-		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true}
+		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true, conversationID: job.ConversationID, displayText: objective}
 		if job.Model != "" {
 			opts.modelOverride = job.Model
 			opts.route = ""
@@ -598,7 +612,7 @@ func (a *app) jobAction(jobID, action, botID, text string) (*Job, error) {
 		if err != nil {
 			return nil, err
 		}
-		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true}
+		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true, conversationID: job.ConversationID, displayText: job.Objective}
 		if action == "cheap" {
 			cheap := a.cheapModelRef()
 			if cheap == "" {
@@ -809,6 +823,9 @@ func (a *app) resolveAskTarget(path string, req askRequest) (bot *Bot, groupID, 
 		return bot, "", "統籌 Chief of Staff", err
 	}
 	rule := routeAsk(req.Text)
+	if !botEnabled(a.store.State, rule.bot) {
+		rule = routeRule{bot: "assistant", labelZh: "通用助理", labelEn: "Assistant"}
+	}
 	bot, err = FindBot(a.store.Home, rule.bot)
 	if err != nil && rule.bot == "assistant" {
 		bot, err = a.ensureAssistantBot()
@@ -819,9 +836,18 @@ func (a *app) resolveAskTarget(path string, req askRequest) (bot *Bot, groupID, 
 func (a *app) jobView(j *Job) map[string]any {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	var outKind, outReason, spaceID, artifactID string
+	for _, t := range a.store.State.Tasks {
+		if t.ID == j.TaskID {
+			outKind, outReason, spaceID = t.OutputKind, t.OutputReason, t.SpaceID
+			if len(t.Artifacts) > 0 {
+				artifactID = t.Artifacts[len(t.Artifacts)-1]
+			}
+		}
+	}
 	return map[string]any{
 		"id": j.ID, "task_id": j.TaskID, "bot": j.BotID, "bot_id": j.BotID, "group": j.GroupID,
-		"label": j.Label, "objective": j.Objective, "status": j.Status,
+		"label": j.Label, "objective": j.Objective, "status": j.Status, "conversation_id": j.ConversationID,
 		"partial_text": j.PartialText, "last_progress": j.LastProgress,
 		"stuck_level": j.StuckLevel, "parent_job_id": j.ParentJobID,
 		"model": j.Model, "project_id": j.ProjectID, "project_name": j.ProjectName, "error": j.Error, "mentions": j.Mentions,
@@ -829,6 +855,7 @@ func (a *app) jobView(j *Job) map[string]any {
 		"started_at": j.StartedAt, "updated_at": j.UpdatedAt, "finished_at": j.FinishedAt,
 		"elapsed_seconds":       int(time.Since(j.StartedAt).Seconds()),
 		"follow_up_suggestions": followUpSuggestions(j.Objective, j.PartialText, j.Status),
+		"output_kind": outKind, "output_reason": outReason, "space_id": spaceID, "artifact_id": artifactID,
 		"actions":               jobActionsFor(j.Status),
 	}
 }
@@ -909,7 +936,7 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
 			return
 		}
-		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true}
+		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true, conversationID: req.ConversationID, displayText: req.Text}
 		if a.currentProject() == nil {
 			if cwd, cerr := os.Getwd(); cerr == nil && looksCodeChanging(req.Text) {
 				if top, _, verr := ValidateRepo(cwd); verr == nil {

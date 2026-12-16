@@ -258,6 +258,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 type askRequest struct {
+	ConversationID string   `json:"conversation_id"`
 	Text        string   `json:"text"`
 	Bot         string   `json:"bot"`
 	Group       string   `json:"group"`
@@ -315,6 +316,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		a.refreshExternal()
 	}
 	// Async jobs + SSE manage their own locking (never hold a.mu while streaming).
+	if path == "conversations" || strings.HasPrefix(path, "conversations/") {
+		ws.conversationsAPI(w, r, path)
+		return
+	}
 	if path == "jobs" || strings.HasPrefix(path, "jobs/") {
 		ws.jobsAPI(w, r, path)
 		return
@@ -417,14 +422,33 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "bots" && r.Method == "GET":
 		bots, _ := LoadBots(a.store.Home)
+		if r.URL.Query().Get("all") != "1" {
+			bots = a.enabledBots(bots)
+		}
 		type row struct {
 			ID, Name, Role, Description, Emoji, Color, Tone, Trust string
+			Enabled bool
 		}
 		var rows []row
 		for _, b := range bots {
-			rows = append(rows, row{b.ID, b.Name, b.Role, b.Description, botEmojiFor(b), botColorFor(b), b.Tone, a.trustLevel(b.ID)})
+			rows = append(rows, row{b.ID, b.Name, b.Role, b.Description, botEmojiFor(b), botColorFor(b), b.Tone, a.trustLevel(b.ID), botEnabled(a.store.State, b.ID)})
 		}
 		writeJSON(w, 200, rows)
+	case strings.HasPrefix(path, "bots/") && strings.HasSuffix(path, "/enabled") && r.Method == "POST":
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "bots/"), "/enabled")
+		var body struct {
+			Enabled bool `json:"enabled"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+		if a.store.State.EnabledBots == nil {
+			a.store.State.EnabledBots = map[string]bool{}
+			for k := range defaultEnabledBots {
+				a.store.State.EnabledBots[k] = true
+			}
+		}
+		a.store.State.EnabledBots[id] = body.Enabled
+		a.store.Save()
+		writeJSON(w, 200, map[string]any{"ok": true, "id": id, "enabled": body.Enabled})
 	case path == "groups" && r.Method == "GET":
 		groups, _ := LoadGroups(a.store.Home)
 		writeJSON(w, 200, groups)

@@ -221,6 +221,10 @@ func TestOfficeDeskOrderPersistAndCardData(t *testing.T) {
 	ws := &webServer{app: a, token: testWebToken}
 	h := ws.handler()
 	bots, _ := LoadBots(a.store.Home)
+	a.store.State.EnabledBots = map[string]bool{}
+	for _, b := range bots {
+		a.store.State.EnabledBots[b.ID] = true
+	}
 	if len(bots) < 3 {
 		t.Fatalf("bots=%d", len(bots))
 	}

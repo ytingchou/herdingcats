@@ -559,6 +559,8 @@ type execOptions struct {
 	temporary         bool // 暫時對話: no memory/session write
 	goalID            string
 	artifactID        string // result becomes a new version of this artifact
+	conversationID    string // persistent chat thread (conversation.go)
+	displayText       string // user bubble text (defaults to objective)
 }
 
 // runRuntime executes one Bot objective via Pi RPC (cwd = worktree when set)

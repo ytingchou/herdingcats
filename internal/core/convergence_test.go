@@ -130,23 +130,23 @@ func TestLegacyRemovedStatePreserved(t *testing.T) {
 
 func TestConvergedNavWiring(t *testing.T) {
 	html := webHTML
+	// Minimal nav (v0.19): assistant/weekly/artifacts/spaces/needs-you/settings
+	// visible; everything else retained but hidden.
 	for _, want := range []string{
-		"每天用", "advNav", "進階", "協作", "成果與技能", "自動化與管理",
+		"tab-assistant", "tab-weekly-main", "tab-artifacts-main", "tab-spaces-main",
+		"tab-inbox", "tab-settings-main", "advNav",
 		"⚡ 自動化：觸發器、排程、巡邏、今日建議",
 		"Gallery 外觀商店", "存成技能",
 		"LiteLLM 週預算（已併入成本中心）", "評測分頁", "Context 分頁",
 	} {
 		if !strings.Contains(html, want) {
-			t.Fatalf("web UI missing converged entry: %s", want)
+			t.Fatalf("web UI missing minimal entry: %s", want)
 		}
 	}
-	// First layer order: home, chat, inbox, spaces, gallery before advanced.
-	first := strings.Index(html, "每天用")
-	adv := strings.Index(html, `id="advNav"`)
-	for _, id := range []string{"tab-home", "tab-chat", "tab-inbox", "tab-spaces", "tab-gallery"} {
+	for _, id := range []string{"tab-home", "tab-gallery", "tab-team", "tab-meetings"} {
 		i := strings.Index(html, `id="`+id+`"`)
-		if i < first || i > adv {
-			t.Fatalf("%s must be in first layer", id)
+		if i < 0 || !strings.Contains(html[i:i+120], "display:none") {
+			t.Fatalf("%s must be hidden in minimal nav", id)
 		}
 	}
 	if strings.Contains(html, `\\`) {

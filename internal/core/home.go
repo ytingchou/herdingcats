@@ -379,7 +379,9 @@ func (a *app) buildHome() *HomeData {
 				hb.HelperForName = pb.Name
 			}
 		}
-		h.Bots = append(h.Bots, hb)
+		if botEnabled(a.store.State, b.ID) {
+			h.Bots = append(h.Bots, hb)
+		}
 	}
 
 	// Office mod: a live autonomous meeting sits at the meeting table

@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.18.0"
+const Version = "0.19.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -74,6 +74,9 @@ type Task struct {
 	Result          string         `json:"result,omitempty"`
 	Error           string         `json:"error,omitempty"`
 	Artifacts       []string       `json:"artifacts,omitempty"`
+	OutputKind      string         `json:"output_kind,omitempty"` // artifact|space|chat (deliverable.go)
+	OutputReason    string         `json:"output_reason,omitempty"`
+	SpaceID         string         `json:"space_id,omitempty"`
 	Usage           *Usage         `json:"usage,omitempty"`
 	Source          string         `json:"source,omitempty"` // run|delegate|mention|review|inbox|schedule|group|trigger|web|ask (legacy: race|interrupt)
 	ProjectID       string         `json:"project_id,omitempty"`
@@ -276,6 +279,9 @@ type State struct {
 	Daily                  *DailyState                  `json:"daily,omitempty"`             // morning/offwork/night queue (daily.go)
 	Onboarding             *OnboardingState             `json:"onboarding,omitempty"`        // demo first result + role pack (onboarding.go)
 	Friction               *FrictionState               `json:"friction,omitempty"`          // hotkey/wall/weekly (friction.go)
+	EnabledBots            map[string]bool              `json:"enabled_bots,omitempty"` // nil=default minimal 3 bots
+	Conversations          []*Conversation              `json:"conversations,omitempty"` // persistent chat threads (conversation.go)
+	ChatMessages           []*ChatMessage               `json:"chat_messages,omitempty"`
 	Tombstones             []*Tombstone                 `json:"tombstones,omitempty"`        // explicit entity deletions for cross-process merge (store.go)
 }
 
@@ -592,6 +598,7 @@ type Job struct {
 	LastProgress string     `json:"last_progress,omitempty"`
 	StuckLevel   string     `json:"stuck_level,omitempty"` // idle|long-tool|long-total
 	ParentJobID  string     `json:"parent_job_id,omitempty"`
+	ConversationID string   `json:"conversation_id,omitempty"`
 	ProjectID    string     `json:"project_id,omitempty"`
 	ProjectName  string     `json:"project_name,omitempty"`
 	Model        string     `json:"model,omitempty"`
