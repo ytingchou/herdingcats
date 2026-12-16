@@ -6,13 +6,13 @@ function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':t
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function safeColor(c,fb){return /^#[0-9a-fA-F]{6}$/.test(String(c||''))?String(c):(fb||'#ffe3cc')}
 function jsa(s){return esc(JSON.stringify(String(s==null?'':s)))}
-function show(v){['home','morning','offwork','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
+function show(v){['home','morning','offwork','weekly','wall','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
  var mounted=(typeof layoutState!=='undefined'&&!layoutState.legacy&&
   Object.keys(layoutBlockViews).some(function(b){return layoutBlockViews[b]===x&&layoutState.blocks[b]}));
  document.getElementById('view-'+x).style.display=(x===v||mounted?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
  if(typeof layoutShowHook==='function')layoutShowHook(v);
- if(v==='home')loadHome(); if(v==='morning')loadMorning(); if(v==='offwork')loadOffwork(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='spaces')loadSpaces(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='morning')loadMorning(); if(v==='offwork')loadOffwork(); if(v==='weekly')loadWeekly(); if(v==='wall')loadWall(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='spaces')loadSpaces(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 var healthPending=false,homePending=false;
 var needsCount=0;
@@ -29,7 +29,7 @@ function loadHealth(){if(healthPending)return;healthPending=true;api('health').t
  else{el.className='';el.textContent='✅ 一切正常，Bot 團隊待命中（'+h.bots+' 位）'}}).catch(function(){}).then(function(){healthPending=false})}
 function loadBots(){api('bots').then(function(bots){botsCache=bots;
  document.getElementById('bots').innerHTML=bots.map(function(b){
-  return '<div class="card">'+avatarHTML(b.Emoji,b.Color,56)+'<div class="name">'+esc(b.Name)+(b.Tone?' <small>· '+esc(b.Tone)+'</small>':'')+'</div><div class="job">'+esc(b.Description||b.Role)+'</div>'+
+  return '<div class="card" data-drop-bot="'+esc(b.ID)+'" data-drop-name="'+esc(b.Name)+'" title="把檔案拖到這位 Bot 身上派工">'+avatarHTML(b.Emoji,b.Color,56)+'<div class="name">'+esc(b.Name)+(b.Tone?' <small>· '+esc(b.Tone)+'</small>':'')+'</div><div class="job">'+esc(b.Description||b.Role)+'</div>'+
   '<div class="row"><button onclick="openChat('+jsa(b.ID)+','+jsa(b.Name)+')">💬 聊聊</button>'+
   '<button class="secondary" onclick="shareBots(['+jsa(b.ID)+'],\'\')">📤 分享</button>'+
   '<button class="secondary" onclick="openBotGrowth('+jsa(b.ID)+')">🧠 個性與記憶</button>'+
@@ -850,7 +850,7 @@ function loadHome(){if(homePending)return;homePending=true;api('home').then(func
  document.getElementById('recentDone').innerHTML=(h.recent_done&&h.recent_done.length)?h.recent_done.map(homeCard).join(''):'<div class="hint">還沒有完成的任務，第一件完成後會出現在這裡。</div>';
  document.getElementById('rosterStrip').innerHTML=(h.bots||[]).map(function(b){
   var dot=b.state==='busy'?'🟠 忙碌中':(b.state==='needs-you'?'🔴 需要你':'🟢 閒置');
-  return '<button class="roster" onclick="openChat('+jsa(b.id)+','+jsa(b.name)+')" title="'+esc(b.detail||'')+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
+  return '<button class="roster" data-drop-bot="'+esc(b.id)+'" data-drop-name="'+esc(b.name)+'" title="把檔案拖到這位 Bot 身上派工" onclick="openChat('+jsa(b.id)+','+jsa(b.name)+')" title="'+esc(b.detail||'')+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
  setNeedsBadge(h.counts.needs_you);
  renderOffice(h);
 }).catch(function(){}).then(function(){homePending=false})}
@@ -1229,7 +1229,7 @@ function saveCost(apply){
 function downloadCSV(){window.location='/api/cost/csv?token='+encodeURIComponent(token)}
 
 /* ===== UI redesign layer: theme, palette, inspector, shortcuts ===== */
-var viewTitles={home:'🏠 首頁',morning:'🌅 晨報',offwork:'🌙 下班交接',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 自動化',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',spaces:'🪟 空間',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
+var viewTitles={home:'🏠 首頁',morning:'🌅 晨報',offwork:'🌙 下班交接',weekly:'🏆 Bot 週報',wall:'🧱 私有分享牆',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 自動化',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',spaces:'🪟 空間',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
 var currentView='home';
 var _show=show;
 show=function(v){currentView=v;_show(v);
@@ -1237,7 +1237,7 @@ show=function(v){currentView=v;_show(v);
  if(adv&&['team','meetings','goals','artifacts','skills','triggers','projects','tasks','cost','settings'].indexOf(v)>=0)adv.open=true;
  var t=document.getElementById('viewTitle');if(t)t.textContent=viewTitles[v]||v;
  document.title=(needsCount>0?'('+needsCount+') ':'')+(viewTitles[v]||v)+' · HerdingCats';
- ['home','morning','offwork','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
+ ['home','morning','offwork','weekly','wall','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
   var b=document.getElementById('tab-'+x);if(b)b.setAttribute('aria-current',x===v?'page':'false')});
  closeSidebar();
  var m=document.getElementById('main');if(m)m.scrollTop=0};
@@ -2903,3 +2903,84 @@ function artifactRevise(id){var ins=prompt('請 Bot 怎麼改？例如：把結�
  var bot=(currentArtifact&&currentArtifact.bot_id)||'code-reviewer';
  api('artifacts/handoff',{method:'POST',body:JSON.stringify({id:id,bot:bot,instruction:ins})}).then(function(r){
   if(r.error){toast('❌ '+r.error);return}toast('✅ '+r.message);show('chat');followJob(r.job,'')})}
+
+// ---- v0.17 friction: quick dispatch / drag-drop / friendly errors / weekly / wall ----
+function openQuick(){document.getElementById('quickModal').style.display='block';
+ api('friction/hotkey').then(function(h){document.getElementById('hotkeyHint').textContent='全域熱鍵 '+(h.combo||'')+(h.on?'（啟用）':'（未啟用）')+'：'+(h.instructions||'')}).catch(function(){});
+ setTimeout(function(){document.getElementById('quickText').focus()},50)}
+function closeQuick(){document.getElementById('quickModal').style.display='none'}
+function quickSend(){var v=document.getElementById('quickText').value.trim();if(!v)return;
+ api('daily/dispatch',{method:'POST',body:JSON.stringify({objective:v})}).then(function(r){
+  document.getElementById('quickMsg').textContent=r.message||r.error||'';
+  if(!r.error){document.getElementById('quickText').value='';setTimeout(closeQuick,700);loadHome()}})}
+document.addEventListener('keydown',function(e){
+ if(e.ctrlKey&&e.shiftKey&&(e.key==='D'||e.key==='d')){e.preventDefault();openQuick()}
+ if(e.key==='Escape'){closeQuick();closeDrop()}
+ if(e.key==='Enter'&&document.activeElement&&document.activeElement.id==='quickText'&&!e.isComposing)quickSend()});
+var dropState=null;
+function closeDrop(){var m=document.getElementById('dropModal');if(m)m.style.display='none';dropState=null}
+document.addEventListener('dragover',function(e){var t=e.target.closest?e.target.closest('[data-drop-bot]'):null;
+ if(t){e.preventDefault();t.style.outline='3px dashed #c2511f'}});
+document.addEventListener('dragleave',function(e){var t=e.target.closest?e.target.closest('[data-drop-bot]'):null;
+ if(t)t.style.outline=''});
+document.addEventListener('drop',function(e){var t=e.target.closest?e.target.closest('[data-drop-bot]'):null;
+ if(!t||!e.dataTransfer||!e.dataTransfer.files.length)return;
+ e.preventDefault();t.style.outline='';
+ var files=Array.prototype.slice.call(e.dataTransfer.files);
+ dropState={bot:t.getAttribute('data-drop-bot'),name:t.getAttribute('data-drop-name'),files:files,paths:[]};
+ document.getElementById('dropTitle').textContent='📎 把檔案派給 '+dropState.name+'？';
+ document.getElementById('dropFiles').innerHTML=files.map(function(f){return '• '+esc(f.name)+'（'+Math.round(f.size/1024)+' KB）'}).join('<br>');
+ document.getElementById('dropMsg').textContent='確認後才上傳＋派工，不會直接執行。';
+ document.getElementById('dropModal').style.display='block'});
+function dropConfirm(){if(!dropState)return;var st=dropState;
+ document.getElementById('dropMsg').textContent='上傳中…';
+ var chain=Promise.resolve([]);
+ st.files.forEach(function(f){chain=chain.then(function(paths){
+  var fd=new FormData();fd.append('file',f);
+  return fetch('/api/upload',{method:'POST',headers:{'X-HC-Token':token},body:fd})
+   .then(function(r){return r.json()}).then(function(r){
+    if(r.error)throw new Error(r.error);paths.push(r.path);return paths})})});
+ chain.then(function(paths){
+  return api('friction/drop',{method:'POST',body:JSON.stringify({bot:st.bot,
+   objective:document.getElementById('dropObjective').value,attachments:paths})})})
+ .then(function(r){document.getElementById('dropMsg').textContent=r.message||r.error||'';
+  if(!r.error)setTimeout(function(){closeDrop();loadHome()},800)})
+ .catch(function(err){showFriendlyError(String(err&&err.message||err))})}
+var errFixCode='';
+function showFriendlyError(raw){api('friction/translate',{method:'POST',body:JSON.stringify({error:String(raw||'')})})
+ .then(function(f){document.getElementById('errTitle').textContent='⚠️ '+f.title;
+  document.getElementById('errExplain').textContent=f.explain;
+  document.getElementById('errRaw').textContent=f.raw||raw;
+  errFixCode=f.fix;document.getElementById('errFixBtn').textContent='🔧 '+f.fix_text;
+  document.getElementById('errMsg').textContent='';
+  document.getElementById('errModal').style.display='block'})
+ .catch(function(){toast('❌ '+raw)})}
+function errFix(){api('friction/fix',{method:'POST',body:JSON.stringify({fix:errFixCode})}).then(function(r){
+ document.getElementById('errMsg').textContent=r.message||r.error||'';
+ var go={setup:'settings','retry-setup':'settings','mcp-settings':'settings',cost:'cost','needs-you':'inbox'}[errFixCode];
+ if(go&&!r.error)setTimeout(function(){document.getElementById('errModal').style.display='none';show(go)},600)})}
+function loadWeekly(){api('friction/weekly').then(function(r){
+ var h='<div class="item"><b>'+esc(r.week)+'</b>（'+esc(r.from)+' ~ '+esc(r.to)+'）<br>'+
+ (r.highlights||[]).map(function(x){return esc(x)}).join('<br>')+
+ '<div class="hint">'+esc(r.assumption)+'</div></div><div class="cards">';
+ h+=(r.bots||[]).map(function(b){return '<div class="card"><div class="name">'+esc(b.emoji)+' '+esc(b.name)+'</div>'+
+  '<div class="job">✅ 完成 '+b.tasks_done+' · ❌ 失敗 '+b.tasks_failed+'<br>🎓 新技能 '+
+  esc((b.new_skills||[]).join('、')||'—')+' · 🧠 新記憶 '+b.new_memories+
+  '<br>⏱️ 估省約 '+b.est_saved_min+' 分鐘</div></div>'}).join('');
+ document.getElementById('weeklyBody').innerHTML=h+'</div>'})}
+function loadWall(){api('friction/wall').then(function(rows){
+ document.getElementById('wallList').innerHTML=(rows&&rows.length)?rows.map(function(e){
+  var stars='';for(var i=1;i<=5;i++)stars+='<button class="secondary" onclick="wallRate('+jsa(e.id)+','+i+')" aria-label="評 '+i+' 分">'+(i<=e.rating?'⭐':'☆')+'</button>';
+  return '<div class="card"><div class="name">🧱 '+esc(e.title)+'</div><div class="job">'+esc(e.kind)+
+   (e.author?' · by '+esc(e.author):'')+' · 匯入 '+e.imports+' 次<br>'+esc(e.description||'')+
+   (e.source?'<br><small>'+esc(e.source)+'</small>':'')+'</div>'+
+   '<div class="row"><button class="green" onclick="wallImport('+jsa(e.id)+')">⬇️ 匯入</button>'+stars+'</div></div>'}).join('')
+  :'<div class="hint">分享牆還空著——貼上第一個同事的 pack 吧。</div>'})}
+function wallAdd(){api('friction/wall',{method:'POST',body:JSON.stringify({
+ title:document.getElementById('wallTitle').value,author:document.getElementById('wallAuthor').value,
+ source:document.getElementById('wallSource').value,pack:document.getElementById('wallPack').value,kind:'bot'})})
+ .then(function(r){document.getElementById('wallMsg').textContent=r.error||'✅ 已貼上分享牆';loadWall()})}
+function wallImport(id){if(!confirm('匯入這個 pack？會先審查，信任等級重置為 supervised。'))return;
+ api('friction/wall/import',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){
+  if(r.error){showFriendlyError(r.error);return}toast(r.message||'✅ 已匯入');loadWall();loadBots()})}
+function wallRate(id,n){api('friction/wall/rate',{method:'POST',body:JSON.stringify({id:id,rating:n})}).then(loadWall)}

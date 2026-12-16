@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.16.0"
+const Version = "0.17.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -272,6 +272,7 @@ type State struct {
 	GalleryInstalled       map[string]string            `json:"gallery_installed,omitempty"` // "kind:name" -> source (gallery|private|local)
 	Daily                  *DailyState                  `json:"daily,omitempty"`             // morning/offwork/night queue (daily.go)
 	Onboarding             *OnboardingState             `json:"onboarding,omitempty"`        // demo first result + role pack (onboarding.go)
+	Friction               *FrictionState               `json:"friction,omitempty"` // hotkey/wall/weekly (friction.go)
 	Tombstones             []*Tombstone                 `json:"tombstones,omitempty"`        // explicit entity deletions for cross-process merge (store.go)
 }
 

@@ -113,6 +113,10 @@ Bots:
   bot feedback <bot> <task> up|down ["糾正"]  回饋讓 Bot 學起來
   morning                                     🌅 晨報：昨日/夜間成果、需要你、排程結果、今日建議一頁看完
   offwork start|add "<任務>" [--bot X]|status|end  🌙 下班交接：夜間佇列，Bot 繼續跑（電腦需開著）
+  quick ["一句話"]                              ⚡ 快速派工（全域熱鍵/桌面快速鍵指向這個指令）
+  hotkey [show|set ctrl+shift+h|off]         ⌨️ 全域熱鍵設定（Windows 自動註冊；Linux/macOS 照說明綁）
+  weekly                                      🏆 Bot 成長週報（學會什麼/用了幾次/估省時間）
+  wall [list|add|import <id>|rate <id> 1-5]   🧱 私有分享牆（同事 Bot/技能/空間，評分只存本機）
   tray                                        🐱 小工具狀態（需要你件數/快速派工視窗）
   autostart on|off|status                     開機自動啟動 HerdingCats
   look | briefing                             今日建議（主動巡視，只看不動）
@@ -323,6 +327,14 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return usageErr("%s", hint)
 	}
 	switch cmd {
+	case "quick":
+		return a.cmdQuick(args)
+	case "hotkey":
+		return a.cmdHotkey(args)
+	case "weekly":
+		return a.cmdWeekly(args)
+	case "wall":
+		return a.cmdWall(args)
 	case "morning":
 		return a.cmdMorning(args)
 	case "offwork":

@@ -127,10 +127,17 @@ func (a *app) cmdOpen(args []string) error {
 	serverInfo := filepath.Join(a.store.Home, "server.json")
 	os.MkdirAll(a.store.Home, 0o700)
 	os.WriteFile(serverInfo, []byte(fmt.Sprintf(
-		`{"pid":%d,"port":%d,"version":%q,"started_at":%q}`,
-		os.Getpid(), actualPort, Version, time.Now().Format(time.RFC3339))), 0o600)
+		`{"pid":%d,"port":%d,"version":%q,"started_at":%q,"token":%q}`,
+		os.Getpid(), actualPort, Version, time.Now().Format(time.RFC3339), token)), 0o600)
 	defer os.Remove(serverInfo)
 	ws := &webServer{app: a, token: token}
+	a.mu.Lock()
+	fr := a.ensureFriction()
+	hotkeyOn, hotkeyCombo := fr.HotkeyOn, fr.Hotkey
+	a.mu.Unlock()
+	if hotkeyOn {
+		a.printf("%s", a.startGlobalHotkey(hotkeyCombo, fmt.Sprintf("http://%s:%d/widget?token=%s", displayHost, actualPort, token)))
+	}
 	srv := &http.Server{Handler: ws.handler(), ReadHeaderTimeout: 10 * time.Second}
 	a.printf("🐱 HerdingCats 網頁介面已準備好：")
 	a.printf("   👉 %s", url)
@@ -276,6 +283,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	a := ws.app
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
+	if strings.HasPrefix(path, "friction/") {
+		ws.frictionAPI(w, r, path)
+		return
+	}
 	if strings.HasPrefix(path, "daily/") {
 		ws.dailyAPI(w, r, path)
 		return

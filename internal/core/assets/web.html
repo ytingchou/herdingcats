@@ -34,6 +34,8 @@
 </div>
 <div class="navLabel">成果與技能</div><div class="tabs">
 <button aria-label="導覽" id="tab-artifacts" onclick="show('artifacts')">📦 成果庫</button>
+<button aria-label="導覽" id="tab-weekly" onclick="show('weekly')">🏆 Bot 週報</button>
+<button aria-label="導覽" id="tab-wall" onclick="show('wall')">🧱 私有分享牆</button>
 <button aria-label="導覽" id="tab-skills" onclick="show('skills')">🎓 技能工坊</button>
 </div>
 <div class="navLabel">自動化與管理</div><div class="tabs">
@@ -381,6 +383,18 @@
 <div id="spaceList" class="galGrid"><div class="item">載入中…</div></div>
 <div id="spaceStage"></div>
 </section>
+<section id="view-weekly" style="display:none"><h2>🏆 Bot 成長週報</h2>
+<div class="hint">你的 Bot 團隊這週學會什麼、用了幾次、估計省下多少時間。省時是保守估算（完成任務×15 分鐘），不是實測。</div>
+<div id="weeklyBody">載入中…</div></section>
+<section id="view-wall" style="display:none"><h2>🧱 私有分享牆</h2>
+<div class="hint">同事的 Bot／技能／空間 pack 貼在這裡，互相抄作業。只存在這台電腦＋你們的私有 GitLab/Azure，不會上傳外網；評分也只存本機。匯入前會先預覽，信任等級重置為 supervised。</div>
+<div class="item"><b>貼上同事分享的 pack</b>
+<input type="text" id="wallTitle" placeholder="標題：例如 阿明的 Jira 整理 Bot">
+<input type="text" id="wallAuthor" placeholder="作者（選填）">
+<input type="text" id="wallSource" placeholder="私有 GitLab/Azure 連結或檔案路徑（或下面貼分享碼）">
+<textarea id="wallPack" placeholder="或貼上分享碼 HC-BOT-1:… / pack JSON" rows="3" style="width:100%"></textarea>
+<button class="green" onclick="wallAdd()">🧱 貼上分享牆</button><span id="wallMsg" class="hint"></span></div>
+<div id="wallList" class="cards"></div></section>
 <section id="view-gallery" style="display:none">
 <h2>🛍️ Gallery：版面、mod、主題、空間（內建離線）</h2>
 <div class="hint">全部內建在程式裡，一鍵安裝不用連外網、不用 GitHub，公司 VM 離線也能用。原創受啟發作品，無第三方素材。mod 跑在沙箱裡：不能連網、不能讀檔、不能執行程式，只能透過你核准的權限橋存取資料。</div>
@@ -540,5 +554,25 @@
 <div id="snowLayer" aria-hidden="true"></div><div id="santaClimb" aria-hidden="true" title="聖誕老人爬牆中">🎅</div><div id="reindeerWall" aria-hidden="true" title="麋鹿巴著牆">🦌</div><div id="kpopLayer" aria-hidden="true"></div>
 <div id="toast"></div>
 <script>/*__HC_JS__*/</script>
+<div id="quickModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:99">
+<div class="card" style="max-width:520px;margin:12vh auto;padding:20px">
+<h3>⚡ 快速派工 <small class="hint">Ctrl+Shift+D · 全域熱鍵見設定</small></h3>
+<input type="text" id="quickText" placeholder="用中文打一句話，自動選 Bot" style="width:100%;padding:12px;font-size:16px">
+<div class="row" style="margin-top:12px"><button class="green" onclick="quickSend()">派工 ➤</button>
+<button class="secondary" onclick="closeQuick()">取消 (Esc)</button><span id="quickMsg" class="hint"></span></div>
+<div class="hint" id="hotkeyHint"></div></div></div>
+<div id="dropModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:99">
+<div class="card" style="max-width:520px;margin:12vh auto;padding:20px">
+<h3 id="dropTitle">📎 拖放派工預覽</h3><div id="dropFiles" class="hint"></div>
+<input type="text" id="dropObjective" placeholder="要 Bot 做什麼？（選填）" style="width:100%;padding:12px;margin-top:10px">
+<div class="row" style="margin-top:12px"><button class="green" onclick="dropConfirm()">確認派工</button>
+<button class="secondary" onclick="closeDrop()">取消</button><span id="dropMsg" class="hint"></span></div></div></div>
+<div id="errModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100">
+<div class="card" style="max-width:520px;margin:12vh auto;padding:20px">
+<h3 id="errTitle">發生了一個問題</h3><p id="errExplain"></p>
+<details><summary class="hint">原始訊息（給工程師看）</summary><pre id="errRaw" style="white-space:pre-wrap"></pre></details>
+<div class="row" style="margin-top:12px"><button class="green" id="errFixBtn" onclick="errFix()">一鍵修復</button>
+<button class="secondary" onclick="document.getElementById('errModal').style.display='none'">關閉</button>
+<span id="errMsg" class="hint"></span></div></div></div>
 </body>
 </html>
