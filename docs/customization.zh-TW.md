@@ -60,7 +60,7 @@ prompt 可以疊加、也可以接著改：「深海夜晚、辦公室場景」�
 
 - 💻 忙碌中：走回自己的座位打字，螢幕亮光＋工作內容泡泡
 - ☕ 閒置：在休息區/茶水間慢慢晃、喝咖啡
-- 🙋 需要你：站在座位旁舉手＋「需要你！」泡泡，點 Bot 直接聊
+- 🙋 需要你：站在座位旁舉手＋「需要你！」泡泡，螢幕閃 `APPROVE?`；點 Bot 開卡片可直接核准／拒絕／回答
 - 🗣️ 開會中：與會 Bot 走進會議室圍桌坐下，發言者有高亮圈＋
   即時發言泡泡；點會議室進會議室即時觀看，團隊協作則進任務板
 
@@ -87,3 +87,17 @@ Muse 暖紙、Grok 深黑、Orca 藍、herdr 終端綠…）；白天/夜晚依
 - `POST /api/theme/undo|reset|save{name}|export|import{pack}|onboarded`
 - 首頁資料 `GET /api/home` 含 `meeting`（開會中的 Bot id）與
   `meeting_goal`，辦公室場景據此渲染
+
+## 🧩 版面檔案（layouts）
+
+主畫面排版是 `~/.herdingcats/layouts/*.json` 窗格樹（row/column/stack/block），
+內建 classic／office-first／board／chat-focus／retro98，右上角「🧩 版面」
+選單或 `Ctrl+Shift+L` 切換，改檔存檔 hot-reload，寫壞自動退回經典不白畫面。
+辦公室閒置 Bot 會在休息區打瞌睡、喝咖啡、看書、閒聊；拖 Bot 到另一張桌子
+換座位（會存）；cafe/starship/cyberpunk/retro/holiday 場景各有房間名與裝飾
+（艦橋／Ready Room、霓虹招牌、CRT 掃描線、聖誕樹燈）。詳見
+[layouts.zh-TW.md](layouts.zh-TW.md)。
+
+![版面選單與 office-first 版面（示範資料）](screenshots/layout-switcher.svg)
+
+![辦公室 Bot 卡片：需要你可直接核准（示範資料）](screenshots/office-card.svg)

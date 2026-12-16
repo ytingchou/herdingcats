@@ -29,7 +29,7 @@ model ID。
 ## 資料位置
 
 `HERDINGCATS_HOME`（預設 `~/.herdingcats`）：`bots/`、`groups/`、`config.yaml`、
-`state.json`（含 `.bak`）、`audit.jsonl`、`memory/`、`registries/`。
+`state.json`（含 `.bak`）、`audit.jsonl`、`memory/`。
 備份就是複製整個資料夾。
 
 下一步：[建立你的第一個 Bot](create-your-first-bot.zh-TW.md)

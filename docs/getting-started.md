@@ -33,12 +33,11 @@ hardcode model IDs.
 ## Where things live
 
 `HERDINGCATS_HOME` (default `~/.herdingcats`): `bots/`, `groups/`, `config.yaml`,
-`state.json` (+`.bak`), `audit.jsonl`, `memory/`, `registries/`,
-`herdingcats.lock`. Back up by copying the folder; restore by copying back.
+`state.json` (+`.bak`), `audit.jsonl`, `memory/`. Back up by copying the folder; restore by copying back.
 
 ## Next steps
 
 - [Create your first Bot](create-your-first-bot.md)
 - [Bot groups](bot-groups.md) and [delegation](bot-communication.md)
 - [Share Bots via Git](share-your-bot.md)
-- [SSH hosts](ssh-hosts.md), [automation](automation.md)
+- [Automation](automation.md), [Jira triggers](jira-data-center.md)

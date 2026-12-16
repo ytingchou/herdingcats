@@ -30,7 +30,7 @@
 - 目標 Goal：驗收條件逐項用證據報告；成果庫版本化可回復；成本中心週額度與用量（不編造金額）
 - 信任階梯 trust：supervised 要核准、trusted 可自動、propose-only 只提案；不是 sandbox
 - 快捷鍵：⌘/Ctrl+K 命令面板、? 說明、Esc 關面板、g+h/c/i/t 跳頁
-- 更新：公司 sync 新版 tag（如 v0.6.0）後重新雙擊開啟；資料在 ~/.herdingcats，不會被覆蓋
+- 更新：公司 sync 新版 tag（如 v0.9.0）後重新雙擊開啟；資料在 ~/.herdingcats，不會被覆蓋
 - 健康檢查：側邊欄底部狀態、/api/health；卡頓時先確認沒有 Bot 正在長時間執行
 
 ## 回答方式

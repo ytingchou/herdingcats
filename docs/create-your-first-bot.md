@@ -27,12 +27,11 @@ v0.1 generates the definition locally from templates and shows a preview;
 review SOUL.md before relying on it. (Pi-assisted generation is planned;
 see `.agent/STATUS.md`.)
 
-## D. Install from a Git registry
+## D. Import a shared Bot / private pack
 
 ```sh
-herdingcats registry add team ~/team-bots     # or git@… / https://… URL
-herdingcats registry search backend
-herdingcats bot install team/backend-engineer # preview shows skills/capabilities/permissions
+herdingcats bot import <file.herdingcats-bot.json|HC-BOT-1:...>  # preview diff first
+herdingcats gallery import <private-GitLab/Azure-pack>           # audited before install
 ```
 
 Validate any definition with `herdingcats bot validate <id|path>`. Definitions

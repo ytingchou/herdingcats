@@ -65,7 +65,7 @@ agent-name validation; fake-Herdr fixture tests.
   `providers.<id>` = `{name, baseUrl, apiKey (literal or "$ENV_VAR"
   interpolation), api: "openai-completions", authHeader,
   models: [{id, name}]}`.
-- LiteLLM exposes `GET /v1/models` (Bearer key) returning model ids, and
+- LiteLLM exposes `GET /v1/models` (auth header) returning model ids, and
   OpenAI-compatible `POST /v1/chat/completions`.
 - HerdingCats setup wizard merges `providers.litellm` into that file
   (preserving other providers/fields, timestamped backup, mode 0600);

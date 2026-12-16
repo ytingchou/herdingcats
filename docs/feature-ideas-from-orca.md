@@ -69,7 +69,7 @@ corporate-network friendly.
 - Approval modes per Bot/task (ask vs. full access) wired into the
   needs-you inbox; per-Bot token budgets and quota warnings.
 - More Bot templates as registry examples (security reviewer, DBA,
-  DevOps, tech writer) without changing the 12 built-ins.
+  DevOps, tech writer) without changing the 17 built-ins.
 - TUI themes and custom commands from the registry (Orca: Plugins,
   terminal-sized).
 - Cross-machine group rooms over SSH (Orca: Run Anywhere) — remote

@@ -1,6 +1,6 @@
-# HerdingCats v0.3.0 實機驗證 + 同事試用清單
+# HerdingCats v0.9.0 實機驗證 + 同事試用清單
 
-目的：一次驗掉 v0.3 的大未知——真實 Pi/herdr、Windows 雙擊 Web UI、
+目的：一次驗掉大未知——真實 Pi/herdr、Windows 雙擊 Web UI、
 中文輸入、同事不用終端機能不能自己完成第一個任務。
 全部用拋棄式 repo，不碰正式專案、不建 release。
 
@@ -13,7 +13,7 @@
 git clone https://github.com/ytingchou/herdingcats.git
 cd herdingcats
 .\install.ps1
-herdingcats version    # 應為 0.3.0
+herdingcats version    # 應為 0.9.0（與 internal/core/types.go 的 Version 一致）
 herdingcats doctor
 herdingcats pi doctor
 herdingcats herdr doctor
@@ -24,9 +24,9 @@ herdingcats herdr doctor
 ### A1. 真實 Pi 任務
 ```sh
 herdingcats run assistant "用一句話介紹你自己，不要用任何工具"
-herdingcats usage
+herdingcats cost
 ```
-通過：回覆不是 DEMO 罐頭；usage 有數字或誠實顯示 unavailable。
+通過：回覆不是 DEMO 罐頭；成本中心用量有數字或誠實顯示 unavailable。
 
 ### A2. Worktree + 證據門（拋棄式 repo）
 ```sh
@@ -37,7 +37,7 @@ herdingcats review <task-id>
 ```
 通過：review 看到真實 diff、主 checkout 沒被改、任務帶證據才完成。
 
-### A3. Web UI + 中文（v0.3 重點）
+### A3. Web UI + 中文（重點）
 1. 雙擊桌面「HerdingCats 貓咪團隊」，或 `herdingcats open`
 2. 用注音/拼音打一句中文，組字中按 Enter——不應誤送；選完字再送
 3. Shift+Enter 換行；打 `@` 應跳 Bot 清單可點選

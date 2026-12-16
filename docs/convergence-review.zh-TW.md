@@ -1,8 +1,14 @@
 # HerdingCats 功能收斂 Review
 
-> 狀態：**已執行（v0.11，Yuting 核准含 race deprecated）**。
-> 合併入口與導覽分層已上線；deprecated 指令這版仍可用（警告＋遷移提示、
-> help 隱藏），下一版移除。自動化 state 自動遷移（舊排程/巡邏停用保留）。
+> 狀態：**已執行並完成移除（v0.11 deprecated → 本版移除，Yuting 核准含 race）**。
+> 合併入口與導覽分層已上線；deprecated 指令（tour/tui/daemon/start/stop/
+> registry/host/jira 直連/interrupt/stack/race/evidence/patience/usage/
+> budget）已刪除引擎與 dispatch，打舊指令回遷移提示（exit 2）。
+> evidence 併入 `task evidence`、budget 併入 `cost budget`、patience 在
+> Web 設定、usage 併入成本中心；證據門/預算護欄/Jira 觸發器引擎保留。
+> 自動化 state 自動遷移（舊排程/巡邏停用保留）；hosts/registries/races/
+> checkpoints 等舊紀錄仍解析並原樣保存不刪，open checkpoint 標
+> migrated 並解除任務暫停。舊主題 Gallery 入口由平行工作處理。
 > 證據來源：`internal/core/*.go` 行數、CLI dispatch（`cli.go`）、
 > Web view 清單（`web_ui.go`）、`docs/`、`ROADMAP.md`。盤點日期 2026-12-16。
 

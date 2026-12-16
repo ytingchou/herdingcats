@@ -60,16 +60,21 @@ Pattern：`server/tool`、`server/*`、`tool`、`*`。
 
 ## 核准門（安全）
 
-看起來會改變外部狀態的工具（名稱含 delete/write/exec/run/send/pay 等；
-get/list/read/search 開頭視為唯讀），Bot 呼叫前需要人類核准，
+預設把關（default-deny）：只有「第一個詞是明確唯讀動詞（get/list/read/
+search…）且名稱不含破壞性詞」或 server 標 `readOnlyHint` 且無破壞性詞的
+工具免核准；`destructiveHint: true`、名稱含 delete/write/exec/run/send/
+pay 等（camelCase 也拆，如 `deleteFile`）、以及未知動詞一律需要人類核准，
 除非該 Bot 信任等級是 `autonomous`：
 
 1. Bot 呼叫 → 回傳 `needs_approval` ＋ inbox id，**不執行**
-2. 你在「🔔 需要你」核准（參數值不顯示，只列欄位名）
-3. Bot 帶 `approved_id` 重新呼叫才執行；每次核准只對該 Bot＋工具有效
+2. 你在「🔔 需要你」核准（顯示去敏後的參數值；機密欄位遮罩）
+3. Bot 帶 `approved_id` 以**相同參數**重新呼叫才執行；核准綁定參數
+   hash、單次有效、30 分鐘過期，換參數需重新核准
 
-人類自己在 CLI / 設定頁呼叫不需核准。所有呼叫都寫 audit
-（只記 bot/server/tool，不記參數值）。
+身分：省略 bot **不等於**人類。Pi extension 必須傳 bot（server 驗證存在）；
+只有 CLI（`--human`）/ 網頁內部路徑可明確標示人類呼叫，人類呼叫不需核准。
+所有呼叫都寫 audit（只記 bot/server/tool，不記參數值）。
+stdio server 只拿到最小環境變數＋設定宣告的 `env`；SSE endpoint 必須同來源。
 
 ## Bot 怎麼呼叫
 
@@ -85,8 +90,8 @@ herdingcats mcp list
 herdingcats mcp add files --command npx --args-json '["-y","@modelcontextprotocol/server-filesystem","/data"]'
 herdingcats mcp add remote --url https://example.com/mcp --headers-json '{"Authorization":"Bearer $MY_TOKEN"}'
 herdingcats mcp test files
-herdingcats mcp tools [--bot assistant]
-herdingcats mcp call files read_file --args-json '{"path":"/data/a.txt"}'
+herdingcats mcp tools --bot assistant        # 或 --human（人類自己看）
+herdingcats mcp call files read_file --bot assistant --args-json '{"path":"/data/a.txt"}'
 herdingcats mcp disable|enable|remove files
 ```
 

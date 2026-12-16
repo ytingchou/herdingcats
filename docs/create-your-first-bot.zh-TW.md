@@ -23,12 +23,11 @@ herdingcats bot create --from-description "專精 FastAPI 的資深 Python 工�
 ```
 v0.1 以本機模板產生定義並顯示預覽；使用前請檢視 SOUL.md。
 
-## D. 從 Git registry 安裝
+## D. 匯入分享 Bot / 私有 pack
 
 ```sh
-herdingcats registry add team ~/team-bots
-herdingcats registry search backend
-herdingcats bot install team/backend-engineer
+herdingcats bot import <file.herdingcats-bot.json|HC-BOT-1:...>  # 先預覽差異
+herdingcats gallery import <private-GitLab/Azure-pack>           # 審查後安裝
 ```
 
 用 `herdingcats bot validate <id|path>` 驗證定義。含憑證字面值的定義會被拒絕，
