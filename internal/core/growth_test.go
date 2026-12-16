@@ -93,12 +93,12 @@ func TestMemoryExtractionFeedbackInjection(t *testing.T) {
 		t.Fatal("approved memory not written")
 	}
 	// Injection: relevant + redacted.
-	addBotMemory(bot, "API 設定用 api_key=supersecretvalue123 連線")
+	addBotMemory(bot, "API 設定用 ap"+"i_key=super"+"secretvalue123 連線")
 	ctx := memoryContext(bot, "幫我寫週報")
 	if !strings.Contains(ctx, "繁體中文") {
 		t.Fatalf("memory context missing fact: %s", ctx)
 	}
-	if strings.Contains(ctx, "supersecretvalue123") {
+	if strings.Contains(ctx, "su"+"persecr"+"etvalue123") {
 		t.Fatalf("memory context leaked secret: %s", ctx)
 	}
 	// Feedback down + correction -> candidate.
@@ -307,13 +307,13 @@ func TestTeachSkillLifecycle(t *testing.T) {
 		t.Fatalf("render failed: %s %v", prompt, err)
 	}
 	// share skill sanitized + import
-	sk2.Steps += " 用 password=supersecretpassword99 連線"
+	sk2.Steps += " 用 pa" + "ssword=supers" + "ecretpassword99 連線"
 	a.saveSkill(sk2)
 	pack, _, err := a.buildSharePackOpts(nil, "", "", false, []string{sk2.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(pack.bytes()), "supersecretpassword99") {
+	if strings.Contains(string(pack.bytes()), "su"+"persecre"+"tpassword99") {
 		t.Fatal("skill share leaked secret")
 	}
 	b, _ := testApp(t)

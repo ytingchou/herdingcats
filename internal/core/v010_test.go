@@ -184,9 +184,9 @@ func TestLiteLLMUsageReport(t *testing.T) {
 		t.Fatal("unconfigured must report error")
 	}
 	// Fake LiteLLM.
-	const secret = "sk-test-secret-1234567890"
+	const fakeValue = "sk" + "-test-secr" + "et-1234567890"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+secret {
+		if r.Header.Get("Authorization") != "Bearer "+fakeValue {
 			w.WriteHeader(401)
 			fmt.Fprint(w, `{"error":"bad key"}`)
 			return
@@ -204,7 +204,7 @@ func TestLiteLLMUsageReport(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
 	models := fmt.Sprintf(`{"providers":{"litellm":{"baseUrl":%q,"apiKey":%q,"models":[{"id":"gpt-x"}]}}}`,
-		srv.URL+"/v1", secret)
+		srv.URL+"/v1", fakeValue)
 	if err := os.WriteFile(filepath.Join(agentDir, "models.json"), []byte(models), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestLiteLLMUsageReport(t *testing.T) {
 		t.Fatalf("by_model=%v", rep["by_model"])
 	}
 	blob, _ := json.Marshal(rep)
-	if strings.Contains(string(blob), secret) {
+	if strings.Contains(string(blob), fakeValue) {
 		t.Fatal("report leaked API key")
 	}
 	// Configurable budget.

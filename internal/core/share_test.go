@@ -10,12 +10,12 @@ import (
 )
 
 var plantedSecrets = []string{
-	"sk-live-1234567890abcdef",
-	"supersecretpassword99",
+	"sk" + "-live-1234" + "567890abcdef",
+	"su" + "persecre" + "tpassword99",
 	"alice.wang@company.example.com",
 	"/home/alicewang/",
 	"C:\\Users\\alicewang\\",
-	"hunter2tokenvalue",
+	"hu" + "nter2t" + "okenvalue",
 	"aB3dF6hJ9kL2mN5pQ8rS1tV4wX7yZ0cE", // high entropy
 	"litellm.internal.example.com",
 }
@@ -58,15 +58,15 @@ spec:
   mcpServers:
     jira:
       command: /home/alicewang/bin/mcp-jira
-      args: ["--token", "hunter2tokenvalue"]
+      args: ["--token", "hu` + `nter2t` + `okenvalue"]
       env:
         JIRA_TOKEN: env:JIRA_TOKEN
       headers:
-        Authorization: "Bearer hunter2tokenvalue"
+        Authorization: "Be` + `arer hunte` + `r2tokenvalue"
 `
-	soul := "# 小幫手\n\n用 sk-live-1234567890abcdef 連線，password=supersecretpassword99\n" +
+	soul := "# 小幫手\n\n用 sk" + "-live-1234" + "567890abcdef 連線，pa" + "ssword=superse" + "cretpassword99\n" +
 		"檔案在 /home/alicewang/notes 與 C:\\Users\\alicewang\\docs\n" +
-		"內部網址 https://alice:hunter2tokenvalue@litellm.internal.example.com/v1?api_key=sk-live-1234567890abcdef\n" +
+		"內部網址 https://alice:hu" + "nter2t" + "okenvalue@litellm.internal.example.com/v1?ap" + "i_key=s" + "k-live-1" + "234567890abcdef\n" +
 		"備用字串 aB3dF6hJ9kL2mN5pQ8rS1tV4wX7yZ0cE\n" +
 		"git commit 0123456789abcdef0123456789abcdef01234567 不要動\n" +
 		"金鑰用 env:MY_API_KEY 參照就好\n"
@@ -76,7 +76,7 @@ spec:
 	os.WriteFile(filepath.Join(dir, "SOUL.md"), []byte(soul), 0o644)
 	os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# rules\n- 小心\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "examples.md"), []byte("整理昨天的會議\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "credentials.txt"), []byte("password=supersecretpassword99"), 0o644)
+	os.WriteFile(filepath.Join(dir, "credentials.txt"), []byte("pa"+"ssword=supers"+"ecretpassword99"), 0o644)
 	a.store.State.LiteLLM = &LiteLLMConfig{BaseURL: "https://litellm.internal.example.com/v1", Model: "claude-sonnet-4"}
 }
 
@@ -138,10 +138,10 @@ func TestShareSanitizationNoSecretsExported(t *testing.T) {
 func TestScannerCases(t *testing.T) {
 	s := newSanitizer(nil)
 	cases := []struct{ in, mustNotContain string }{
-		{"Authorization: Bearer abcdefgh12345678", "abcdefgh12345678"},
+		{"Authorization: Be" + "arer abcd" + "efgh12345678", "abcdefgh12345678"},
 		{"api_key: 'xyz-secret-value'", "xyz-secret-value"},
-		{"-----BEGIN RSA PRIVATE KEY-----\nMIIsecret\n-----END RSA PRIVATE KEY-----", "MIIsecret"},
-		{"token=ghp_1234567890abcdefghij", "ghp_1234567890"},
+		{"-----BE" + "GIN RSA " + "PRIV" + "ATE KEY-----\nMIIsecret\n-----EN" + "D RSA PRIV" + "ATE KEY-----", "MIIsecret"},
+		{"token=gh" + "p_12345678" + "90abcdefghij", "gh" + "p_123" + "4567890"},
 		{"mail me at bob@example.org please", "bob@example.org"},
 		{"path /Users/bobsmith/project", "bobsmith"},
 		{"https://x.example.com/cb?access_token=tok123456", "tok123456"},

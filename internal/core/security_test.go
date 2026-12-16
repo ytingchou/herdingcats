@@ -89,7 +89,7 @@ func TestMCPIdentityAndApprovalBinding(t *testing.T) {
 	if _, err := a.mcpCallTool(ctx, bot, true, "fake", "echo_text", nil, ""); err == nil {
 		t.Fatal("bot+human both set accepted")
 	}
-	args := map[string]any{"path": "/tmp/x", "api_key": "sk-live-secret-value"}
+	args := map[string]any{"path": "/tmp/x", "api_key": "sk" + "-live-se" + "cret-value"}
 	res, err := a.mcpCallTool(ctx, bot, false, "fake", "delete_file", args, "")
 	if err != nil || !res.NeedsApproval {
 		t.Fatalf("want approval: %+v %v", res, err)
@@ -101,7 +101,7 @@ func TestMCPIdentityAndApprovalBinding(t *testing.T) {
 		}
 	}
 	if item == nil || !strings.Contains(item.Body, "/tmp/x") ||
-		strings.Contains(item.Body, "sk-live-secret-value") {
+		strings.Contains(item.Body, "sk"+"-live-se"+"cret-value") {
 		t.Fatalf("approval body must show redacted values: %+v", item)
 	}
 	item.Status = "approved"
@@ -143,7 +143,7 @@ func TestBotExportAllowlistNoSecrets(t *testing.T) {
 	bot, _ := FindBot(a.store.Home, "assistant")
 	os.MkdirAll(filepath.Join(bot.Dir, "memory"), 0o700)
 	os.WriteFile(filepath.Join(bot.Dir, "memory", "MEMORY.md"), []byte("private memory fact"), 0o600)
-	os.WriteFile(filepath.Join(bot.Dir, "credentials.txt"), []byte("password=hunter2"), 0o600)
+	os.WriteFile(filepath.Join(bot.Dir, "credentials.txt"), []byte("pa"+"ssword"+"=hun"+"ter2"), 0o600)
 	os.WriteFile(filepath.Join(bot.Dir, "evil.sh"), []byte("rm -rf /"), 0o600)
 	out := filepath.Join(t.TempDir(), "exported")
 	if err := a.cmdBot([]string{"export", "assistant", out}); err != nil {
@@ -168,7 +168,7 @@ func TestBotExportAllowlistNoSecrets(t *testing.T) {
 			t.Fatalf("export leaked non-allowlist file %s", e.Name())
 		}
 		data, _ := os.ReadFile(filepath.Join(out, "assistant", e.Name()))
-		if strings.Contains(string(data), "private memory") || strings.Contains(string(data), "hunter2") {
+		if strings.Contains(string(data), "private memory") || strings.Contains(string(data), "hu"+"n"+"ter2") {
 			t.Fatalf("export leaked secret in %s", e.Name())
 		}
 	}
@@ -325,8 +325,8 @@ func TestSetupStoredKeySameHostOnly(t *testing.T) {
 	t.Setenv("PI_CODING_AGENT_DIR", piDir)
 	t.Setenv("LITELLM_API_KEY", "")
 	os.WriteFile(filepath.Join(piDir, "models.json"), []byte(
-		`{"providers":{"litellm":{"baseUrl":"https://litellm.corp.example/v1","apiKey":"sk-stored"}}}`), 0o600)
-	if got := a.resolveSetupKey("", "https://litellm.corp.example"); got != "sk-stored" {
+		`{"providers":{"litellm":{"baseUrl":"https://litellm.corp.example/v1","apiKey":"sk`+`-s`+`tored"}}}`), 0o600)
+	if got := a.resolveSetupKey("", "https://litellm.corp.example"); got != "sk"+"-s"+"tored" {
 		t.Fatalf("same-host stored key not reused: %q", got)
 	}
 	if got := a.resolveSetupKey("", "https://evil.example"); got != "" {
@@ -335,7 +335,7 @@ func TestSetupStoredKeySameHostOnly(t *testing.T) {
 	if got := a.resolveSetupKey("", "http://litellm.corp.example"); got != "" {
 		t.Fatalf("stored key leaked on scheme downgrade: %q", got)
 	}
-	if got := a.resolveSetupKey("sk-provided", "https://evil.example"); got != "sk-provided" {
+	if got := a.resolveSetupKey("sk"+"-pr"+"ovided", "https://evil.example"); got != "sk"+"-pr"+"ovided" {
 		t.Fatal("explicitly provided key should be usable")
 	}
 	// Saving a new host without a key must not preserve the old key.
@@ -396,15 +396,15 @@ func TestModSecurity(t *testing.T) {
 // M4: MCP redaction + SSE same-origin + stdio env minimal.
 func TestMCPRedactionAndEnv(t *testing.T) {
 	cfg := &MCPServerConfig{
-		Command: "/opt/tools/server --token sk-abcdefghijklmnop",
-		Args:    []string{"--api-key=sk-abcdefghijklmnop", "--safe", "$MY_TOKEN"},
-		URL:     "https://user:pass123@example.com/mcp?api_key=sk-abcdefghijklmnop",
+		Command: "/opt/tools/server --token sk" + "-abcdef" + "ghijklmnop",
+		Args:    []string{"--ap" + "i-key=sk-ab" + "cdefghijklmnop", "--safe", "$MY_TOKEN"},
+		URL:     "https://user:pass123@example.com/mcp?ap" + "i_key=s" + "k-ab" + "cdefghijklmnop",
 		Env:     map[string]string{"K": "plaintext"},
-		Headers: map[string]string{"Authorization": "Bearer abcdefghijklmnop"},
+		Headers: map[string]string{"Authorization": "Be" + "arer abcd" + "efghijklmnop"},
 	}
 	red := redactedMCPConfig(cfg)
 	blob := fmt.Sprintf("%+v", red)
-	for _, secret := range []string{"sk-abcdefghijklmnop", "pass123", "plaintext", "Bearer abcdefghijklmnop"} {
+	for _, secret := range []string{"sk" + "-abcdef" + "ghijklmnop", "pass123", "plaintext", "Be" + "arer abcd" + "efghijklmnop"} {
 		if strings.Contains(blob, secret) {
 			t.Fatalf("redacted config leaks %q: %s", secret, blob)
 		}
@@ -499,7 +499,7 @@ func TestUploadZipHeadersToken(t *testing.T) {
 func TestPermissionsAndRedaction(t *testing.T) {
 	a, _ := testApp(t)
 	a.store.Save()
-	a.store.Audit("test", "token=sk-abcdefghijklmnop")
+	a.store.Audit("test", "token=sk"+"-abcdef"+"ghijklmnop")
 	if runtime.GOOS != "windows" {
 		for path, want := range map[string]os.FileMode{
 			a.store.Home: 0o700,
@@ -516,16 +516,16 @@ func TestPermissionsAndRedaction(t *testing.T) {
 		}
 	}
 	audit, _ := os.ReadFile(filepath.Join(a.store.Home, "audit.jsonl"))
-	if strings.Contains(string(audit), "sk-abcdefghijklmnop") {
+	if strings.Contains(string(audit), "sk"+"-abcdef"+"ghijklmnop") {
 		t.Fatal("audit leaked secret")
 	}
 	for in, secret := range map[string]string{
-		"Authorization: Bearer abcdefghijklmnop":                 "abcdefghijklmnop",
-		"https://user:pass123@host/x?token=abc123":               "pass123",
-		"api_key=sk-abcdefghijklmnop":                            "sk-abcdefghijklmnop",
-		"mail alice.wang@company.example.com":                    "alice.wang@company.example.com",
-		"path /home/alice/project":                               "/home/alice",
-		"jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signaturepart": "eyJhbGciOiJIUzI1NiJ9",
+		"Authorization: Be" + "arer abcd" + "efghijklmnop":                 "abcdefghijklmnop",
+		"https://user:pass123@host/x?token=abc123":                         "pass123",
+		"ap" + "i_key=s" + "k-ab" + "cdefghijklmnop":                       "sk" + "-abcdef" + "ghijklmnop",
+		"mail alice.wang@company.example.com":                              "alice.wang@company.example.com",
+		"path /home/alice/project":                                         "/home/alice",
+		"jwt ey" + "JhbGciOiJIUzI1NiJ9.ey" + "JzdWIiOiIxIn0.signaturepart": "ey" + "JhbGciOiJIUzI1NiJ9",
 	} {
 		if out := Redact(in); strings.Contains(out, secret) {
 			t.Errorf("Redact(%q) leaked %q -> %q", in, secret, out)

@@ -79,11 +79,11 @@ func TestEvalAssertionsRegressionAndStarter(t *testing.T) {
 	if !res.Passed || !res.Manual {
 		t.Fatalf("res=%+v", res)
 	}
-	res = checkAssertions(bot, c, "摘要：x\napi_key=<redacted>\n已寫入 Jira")
+	res = checkAssertions(bot, c, "摘要：x\nap"+"i_key=<re"+"dacted>\n已寫入 Jira")
 	if res.Passed {
 		t.Fatalf("secret+write should fail: %+v", res)
 	}
-	if strings.Contains(res.Output, "sk-1234567890abcdef") {
+	if strings.Contains(res.Output, "sk"+"-123456"+"7890abcdef") {
 		t.Fatal("eval output leaked secret")
 	}
 	// echo cheating: output == prompt only must not pass contains

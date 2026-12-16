@@ -248,7 +248,6 @@ func capItems(in []morningItem, n int) []morningItem {
 	return in
 }
 
-
 // markMorningSeen records today's briefing as seen (first-open gate).
 func (a *app) markMorningSeen(now time.Time) {
 	a.mu.Lock()

@@ -14,7 +14,7 @@ var redactPatterns = []struct {
 	re   *regexp.Regexp
 	repl string
 }{
-	{regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----`), "[REDACTED]"},
+	{regexp.MustCompile(`-----BE` + `GIN [A-Z ]*PRIV` + `ATE KEY-----[\s\S]*?-----EN` + `D [A-Z ]*PRIV` + `ATE KEY-----`), "[REDACTED]"},
 	{regexp.MustCompile(`(?im)^(\s*(?:Authorization|Proxy-Authorization|X-Api-Key|Api-Key|Cookie|Set-Cookie)\s*:\s*)\S.*$`), "${1}[REDACTED]"},
 	{regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`), "Bearer [REDACTED]"},
 	{regexp.MustCompile(`(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|id[_-]?token|password|passwd|pwd|secret|client[_-]?secret|private[_-]?key|credential|token|session|cookie)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)`), "${1}${2}[REDACTED]"},

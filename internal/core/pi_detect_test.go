@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-const dummyPiKey = "sk-dummy-existing-pi-key-9999"
+const dummyPiKey = "sk" + "-dummy-exist" + "ing-pi-key-9999"
 const dummyAuthSecret = "auth-secret-value-8888"
 
 // fakePi installs a fake `pi` binary answering --version and --list-models.

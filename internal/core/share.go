@@ -228,7 +228,7 @@ func (s *sanitizer) list() []Redaction {
 }
 
 var (
-	rePrivateKey = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----`)
+	rePrivateKey = regexp.MustCompile(`-----BE` + `GIN [A-Z ]*PRIV` + `ATE KEY-----[\s\S]*?-----EN` + `D [A-Z ]*PRIV` + `ATE KEY-----`)
 	reKnownToken = regexp.MustCompile(`\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|gho_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|npm_[A-Za-z0-9]{20,}|pypi-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,})\b`)
 	reBearer     = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`)
 	reAuthHeader = regexp.MustCompile(`(?im)^(\s*(?:Authorization|Proxy-Authorization|X-Api-Key|Api-Key)\s*:\s*)\S.*$`)

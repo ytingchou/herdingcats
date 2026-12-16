@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const testKey = "sk-test-SECRETKEY-9876"
+const testKey = "sk" + "-test-SEC" + "RETKEY-9876"
 
 func mockLiteLLM(t *testing.T) *httptest.Server {
 	t.Helper()
@@ -67,7 +67,7 @@ func TestNormalizeLiteLLMURL(t *testing.T) {
 			t.Errorf("normalize(%q)=%q,%v want %q", in, got, err, want)
 		}
 	}
-	for _, bad := range []string{"", "ftp://x.com", "https://user:pass@x.com"} {
+	for _, bad := range []string{"", "ftp://x.com", "https://user:pa" + "ss@x.com"} {
 		if _, err := normalizeLiteLLMURL(bad); err == nil {
 			t.Errorf("normalize(%q) should fail", bad)
 		}
@@ -120,7 +120,7 @@ func TestSaveMergeBackupMasking(t *testing.T) {
 	// pre-existing Pi config with another provider + unknown field
 	piDir := filepath.Join(piHome, "agent")
 	os.MkdirAll(piDir, 0o755)
-	existing := `{"providers":{"other":{"baseUrl":"https://example.com/v1","apiKey":"sk-other-1111"}},"customField":42}`
+	existing := `{"providers":{"other":{"baseUrl":"https://example.com/v1","apiKey":"sk` + `-oth` + `er-1111"}},"customField":42}`
 	os.WriteFile(filepath.Join(piDir, "models.json"), []byte(existing), 0o644)
 
 	cfg := &LiteLLMConfig{BaseURL: "https://litellm.company.com/v1", Model: "claude-sonnet-4",

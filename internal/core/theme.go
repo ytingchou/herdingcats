@@ -35,17 +35,17 @@ type Theme struct {
 	Accent       string    `json:"accent"`
 	AccentInk    string    `json:"accent_ink"`
 	Line         string    `json:"line"`
-	Radius       int       `json:"radius"`        // px 0..32
-	FontScale    float64   `json:"font_scale"`    // 0.85..1.3
-	Density      string    `json:"density"`       // comfort|compact
-	SidebarWidth int       `json:"sidebar_width"` // px 200..360
-	Layout       string    `json:"layout"`        // card|list
-	AvatarScale  float64   `json:"avatar_scale"`  // 0.8..1.8
-	Anim         string    `json:"anim"`          // none|subtle|lively
-	Font         string    `json:"font"`          // sans|serif|mono
-	Scene        string    `json:"scene"`         // classic|office
-	SceneVariant string    `json:"scene_variant"` // office|cafe|space|starship|cyberpunk|retro|holiday|notebook|beach|newspaper|game|muse|grok|orca|herdr
-	SceneTime    string    `json:"scene_time"`    // auto|day|night
+	Radius       int       `json:"radius"`           // px 0..32
+	FontScale    float64   `json:"font_scale"`       // 0.85..1.3
+	Density      string    `json:"density"`          // comfort|compact
+	SidebarWidth int       `json:"sidebar_width"`    // px 200..360
+	Layout       string    `json:"layout"`           // card|list
+	AvatarScale  float64   `json:"avatar_scale"`     // 0.8..1.8
+	Anim         string    `json:"anim"`             // none|subtle|lively
+	Font         string    `json:"font"`             // sans|serif|mono
+	Scene        string    `json:"scene"`            // classic|office
+	SceneVariant string    `json:"scene_variant"`    // office|cafe|space|starship|cyberpunk|retro|holiday|notebook|beach|newspaper|game|muse|grok|orca|herdr
+	SceneTime    string    `json:"scene_time"`       // auto|day|night
 	Effect       string    `json:"effect,omitempty"` // ""|christmas|kpop (festive overlays)
 	Snow         int       `json:"snow,omitempty"`   // snowfall density 0..120 (christmas)
 	UpdatedAt    time.Time `json:"updated_at,omitempty"`

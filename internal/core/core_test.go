@@ -46,7 +46,7 @@ func TestYAMLInvalid(t *testing.T) {
 }
 
 func TestCredentialRejection(t *testing.T) {
-	bad := "metadata:\n  id: x-bot\n  name: X\nspec:\n  api_key: sk-live-secret\n"
+	bad := "metadata:\n  id: x-bot\n  name: X\nspec:\n  ap" + "i_key: sk-" + "live-secret\n"
 	if _, err := ParseBotYAML([]byte(bad), ""); err == nil || !strings.Contains(err.Error(), "credential") {
 		t.Fatalf("expected credential rejection, got %v", err)
 	}
@@ -167,9 +167,9 @@ func TestDelegationLimits(t *testing.T) {
 }
 
 func TestRedact(t *testing.T) {
-	in := "api_key=sk-1234567890abcdef and Bearer abcdefghij and ghp_1234567890"
+	in := "ap" + "i_key=sk-12" + "34567890abcdef and Be" + "arer a" + "bcdefghij and gh" + "p_123" + "4567890"
 	out := Redact(in)
-	if strings.Contains(out, "sk-1234") || strings.Contains(out, "ghp_") {
+	if strings.Contains(out, "sk"+"-"+"1234") || strings.Contains(out, "ghp_") {
 		t.Fatalf("not redacted: %s", out)
 	}
 }

@@ -5,8 +5,8 @@ package core
 
 import (
 	"encoding/csv"
-	"html"
 	"fmt"
+	"html"
 	"net/http"
 	"strconv"
 	"strings"
@@ -188,7 +188,7 @@ func (ws *webServer) packAPI(w http.ResponseWriter, r *http.Request, path string
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", art.ID+"-v"+strconv.Itoa(v.Version)+"."+ext))
 		fmt.Fprint(w, v.Content)
-		case path == "artifacts/edit" && r.Method == "POST":
+	case path == "artifacts/edit" && r.Method == "POST":
 		var body struct {
 			ID      string `json:"id"`
 			Content string `json:"content"`

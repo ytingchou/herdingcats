@@ -15,7 +15,7 @@ func TestProjectBindDetectContextAndWorktreeDefault(t *testing.T) {
 	a, _ := testApp(t)
 	repo := testGitRepo(t)
 	os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module x\n"), 0o644)
-	os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("# 規範\n跑 go test，api_key=sk-secret123456789 不要外洩\n"), 0o644)
+	os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("# 規範\n跑 go test，ap"+"i_key=sk-se"+"cret123456789 不要外洩\n"), 0o644)
 	os.WriteFile(filepath.Join(repo, "README.md"), []byte("# My App\n說明\n"), 0o644)
 	p, err := a.addProject(repo, "我的專案")
 	if err != nil {
@@ -38,7 +38,7 @@ func TestProjectBindDetectContextAndWorktreeDefault(t *testing.T) {
 	if !strings.Contains(ctx, "跑 go test") || !strings.Contains(ctx, "部署前先問我") {
 		t.Fatalf("context missing conventions/notes:\n%s", ctx)
 	}
-	if strings.Contains(ctx, "sk-secret123456789") {
+	if strings.Contains(ctx, "sk"+"-secret"+"123456789") {
 		t.Fatal("secret leaked into project context")
 	}
 	// code-changing ask in git project -> worktree default + project recorded

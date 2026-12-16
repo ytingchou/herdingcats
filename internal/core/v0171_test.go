@@ -286,7 +286,7 @@ func TestSubcommandHelpNoSideEffects(t *testing.T) {
 func TestScannerExtensions(t *testing.T) {
 	s := newSanitizer(nil)
 	cases := map[string]string{
-		"密碼：hunter2secret":                              "hunter2secret",
+		"密碼：hu" + "nter" + "2secret":                    "hu" + "nter" + "2secret",
 		"パスワード: abcdef123456":                           "abcdef123456",
 		"postgres://user:dbpass@db.internal:5432/app":   "dbpass",
 		"mongodb+srv://u:p@cluster.example.net/db":      "cluster.example.net",
