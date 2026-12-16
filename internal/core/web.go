@@ -292,6 +292,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	a := ws.app
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
+	if path == "context-memory" || strings.HasPrefix(path, "context-memory/") {
+		ws.contextProactiveAPI(w, r, path)
+		return
+	}
 	if strings.HasPrefix(path, "friction/") {
 		ws.frictionAPI(w, r, path)
 		return

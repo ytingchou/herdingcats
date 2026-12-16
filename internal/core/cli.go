@@ -200,6 +200,8 @@ Automation & memory:
   schedule list|pause <id>|resume <id>|run <id>|history
   automation list                  統一自動化（觸發器/排程/巡邏/今日建議）
   memory add|search <query>|list|export
+  memory-structured list|add <category> "<fact>"|delete <id>  結構化脈絡記憶（偏好/專案/人物/決策，只存本機）
+  proactive show|on|off|scan          主動跟進（opt-in＋安靜時段）：完成通知/後續建議/卡住提醒
   report weekly [--days 7] [--lang zh-TW|en]
   herdr doctor|status      pi doctor | pi models [--refresh]
   config show
@@ -461,6 +463,10 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdOpen(args)
 	case "schedule":
 		return a.cmdSchedule(args)
+	case "memory-structured":
+		return a.cmdStructuredMemory(args)
+	case "proactive":
+		return a.cmdProactive(args)
 	case "memory":
 		return a.cmdMemory(args)
 	case "config":
@@ -733,6 +739,9 @@ func (a *app) prepareTask(bot *Bot, objective string, parent *Task, groupID stri
 	}
 	a.store.State.Tasks = append(a.store.State.Tasks, t)
 	if parent == nil && !t.Temporary {
+		a.captureStructuredMemoriesLocked(objective, "chat")
+	}
+	if parent == nil && !t.Temporary {
 		a.noteCaptureTask(t) // 錄製技能：記錄這段對話
 	}
 	if opts.worktree {
@@ -873,6 +882,9 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 		if hp := a.handoffPrefix(bot.ID, t.ProjectID); hp != "" {
 			objective = hp + "\n## 任務\n\n" + objective
 		}
+	}
+	if sc := a.structuredMemoryContext(objective); sc != "" {
+		objective = sc + "\n## 任務\n\n" + objective
 	}
 	if mc := memoryContext(bot, objective); mc != "" {
 		objective = mc + "\n## 任務\n\n" + objective

@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.23.0"
+const Version = "0.24.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -288,6 +288,9 @@ type State struct {
 	Conversations          []*Conversation              `json:"conversations,omitempty"`     // persistent chat threads (conversation.go)
 	ChatMessages           []*ChatMessage               `json:"chat_messages,omitempty"`
 	PermissionPolicies     []*PermissionPolicy          `json:"permission_policies,omitempty"`
+	StructuredMemories     []*StructuredMemory          `json:"structured_memories,omitempty"`
+	Proactive              *ProactiveSettings           `json:"proactive,omitempty"`
+	ProactiveItems         []*ProactiveItem             `json:"proactive_items,omitempty"`
 	Tombstones             []*Tombstone                 `json:"tombstones,omitempty"` // explicit entity deletions for cross-process merge (store.go)
 }
 

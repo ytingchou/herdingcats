@@ -437,6 +437,7 @@ func (a *app) runJob(rt *jobRuntime, bot *Bot, t *Task, opts execOptions) {
 	a.syncJobChatLocked(rt.job)
 	status, errText, lastProgress := rt.job.Status, rt.job.Error, rt.job.LastProgress
 	suggestions := followUpSuggestions(rt.job.Objective, firstNonEmpty(t.Result, rt.job.PartialText), status)
+	a.onJobFinishedProactiveLocked(rt.job, t, suggestions, time.Now())
 	a.store.Save()
 	a.mu.Unlock()
 	if status == "error" {

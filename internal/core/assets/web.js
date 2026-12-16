@@ -12,7 +12,7 @@ function show(v){try{localStorage.setItem('hc-view',v)}catch(e){} currentView=v;
  document.getElementById('view-'+x).style.display=(x===v||mounted?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
  if(typeof layoutShowHook==='function')layoutShowHook(v);
- if(v==='home')loadHome(); if(v==='morning')loadMorning(); if(v==='offwork')loadOffwork(); if(v==='weekly')loadWeekly(); if(v==='wall')loadWall(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='spaces')loadSpaces(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP();loadBotToggles()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='morning')loadMorning(); if(v==='offwork')loadOffwork(); if(v==='weekly')loadWeekly(); if(v==='wall')loadWall(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='spaces')loadSpaces(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP();loadBotToggles();loadContextMemory()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 var healthPending=false,homePending=false;
 var needsCount=0;
@@ -1456,13 +1456,14 @@ function morningItems(el,items,empty){var h='';(items||[]).forEach(function(it){
 function loadMorning(){api('daily/morning').then(function(m){
  document.getElementById('morningTitle').textContent=m.greeting+'（'+m.date+'）';
  var s=m.summary||{};document.getElementById('morningSummary').textContent=
-  '需要你 '+s.needs_you+' 件 · 夜間完成 '+s.night_done+' · 昨日至今 '+s.yesterday_done+' · 排程結果 '+s.trigger_runs+' · 今日建議 '+s.suggestions+' · 進行中 '+s.running;
+  '需要你 '+s.needs_you+' 件 · 夜間完成 '+s.night_done+' · 昨日至今 '+s.yesterday_done+' · 排程結果 '+s.trigger_runs+' · 今日建議 '+s.suggestions+' · 進行中 '+s.running+' · 主動跟進 '+(s.proactive||0);
  morningItems('morningNeeds',(m.needs_you||[]).map(function(c){return{title:c.title,body:c.body,status:c.status_zh}}),'沒有需要你決定的事 🎉');
  morningItems('morningNight',m.night_results,'昨晚沒有夜間成果');
  morningItems('morningYesterday',m.yesterday_results,'還沒有完成紀錄');
  morningItems('morningTriggers',m.trigger_results,'沒有排程/觸發結果');
  morningItems('morningSuggestions',m.suggestions,'今天還沒有建議');
  morningItems('morningRunning',m.running,'目前沒有進行中的工作');
+ morningItems('morningProactive',m.proactive,'沒有待送出的主動跟進（設定頁可開啟）');
  document.getElementById('morningNote').textContent=m.honest_note||'';
  api('daily/morning/seen',{method:'POST',body:'{}'});
 }).catch(function(){toast('❌ 晨報載入失敗')})}
@@ -3544,3 +3545,38 @@ function toggleBotEnabled(id,on){
 
 function spaceToArtifact(id){api('spaces/'+encodeURIComponent(id)+'/to-artifact',{method:'POST',body:'{}'})
  .then(function(r){toast(r.error?'❌ '+r.error:r.message);if(!r.error)show('artifacts')})}
+
+// ---------- v0.24 context memory + proactive ----------
+function loadContextMemory(){api('context-memory').then(function(r){
+ var el=document.getElementById('contextMemoryList');if(!el)return;
+ var mems=(r.memories||[]).filter(function(m){return m.status==='active'});
+ el.innerHTML=mems.length?mems.map(function(m){
+  return '<div class="item" style="margin:6px 0"><b>['+esc(m.category)+']</b> '+esc(m.fact)+
+  ' <button class="secondary" onclick="editStructuredMemory('+jsa(m.id)+','+jsa(m.fact)+')">編輯</button>'+
+  ' <button class="secondary" onclick="deleteStructuredMemory('+jsa(m.id)+')">刪除</button></div>'}).join('')
+  :'<div class="hint">還沒有結構化記憶。對助理說「記住：我偏好…」或在下面新增。</div>';
+ var p=r.proactive||{};
+ document.getElementById('proEnabled').checked=!!p.enabled;
+ document.getElementById('proCompletion').checked=!!p.completion_notify;
+ document.getElementById('proFollowUp').checked=!!p.follow_up;
+ document.getElementById('proReminders').checked=!!p.reminders;
+ document.getElementById('proQuietStart').value=(p.quiet_start==null?22:p.quiet_start);
+ document.getElementById('proQuietEnd').value=(p.quiet_end==null?8:p.quiet_end);
+}).catch(function(e){var el=document.getElementById('contextMemoryList');if(el)el.textContent='載入失敗：'+e.message})}
+function addStructuredMemory(){var f=document.getElementById('smemFact').value.trim();if(!f)return;
+ api('context-memory',{method:'POST',body:JSON.stringify({category:document.getElementById('smemCategory').value,fact:f})})
+ .then(function(){document.getElementById('smemFact').value='';loadContextMemory()})
+ .catch(function(e){document.getElementById('contextMemoryResult').textContent=e.message})}
+function editStructuredMemory(id,oldFact){var f=prompt('更正這條記憶（舊的會被取代並保留歷史）：',oldFact);if(!f)return;
+ api('context-memory/'+encodeURIComponent(id)+'/edit',{method:'POST',body:JSON.stringify({fact:f})}).then(loadContextMemory)}
+function deleteStructuredMemory(id){if(!confirm('刪除這條記憶？'))return;
+ api('context-memory/'+encodeURIComponent(id)+'/delete',{method:'POST',body:'{}'}).then(loadContextMemory)}
+function saveProactive(){api('context-memory/proactive',{method:'POST',body:JSON.stringify({
+ enabled:document.getElementById('proEnabled').checked,
+ completion_notify:document.getElementById('proCompletion').checked,
+ follow_up:document.getElementById('proFollowUp').checked,
+ reminders:document.getElementById('proReminders').checked,
+ quiet_start:parseInt(document.getElementById('proQuietStart').value,10)||0,
+ quiet_end:parseInt(document.getElementById('proQuietEnd').value,10)||0})})
+ .then(function(){document.getElementById('contextMemoryResult').textContent='✅ 主動跟進設定已儲存'})
+ .catch(function(e){document.getElementById('contextMemoryResult').textContent=e.message})}

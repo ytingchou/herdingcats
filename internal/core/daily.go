@@ -136,6 +136,7 @@ type morningBriefing struct {
 	NeedsYou       []HomeCard     `json:"needs_you"`
 	Triggers       []morningItem  `json:"trigger_results"`
 	Suggestions    []morningItem  `json:"suggestions"`
+	Proactive      []morningItem  `json:"proactive"`
 	Running        []morningItem  `json:"running"`
 	NightQueue     []*NightTask   `json:"night_queue"`
 	OffWork        *OffWork       `json:"offwork,omitempty"`
@@ -161,7 +162,7 @@ func (a *app) buildMorning(now time.Time) morningBriefing {
 		FirstOpenToday: d.LastMorningDate != now.Format("2006-01-02"),
 		Summary:        map[string]int{},
 		Yesterday:      []morningItem{}, Night: []morningItem{},
-		Triggers: []morningItem{}, Suggestions: []morningItem{}, Running: []morningItem{},
+		Triggers: []morningItem{}, Suggestions: []morningItem{}, Running: []morningItem{}, Proactive: []morningItem{},
 		NightQueue: d.NightQueue, OffWork: d.OffWork,
 		HonestNote: "夜間任務只在這台電腦開著、HerdingCats 執行中時進行；機器睡眠/關機時會停在佇列，下次啟動自動續跑。",
 	}
@@ -223,6 +224,11 @@ func (a *app) buildMorning(now time.Time) morningBriefing {
 			Title: s.Title, Body: truncate(s.Why, 300), BotID: s.BotID,
 			BotName: botName[s.BotID], Status: s.Status, UpdatedAt: s.UpdatedAt})
 	}
+	for _, it := range a.scanProactiveLocked(now) {
+		mb.Proactive = append(mb.Proactive, morningItem{Kind: "proactive", ID: it.ID,
+			Title: it.Title, Body: truncate(it.Body, 300), BotID: it.BotID,
+			BotName: botName[it.BotID], Status: it.Status, UpdatedAt: it.DueAt})
+	}
 	mb.NeedsYou = a.needsYouCards(nil)
 	for _, list := range [][]morningItem{mb.Yesterday, mb.Night, mb.Triggers, mb.Suggestions, mb.Running} {
 		sort.SliceStable(list, func(i, j int) bool { return list[i].UpdatedAt.After(list[j].UpdatedAt) })
@@ -238,6 +244,7 @@ func (a *app) buildMorning(now time.Time) morningBriefing {
 	mb.Summary["trigger_runs"] = len(mb.Triggers)
 	mb.Summary["suggestions"] = len(mb.Suggestions)
 	mb.Summary["running"] = len(mb.Running)
+	mb.Summary["proactive"] = len(mb.Proactive)
 	return mb
 }
 

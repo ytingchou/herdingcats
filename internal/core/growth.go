@@ -102,7 +102,7 @@ func factSubject(s string) string {
 		return strings.TrimSpace(x)
 	}
 	for _, sep := range []string{"：", ":", "改用", "採用", "使用", "用", "是"} {
-		if i := strings.Index(s, sep); i > 0 && i <= 24 {
+		if i := strings.Index(s, sep); i > 0 && len([]rune(s[:i])) <= 24 {
 			return clean(s[:i])
 		}
 	}

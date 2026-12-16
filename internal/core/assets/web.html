@@ -280,6 +280,7 @@
 <div class="zone"><h3>⏰ 排程/觸發結果</h3><div id="morningTriggers"></div></div>
 <div class="zone"><h3>💡 今日建議</h3><div id="morningSuggestions"></div></div>
 <div class="zone"><h3>▶️ 進行中</h3><div id="morningRunning"></div></div>
+<div class="zone"><h3>🔔 主動跟進</h3><div id="morningProactive"></div></div>
 </div><div class="hint" id="morningNote"></div></section>
 <section id="view-offwork" style="display:none"><h2>🌙 下班交接</h2>
 <div class="hint">一鍵進入下班模式：把夜間任務排進佇列，Bot 在電腦開著、HerdingCats 執行中時繼續跑；明天打開先看晨報。電腦睡眠/關機時任務停在佇列，下次啟動自動續跑，不會假裝完成。</div>
@@ -477,6 +478,20 @@
 <div id="setupPiResult" class="hint" style="margin-top:6px"></div></div>
 <div class="item" id="transportCard"><b>🔌 Agent transport</b><div id="transportInfo" class="hint">偵測中…</div><div class="row" style="margin-top:10px"><label>ACP preset（內建 bridge 目前包 Pi）</label><select id="acpPreset" onchange="saveACPPreset()" style="font-size:16px;padding:10px;border-radius:12px"><option value="pi">pi</option><option value="claude">claude</option><option value="codex">codex</option><option value="opencode">opencode</option></select></div></div>
 <div class="item"><b>🤖 Bot 開關</b><div class="hint">預設只啟用通用助理、週報 Bot、貓咪小幫手。其他 Bot 保留但隱藏，需要時在這裡重新啟用。</div><div id="botToggles">載入中…</div></div>
+<div class="item" id="contextMemoryCard"><b>🧠 脈絡記憶與主動跟進</b>
+<div class="hint">偏好/專案/人物/決策等結構化記憶只存在這台電腦，可檢視、編輯（更正會取代舊的）、刪除。主動跟進預設關閉，開啟後才會在對話裡通知完成、排後續建議與卡住提醒，並遵守安靜時段。</div>
+<div id="contextMemoryList" style="margin-top:10px">載入中…</div>
+<div class="row" style="margin-top:10px"><select id="smemCategory" style="font-size:16px;padding:10px;border-radius:12px"><option value="preference">偏好</option><option value="project">專案</option><option value="person">人物</option><option value="decision">決策</option><option value="convention">慣例</option></select>
+<input type="text" id="smemFact" placeholder="例如：我偏好回覆先給結論" style="flex:1;min-width:200px">
+<button class="green" onclick="addStructuredMemory()">記住</button></div>
+<div class="row" style="margin-top:12px;flex-wrap:wrap;gap:12px">
+<label><input type="checkbox" id="proEnabled"> 主動跟進</label>
+<label><input type="checkbox" id="proCompletion"> 完成通知</label>
+<label><input type="checkbox" id="proFollowUp"> 後續建議</label>
+<label><input type="checkbox" id="proReminders"> 卡住/逾期提醒</label>
+<label>安靜 <input type="number" id="proQuietStart" min="0" max="23" style="width:56px"> 時到 <input type="number" id="proQuietEnd" min="0" max="23" style="width:56px"> 時</label>
+<button class="green" onclick="saveProactive()">儲存主動跟進</button></div>
+<div id="contextMemoryResult" class="hint" style="margin-top:6px"></div></div>
 <div id="setupSummary" class="item">載入中…</div>
 <div class="wiz"><div class="step" id="existingCard">
 <label>✅ 使用現有的 Pi 設定（推薦，已設定好 Pi 的人選這個）</label>
