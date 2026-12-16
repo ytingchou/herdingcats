@@ -623,3 +623,16 @@ step. Text deltas are coalesced for smooth streaming.
   Real Pi reuse live-unverified (fake Pi tested).
 - Streaming: immediate typing/route status; first text delta not
   coalesced; SSE flush per event. UI heavy views lazy-load.
+
+## v0.27.0 assistant-ui chat
+- Default web chat rebuilt on assistant-ui primitives (MIT) with a
+  custom ExternalStore runtime over existing APIs: conversations
+  (persisted threads), POST /api/jobs, SSE job events, job actions
+  (cancel/regenerate), /api/upload attachments, /api/inbox inline
+  approvals. Tool-call cards, markdown/code, edit/copy, dictation.
+- Frontend source web-src/; bundle prebuilt + committed + go:embed
+  (internal/core/assets/chat.bundle.js). Install never runs npm,
+  no CDN (offline). Rebuild on dev machine: cd web-src && npm i &&
+  npm run build.
+- Classic UI fallback: ?ui=old or HERDINGCATS_OLD_UI=1 (weekly/
+  artifacts/spaces/needs-you/settings live there).

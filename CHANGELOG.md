@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.27.0 — assistant-ui chat experience
+
+- Chat rebuilt on assistant-ui primitives (MIT) with a custom
+  ExternalStore runtime over existing jobs/SSE/conversation APIs:
+  thread list, streaming, tool-call cards, inline approvals,
+  attachments, markdown/code, edit/regenerate/copy, dictation.
+- Frontend is a prebuilt bundle committed in the repo and
+  go:embed-ed (web-src/ source); install never runs npm, no CDN.
+  Classic UI remains at ?ui=old / HERDINGCATS_OLD_UI=1.
+
 ## v0.26.0 — speed (complexity routing, latency metrics, Pi pool)
 
 - Task complexity classifier (simple/medium/complex: length,
