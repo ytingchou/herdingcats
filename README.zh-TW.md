@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.20.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.21.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -540,7 +540,7 @@ go vet ./... && go test ./...
 | 整合契約 | [docs/integration-contracts.md](docs/integration-contracts.md) |
 | 功能想法（Orca 對照） | [docs/feature-ideas-from-orca.md](docs/feature-ideas-from-orca.md) |
 
-## 週報 dashboard（v0.20.0）
+## 週報 dashboard（v0.21.0）
 
 新手引導時週報 Bot 會詢問是否根據 Pi session log 建立每週週報
 dashboard 空間：週日為一週開始、W651 格式（W＋年份個位數＋週次）、
@@ -549,7 +549,7 @@ dashboard 空間：週日為一週開始、W651 格式（W＋年份個位數＋�
 
 ## 專案狀態
 
-**v0.20.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
+**v0.21.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
 持久任務／訊息、委派上限、自動化觸發器、記憶、
 週報、Jira Data Center 唯讀 client（觸發器/MCP）、Pi RPC + Herdr adapter（能力查核、
 fake fixture 測試）、Pi extension bridge、平行 worktree、review loop、

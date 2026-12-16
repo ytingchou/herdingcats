@@ -544,3 +544,6 @@ allowlist or owner-run rewrite — see `docs/oss-scanner.zh-TW.md`.
   schedule + refresh-on-open when stale.
 - CLI `onboarding weekly-dashboard [--no|refresh]`, API
   `POST /api/onboarding/weekly-dashboard {enable}`.
+
+## v0.21 needs-you + ACP
+Needs-you badges only blocking risky decisions; informational items never badge. Remembered per-bot+action policies auto-answer (credential never). ACP adapter via HERDINGCATS_ACP_CMD (stdio JSON-RPC, session/request_permission typed options); fallback Pi RPC, Pi ACP unverified.

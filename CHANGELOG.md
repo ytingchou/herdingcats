@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.21.0 — needs-you tuning + ACP
+
+- Needs-you only blocking risky decisions; informational never badges,
+  dedupe/cooldown, auto-expire, remembered allow/deny policies.
+- ACP client adapter (HERDINGCATS_ACP_CMD) with typed permission options
+  mapped to policy/needs-you; Pi RPC fallback.
+
 ## v0.20.0 — weekly report dashboard onboarding
 
 - Onboarding: weekly reporter Bot asks whether to build a weekly
