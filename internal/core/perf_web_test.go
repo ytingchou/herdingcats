@@ -25,7 +25,7 @@ func TestApproveAsyncAndHealthFastDuringSlowTask(t *testing.T) {
 	fakePi := writeStreamingFakePi(t) // SLEEPLONG sleeps 30s
 	t.Setenv("PATH", filepath.Dir(fakePi)+":"+os.Getenv("PATH"))
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	h := ws.handler()
 
 	task, _ := a.prepareTask(mustBot(t, a, "architect"), "SLEEPLONG deploy?", nil, "", execOptions{source: "run"})
@@ -41,12 +41,12 @@ func TestApproveAsyncAndHealthFastDuringSlowTask(t *testing.T) {
 		t.Fatal("inbox item missing")
 	}
 	// Warm health cache.
-	if rec := webReq(h, "GET", "/api/health", "", "test-token"); rec.Code != 200 {
+	if rec := webReq(h, "GET", "/api/health", "", testWebToken); rec.Code != 200 {
 		t.Fatalf("warm health code=%d", rec.Code)
 	}
 
 	start := time.Now()
-	rec := webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, "test-token")
+	rec := webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, testWebToken)
 	approveDur := time.Since(start)
 	if rec.Code != 200 {
 		t.Fatalf("approve code=%d body=%s", rec.Code, rec.Body)
@@ -68,7 +68,7 @@ func TestApproveAsyncAndHealthFastDuringSlowTask(t *testing.T) {
 	// While the slow task runs, health/home/inbox must respond fast.
 	for _, path := range []string{"/api/health", "/api/home", "/api/inbox", "/api/bots"} {
 		start = time.Now()
-		rec = webReq(h, "GET", path, "", "test-token")
+		rec = webReq(h, "GET", path, "", testWebToken)
 		dur := time.Since(start)
 		t.Logf("%s during slow task: %s code=%d", path, dur, rec.Code)
 		if rec.Code != 200 {
@@ -95,7 +95,7 @@ func TestApproveAsyncAndHealthFastDuringSlowTask(t *testing.T) {
 func TestApproveJobCompletesTask(t *testing.T) {
 	t.Setenv("HERDINGCATS_DEMO", "1")
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	h := ws.handler()
 	task, _ := a.prepareTask(mustBot(t, a, "architect"), "deploy?", nil, "", execOptions{source: "run"})
 	a.store.Transition(task, "WaitingForHuman")
@@ -106,7 +106,7 @@ func TestApproveJobCompletesTask(t *testing.T) {
 			item = it
 		}
 	}
-	rec := webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, "test-token")
+	rec := webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("approve code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -208,10 +208,10 @@ func webReqETag(h http.Handler, path, token, etag string) *httptest.ResponseReco
 // Batch C: polling endpoints answer 304 to If-None-Match.
 func TestPollingETag304(t *testing.T) {
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	h := ws.handler()
 	for _, path := range []string{"/api/health", "/api/home", "/api/tasks", "/api/layouts/active"} {
-		rec := webReqETag(h, path, "test-token", "")
+		rec := webReqETag(h, path, testWebToken, "")
 		if rec.Code != 200 {
 			t.Fatalf("%s code=%d body=%s", path, rec.Code, rec.Body)
 		}
@@ -219,7 +219,7 @@ func TestPollingETag304(t *testing.T) {
 		if etag == "" {
 			t.Fatalf("%s missing ETag", path)
 		}
-		rec2 := webReqETag(h, path, "test-token", etag)
+		rec2 := webReqETag(h, path, testWebToken, etag)
 		if rec2.Code != http.StatusNotModified {
 			t.Fatalf("%s If-None-Match: code=%d want 304 body=%s", path, rec2.Code, rec2.Body)
 		}
@@ -227,7 +227,7 @@ func TestPollingETag304(t *testing.T) {
 			t.Fatalf("%s 304 must have no body, got %d bytes", path, rec2.Body.Len())
 		}
 		// Weak validator + unquoted forms also match.
-		if rec3 := webReqETag(h, path, "test-token", "W/"+etag); rec3.Code != 304 {
+		if rec3 := webReqETag(h, path, testWebToken, "W/"+etag); rec3.Code != 304 {
 			t.Fatalf("%s weak etag code=%d want 304", path, rec3.Code)
 		}
 	}
@@ -249,10 +249,10 @@ func TestTasksAPISummaryPagination(t *testing.T) {
 			CreatedAt:      base, UpdatedAt: base.Add(time.Duration(i) * time.Minute),
 		})
 	}
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	h := ws.handler()
 
-	rec := webReq(h, "GET", "/api/tasks?limit=2&offset=1", "", "test-token")
+	rec := webReq(h, "GET", "/api/tasks?limit=2&offset=1", "", testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -273,7 +273,7 @@ func TestTasksAPISummaryPagination(t *testing.T) {
 		t.Fatalf("objective not truncated: %d runes", n)
 	}
 	// Status filter + limit clamp.
-	rec = webReq(h, "GET", "/api/tasks?status=Failed&limit=99999", "", "test-token")
+	rec = webReq(h, "GET", "/api/tasks?status=Failed&limit=99999", "", testWebToken)
 	json.Unmarshal(rec.Body.Bytes(), &page)
 	if len(page) != 1 || page[0]["id"] != "task-4" {
 		t.Fatalf("status filter page=%v", page)
@@ -282,7 +282,7 @@ func TestTasksAPISummaryPagination(t *testing.T) {
 		t.Fatalf("X-Limit=%q want clamped 500", got)
 	}
 	// Default page is capped too.
-	rec = webReq(h, "GET", "/api/tasks", "", "test-token")
+	rec = webReq(h, "GET", "/api/tasks", "", testWebToken)
 	json.Unmarshal(rec.Body.Bytes(), &page)
 	if len(page) != 5 {
 		t.Fatalf("default page len=%d want 5", len(page))

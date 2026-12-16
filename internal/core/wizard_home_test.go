@@ -92,7 +92,7 @@ func TestWizardCreateFlowAPI(t *testing.T) {
 	if rec := webReq(h, "POST", "/api/bot-wizard/draft", `{"description":"盯 Airflow"}`, ""); rec.Code != 401 {
 		t.Fatalf("draft no token code=%d", rec.Code)
 	}
-	rec := webReq(h, "POST", "/api/bot-wizard/draft", `{"description":"幫我盯 Airflow 有沒有失敗的 DAG"}`, "test-token")
+	rec := webReq(h, "POST", "/api/bot-wizard/draft", `{"description":"幫我盯 Airflow 有沒有失敗的 DAG"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("draft code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -106,7 +106,7 @@ func TestWizardCreateFlowAPI(t *testing.T) {
 	d := dr.Draft
 	d.Answers = map[string]string{"frequency": "hourly"}
 	body, _ := json.Marshal(map[string]any{"draft": d, "with_automation": true})
-	rec = webReq(h, "POST", "/api/bot-wizard/create", string(body), "test-token")
+	rec = webReq(h, "POST", "/api/bot-wizard/create", string(body), testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("create code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -135,7 +135,7 @@ func TestWizardCreateFlowAPI(t *testing.T) {
 		t.Fatal("patrol not created")
 	}
 	// templates list
-	rec = webReq(h, "GET", "/api/bot-wizard/templates", "", "test-token")
+	rec = webReq(h, "GET", "/api/bot-wizard/templates", "", testWebToken)
 	var tr struct {
 		Templates []map[string]any `json:"templates"`
 		Bots      []map[string]any `json:"bots"`
@@ -155,7 +155,7 @@ func TestWizardDuplicateAndClone(t *testing.T) {
 	}
 	// duplicate: 409 + suggested id via API
 	body, _ := json.Marshal(map[string]any{"draft": a.draftFromDescription("幫我 review PR")})
-	rec := webReq(h, "POST", "/api/bot-wizard/create", string(body), "test-token")
+	rec := webReq(h, "POST", "/api/bot-wizard/create", string(body), testWebToken)
 	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "suggested_id") {
 		t.Fatalf("duplicate code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -177,7 +177,7 @@ func TestWizardDuplicateAndClone(t *testing.T) {
 		t.Fatal("clone duplicate should error")
 	}
 	rec = webReq(h, "POST", "/api/bot-wizard/from-template",
-		`{"source_id":"weekly-reporter","name":"週報二號","emoji":"🐰","tone":"親切"}`, "test-token")
+		`{"source_id":"weekly-reporter","name":"週報二號","emoji":"🐰","tone":"親切"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("from-template code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -196,7 +196,7 @@ func TestWizardTestDriveAPI(t *testing.T) {
 	ws, h := testWeb(t)
 	d := ws.app.draftFromDescription("幫我寫測試")
 	body, _ := json.Marshal(map[string]any{"draft": d, "task": d.Examples[0]})
-	rec := webReq(h, "POST", "/api/bot-wizard/test-drive", string(body), "test-token")
+	rec := webReq(h, "POST", "/api/bot-wizard/test-drive", string(body), testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("test-drive code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -301,12 +301,12 @@ func TestHomeInlineActionsAPI(t *testing.T) {
 	if rec := webReq(h, "GET", "/api/home", "", ""); rec.Code != 401 {
 		t.Fatalf("home no token code=%d", rec.Code)
 	}
-	rec := webReq(h, "GET", "/api/home", "", "test-token")
+	rec := webReq(h, "GET", "/api/home", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"needs_you"`) {
 		t.Fatalf("home code=%d body=%s", rec.Code, rec.Body)
 	}
 	// cancel queued task inline
-	rec = webReq(h, "POST", "/api/home/action", `{"kind":"task","id":"task-q","action":"cancel"}`, "test-token")
+	rec = webReq(h, "POST", "/api/home/action", `{"kind":"task","id":"task-q","action":"cancel"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("cancel code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -314,7 +314,7 @@ func TestHomeInlineActionsAPI(t *testing.T) {
 		t.Fatalf("task-q status=%s", a.store.FindTask("task-q").Status)
 	}
 	// retry failed task inline -> new job
-	rec = webReq(h, "POST", "/api/home/action", `{"kind":"task","id":"task-f","action":"retry"}`, "test-token")
+	rec = webReq(h, "POST", "/api/home/action", `{"kind":"task","id":"task-f","action":"retry"}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"job"`) {
 		t.Fatalf("retry code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -336,7 +336,7 @@ func TestHomeInlineActionsAPI(t *testing.T) {
 			item = it
 		}
 	}
-	rec = webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, "test-token")
+	rec = webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, testWebToken)
 	if rec.Code != 200 || item.Status != "approved" {
 		t.Fatalf("inbox approve code=%d status=%s", rec.Code, item.Status)
 	}

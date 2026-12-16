@@ -12,7 +12,7 @@ import (
 func testWeb(t *testing.T) (*webServer, http.Handler) {
 	t.Helper()
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	return ws, ws.handler()
 }
 
@@ -39,7 +39,7 @@ func TestWebTokenRequiredAndBotsList(t *testing.T) {
 	if rec := webReq(h, "GET", "/", "", ""); rec.Code != 401 {
 		t.Fatalf("page no token: code=%d", rec.Code)
 	}
-	rec := webReq(h, "GET", "/api/bots", "", "test-token")
+	rec := webReq(h, "GET", "/api/bots", "", testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("bots code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -47,7 +47,7 @@ func TestWebTokenRequiredAndBotsList(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &bots); err != nil || len(bots) != 17 {
 		t.Fatalf("bots=%d err=%v", len(bots), err)
 	}
-	rec = webReq(h, "GET", "/?token=test-token", "", "")
+	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "想請 Bot 團隊幫什麼忙") {
 		t.Fatalf("page code=%d", rec.Code)
 	}
@@ -55,7 +55,7 @@ func TestWebTokenRequiredAndBotsList(t *testing.T) {
 
 func TestWebAskRoutingAndInboxApprove(t *testing.T) {
 	ws, h := testWeb(t)
-	rec := webReq(h, "POST", "/api/ask", `{"text":"Jira 有哪些逾期工單？"}`, "test-token")
+	rec := webReq(h, "POST", "/api/ask", `{"text":"Jira 有哪些逾期工單？"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("ask code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -78,7 +78,7 @@ func TestWebAskRoutingAndInboxApprove(t *testing.T) {
 	if item == nil {
 		t.Fatal("inbox item missing")
 	}
-	rec = webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, "test-token")
+	rec = webReq(h, "POST", "/api/inbox/"+item.ID+"/approve", `{}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("inbox approve code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -99,7 +99,7 @@ func TestWebAskRoutingAndInboxApprove(t *testing.T) {
 	if task.Status != "Completed" {
 		t.Fatalf("task=%s want Completed after async approve job", task.Status)
 	}
-	rec = webReq(h, "GET", "/api/health", "", "test-token")
+	rec = webReq(h, "GET", "/api/health", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "inbox_open") {
 		t.Fatalf("health code=%d body=%s", rec.Code, rec.Body)
 	}

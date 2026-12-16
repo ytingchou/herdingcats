@@ -412,14 +412,14 @@ func TestMeetingSSEEventsReplayAndHeartbeat(t *testing.T) {
 	a := ws.app
 	// Start via API, then stream events until done (recorder blocks).
 	rec := webReq(h, "POST", "/api/meetings",
-		`{"topic":"SSE 會議測試","participants":["architect","code-reviewer"]}`, "test-token")
+		`{"topic":"SSE 會議測試","participants":["architect","code-reviewer"]}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("create meeting code=%d body=%s", rec.Code, rec.Body)
 	}
 	var view map[string]any
 	json.Unmarshal(rec.Body.Bytes(), &view)
 	id := view["meeting"].(map[string]any)["id"].(string)
-	rec = webReq(h, "GET", "/api/meetings/"+id+"/events", "", "test-token")
+	rec = webReq(h, "GET", "/api/meetings/"+id+"/events", "", testWebToken)
 	body := rec.Body.String()
 	for _, want := range []string{"event: speech", "event: vote", "event: decision", "event: done", "event: heartbeat", "DEMO"} {
 		if !strings.Contains(body, want) {
@@ -427,17 +427,17 @@ func TestMeetingSSEEventsReplayAndHeartbeat(t *testing.T) {
 		}
 	}
 	// Replay for a finished meeting comes from stored speeches.
-	rec = webReq(h, "GET", "/api/meetings/"+id+"/events", "", "test-token")
+	rec = webReq(h, "GET", "/api/meetings/"+id+"/events", "", testWebToken)
 	body = rec.Body.String()
 	if !strings.Contains(body, "event: speech") || !strings.Contains(body, "event: done") {
 		t.Fatalf("replay SSE:\n%s", body)
 	}
 	// List + get + propose endpoints.
-	if rec := webReq(h, "GET", "/api/meetings", "", "test-token"); rec.Code != 200 ||
+	if rec := webReq(h, "GET", "/api/meetings", "", testWebToken); rec.Code != 200 ||
 		!strings.Contains(rec.Body.String(), id) {
 		t.Fatalf("list meetings code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/meetings/propose", `{"topic":"提議測試","by":"architect"}`, "test-token")
+	rec = webReq(h, "POST", "/api/meetings/propose", `{"topic":"提議測試","by":"architect"}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "inbox_id") {
 		t.Fatalf("propose code=%d body=%s", rec.Code, rec.Body)
 	}

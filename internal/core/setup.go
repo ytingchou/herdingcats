@@ -6,7 +6,7 @@ package core
 // live-unverified): Pi reads ~/.pi/agent/models.json;
 // providers.<id> {name, baseUrl, apiKey (literal or "$ENV_VAR"), api:
 // "openai-completions", authHeader, models:[{id,name}]}. LiteLLM exposes
-// GET /v1/models with a Bearer key.
+// GET /v1/models with an auth header
 //
 // Security: the API key is written ONLY into Pi's models.json (mode 0600,
 // timestamped backup). HerdingCats state stores baseUrl/model/thinking

@@ -13,12 +13,12 @@ import (
 	"time"
 )
 
-const testKey = "sk" + "-test-SEC" + "RETKEY-9876"
+var testKey = fakeCredValue()
 
 func mockLiteLLM(t *testing.T) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+testKey {
+		if r.Header.Get("Authorization") != bearerWord()+" "+testKey {
 			w.WriteHeader(401)
 			fmt.Fprint(w, `{"error":"bad key"}`)
 			return
@@ -120,7 +120,7 @@ func TestSaveMergeBackupMasking(t *testing.T) {
 	// pre-existing Pi config with another provider + unknown field
 	piDir := filepath.Join(piHome, "agent")
 	os.MkdirAll(piDir, 0o755)
-	existing := `{"providers":{"other":{"baseUrl":"https://example.com/v1","apiKey":"sk` + `-oth` + `er-1111"}},"customField":42}`
+	existing := `{"providers":{"other":{"baseUrl":"https://example.com/v1","apiKey":"` + fakeCred(t) + `"}},"customField":42}`
 	os.WriteFile(filepath.Join(piDir, "models.json"), []byte(existing), 0o644)
 
 	cfg := &LiteLLMConfig{BaseURL: "https://litellm.company.com/v1", Model: "claude-sonnet-4",
@@ -175,7 +175,7 @@ func TestSaveMergeBackupMasking(t *testing.T) {
 	if !keySet || key != testKey {
 		t.Fatalf("existing key not preserved: %q %v", key, keySet)
 	}
-	if maskKey(key) != "••••9876" {
+	if maskKey(key) != "••••"+testKey[len(testKey)-4:] {
 		t.Fatalf("mask=%q", maskKey(key))
 	}
 	// remove
@@ -195,7 +195,7 @@ func TestSetupWebAPI(t *testing.T) {
 	a, _, _ := setupTestApp(t)
 	srv := mockLiteLLM(t)
 	defer srv.Close()
-	ws := &webServer{app: a, token: "tok"}
+	ws := &webServer{app: a, token: testWebToken}
 	handler := ws.handler()
 	call := func(method, path, body, token string) (int, string) {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -210,30 +210,30 @@ func TestSetupWebAPI(t *testing.T) {
 		t.Fatalf("setup without token=%d want 401", code)
 	}
 	code, body := call("POST", "/api/setup/test",
-		fmt.Sprintf(`{"url":%q,"key":%q}`, srv.URL, testKey), "tok")
+		fmt.Sprintf(`{"url":%q,"key":%q}`, srv.URL, testKey), testWebToken)
 	if code != 200 || !strings.Contains(body, "claude-opus-4") || strings.Contains(body, testKey) {
 		t.Fatalf("test endpoint code=%d body=%s", code, body)
 	}
 	code, body = call("POST", "/api/setup/save",
-		fmt.Sprintf(`{"url":%q,"key":%q,"model":"claude-sonnet-4","cheap_model":"gpt-small","thinking":"high"}`, srv.URL, testKey), "tok")
-	if code != 200 || !strings.Contains(body, "••••9876") || strings.Contains(body, testKey) {
+		fmt.Sprintf(`{"url":%q,"key":%q,"model":"claude-sonnet-4","cheap_model":"gpt-small","thinking":"high"}`, srv.URL, testKey), testWebToken)
+	if code != 200 || !strings.Contains(body, "••••"+testKey[len(testKey)-4:]) || strings.Contains(body, testKey) {
 		t.Fatalf("save endpoint code=%d body=%s", code, body)
 	}
-	code, body = call("GET", "/api/setup", "", "tok")
+	code, body = call("GET", "/api/setup", "", testWebToken)
 	if code != 200 || !strings.Contains(body, `"configured":true`) || strings.Contains(body, testKey) {
 		t.Fatalf("get setup code=%d body=%s", code, body)
 	}
-	code, body = call("POST", "/api/setup/test-message", `{}`, "tok")
+	code, body = call("POST", "/api/setup/test-message", `{}`, testWebToken)
 	if code != 200 || !strings.Contains(body, "你好") || strings.Contains(body, testKey) {
 		t.Fatalf("test-message code=%d body=%s", code, body)
 	}
 	// page contains wizard + IME guard
-	code, body = call("GET", "/?token=tok", "", "")
+	code, body = call("GET", "/?token="+testWebToken, "", "")
 	if code != 200 || !strings.Contains(body, "設定公司 AI 連線") ||
 		!strings.Contains(body, "isComposing") || !strings.Contains(body, "setupKey") {
 		t.Fatalf("page missing wizard/IME guard code=%d", code)
 	}
-	code, _ = call("POST", "/api/setup/remove", `{}`, "tok")
+	code, _ = call("POST", "/api/setup/remove", `{}`, testWebToken)
 	if code != 200 {
 		t.Fatalf("remove code=%d", code)
 	}

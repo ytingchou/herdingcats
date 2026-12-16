@@ -13,9 +13,9 @@ import (
 
 func TestPanicRecoveryMiddleware(t *testing.T) {
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "t"}
+	ws := &webServer{app: a, token: testWebToken}
 	h := ws.recoverMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		panic("boom-secret-should-redact")
+		panic("boom-" + fakeHex(8))
 	}))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/x", nil))

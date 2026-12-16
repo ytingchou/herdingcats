@@ -93,27 +93,27 @@ func TestModSandboxPermissionDenial(t *testing.T) {
 		t.Fatal(problems)
 	}
 	// Allowed call works.
-	rec := webReq(h, "POST", "/api/mods/probe/call", `{"method":"bots","params":{}}`, "test-token")
+	rec := webReq(h, "POST", "/api/mods/probe/call", `{"method":"bots","params":{}}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("allowed call code=%d body=%s", rec.Code, rec.Body)
 	}
 	// Undeclared permissions are denied server-side, whatever the JS asks.
 	for _, method := range []string{"inbox", "approve", "chat", "meeting", "storage.get", "cost"} {
 		rec = webReq(h, "POST", "/api/mods/probe/call",
-			`{"method":"`+method+`","params":{"id":"x","text":"hi","topic":"t","key":"k"}}`, "test-token")
+			`{"method":"`+method+`","params":{"id":"x","text":"hi","topic":"t","key":"k"}}`, testWebToken)
 		if rec.Code != 403 || !strings.Contains(rec.Body.String(), "權限不足") {
 			t.Fatalf("method %s should be denied: code=%d body=%s", method, rec.Code, rec.Body)
 		}
 	}
 	// Unknown method denied too.
-	rec = webReq(h, "POST", "/api/mods/probe/call", `{"method":"exec","params":{}}`, "test-token")
+	rec = webReq(h, "POST", "/api/mods/probe/call", `{"method":"exec","params":{}}`, testWebToken)
 	if rec.Code != 403 {
 		t.Fatalf("unknown method code=%d", rec.Code)
 	}
 	// Disabled mod: bridge closed even for declared permissions.
 	a.store.State.ModEnabled["probe"] = false
 	a.store.Save()
-	rec = webReq(h, "POST", "/api/mods/probe/call", `{"method":"bots","params":{}}`, "test-token")
+	rec = webReq(h, "POST", "/api/mods/probe/call", `{"method":"bots","params":{}}`, testWebToken)
 	if rec.Code != 403 || !strings.Contains(rec.Body.String(), "停用") {
 		t.Fatalf("disabled mod code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -138,7 +138,7 @@ func TestModStorageIsolationAndCaps(t *testing.T) {
 			t.Fatal(problems)
 		}
 	}
-	if _, err := ws.modCall("notes-a", "storage.set", map[string]any{"key": "k", "value": "secret-a"}); err != nil {
+	if _, err := ws.modCall("notes-a", "storage.set", map[string]any{"key": "k", "value": fakeHex(8)}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := ws.modCall("notes-b", "storage.get", map[string]any{"key": "k"})
@@ -256,7 +256,7 @@ func TestLayoutModBlock(t *testing.T) {
 
 func TestGalleryWebAPIAndUIWiring(t *testing.T) {
 	_, h := testWeb(t)
-	rec := webReq(h, "GET", "/api/gallery", "", "test-token")
+	rec := webReq(h, "GET", "/api/gallery", "", testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("gallery code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -268,16 +268,16 @@ func TestGalleryWebAPIAndUIWiring(t *testing.T) {
 	if len(payload.Entries) != 46 || payload.Counts["mod"] != 14 || payload.Counts["space"] != 4 {
 		t.Fatalf("entries=%d counts=%v", len(payload.Entries), payload.Counts)
 	}
-	rec = webReq(h, "POST", "/api/gallery/install", `{"id":"mod-agent-cards"}`, "test-token")
+	rec = webReq(h, "POST", "/api/gallery/install", `{"id":"mod-agent-cards"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("install code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "GET", "/api/mods/agent-cards/code", "", "test-token")
+	rec = webReq(h, "GET", "/api/mods/agent-cards/code", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "hc.call") {
 		t.Fatalf("mod code code=%d", rec.Code)
 	}
 	// UI wiring: gallery view, sandboxed iframe, CSP, bridge validation.
-	page := webReq(h, "GET", "/", "", "test-token").Body.String()
+	page := webReq(h, "GET", "/", "", testWebToken).Body.String()
 	for _, needle := range []string{
 		`id="view-gallery"`, `id="tab-gallery"`, "function loadGallery",
 		`sandbox','allow-scripts'`, "connect-src", "data-mod-host",

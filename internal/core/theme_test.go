@@ -67,12 +67,12 @@ func TestThemePresetsAndNormalize(t *testing.T) {
 func TestThemeAPI(t *testing.T) {
 	_, h := testWeb(t)
 
-	rec := webReq(h, "GET", "/api/theme", "", "test-token")
+	rec := webReq(h, "GET", "/api/theme", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "貓咪咖啡館") {
 		t.Fatalf("GET theme code=%d body=%s", rec.Code, rec.Body)
 	}
 	// Prompt applies + persists.
-	rec = webReq(h, "POST", "/api/theme/prompt", `{"prompt":"深海夜晚、辦公室場景"}`, "test-token")
+	rec = webReq(h, "POST", "/api/theme/prompt", `{"prompt":"深海夜晚、辦公室場景"}`, testWebToken)
 	var resp struct {
 		Theme   Theme    `json:"theme"`
 		Matched []string `json:"matched"`
@@ -82,22 +82,22 @@ func TestThemeAPI(t *testing.T) {
 		t.Fatalf("prompt resp=%+v err=%v body=%s", resp, err, rec.Body)
 	}
 	// Undo returns to classic, undo again swaps back.
-	rec = webReq(h, "POST", "/api/theme/undo", `{}`, "test-token")
+	rec = webReq(h, "POST", "/api/theme/undo", `{}`, testWebToken)
 	json.Unmarshal(rec.Body.Bytes(), &resp)
 	if resp.Theme.Scene != "classic" {
 		t.Fatalf("undo theme=%+v", resp.Theme)
 	}
 	// Preset + save + export/import roundtrip.
-	rec = webReq(h, "POST", "/api/theme/preset", `{"preset_id":"game-board"}`, "test-token")
+	rec = webReq(h, "POST", "/api/theme/preset", `{"preset_id":"game-board"}`, testWebToken)
 	json.Unmarshal(rec.Body.Bytes(), &resp)
 	if resp.Theme.SceneVariant != "game" {
 		t.Fatalf("preset theme=%+v", resp.Theme)
 	}
-	rec = webReq(h, "POST", "/api/theme/save", `{"name":"我的遊戲風"}`, "test-token")
+	rec = webReq(h, "POST", "/api/theme/save", `{"name":"我的遊戲風"}`, testWebToken)
 	if !strings.Contains(rec.Body.String(), "我的遊戲風") {
 		t.Fatalf("save body=%s", rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/theme/export", `{}`, "test-token")
+	rec = webReq(h, "POST", "/api/theme/export", `{}`, testWebToken)
 	var exp struct {
 		Pack string `json:"pack"`
 	}
@@ -105,21 +105,21 @@ func TestThemeAPI(t *testing.T) {
 	if !strings.Contains(exp.Pack, "herdingcats-theme-mod") {
 		t.Fatalf("export pack=%s", exp.Pack)
 	}
-	webReq(h, "POST", "/api/theme/reset", `{}`, "test-token")
+	webReq(h, "POST", "/api/theme/reset", `{}`, testWebToken)
 	packJSON, _ := json.Marshal(map[string]string{"pack": exp.Pack})
-	rec = webReq(h, "POST", "/api/theme/import", string(packJSON), "test-token")
+	rec = webReq(h, "POST", "/api/theme/import", string(packJSON), testWebToken)
 	json.Unmarshal(rec.Body.Bytes(), &resp)
 	if resp.Theme.SceneVariant != "game" {
 		t.Fatalf("import theme=%+v body=%s", resp.Theme, rec.Body)
 	}
 	// Garbage pack rejected.
-	rec = webReq(h, "POST", "/api/theme/import", `{"pack":"{}"}`, "test-token")
+	rec = webReq(h, "POST", "/api/theme/import", `{"pack":"{}"}`, testWebToken)
 	if rec.Code != 400 {
 		t.Fatalf("garbage import code=%d", rec.Code)
 	}
 	// Onboarding flag.
-	webReq(h, "POST", "/api/theme/onboarded", `{}`, "test-token")
-	rec = webReq(h, "GET", "/api/theme", "", "test-token")
+	webReq(h, "POST", "/api/theme/onboarded", `{}`, testWebToken)
+	rec = webReq(h, "GET", "/api/theme", "", testWebToken)
 	if !strings.Contains(rec.Body.String(), `"onboarded":true`) {
 		t.Fatalf("onboarded body=%s", rec.Body)
 	}

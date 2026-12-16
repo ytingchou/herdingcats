@@ -67,7 +67,7 @@ func TestHelperFAQFallback(t *testing.T) {
 func TestHelpAPIWithoutAI(t *testing.T) {
 	_, h := testWeb(t)
 	// FAQ answer works before AI setup.
-	rec := webReq(h, "POST", "/api/help", `{"text":"怎麼開始？","page":"首頁"}`, "test-token")
+	rec := webReq(h, "POST", "/api/help", `{"text":"怎麼開始？","page":"首頁"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("help code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -79,7 +79,7 @@ func TestHelpAPIWithoutAI(t *testing.T) {
 		t.Fatalf("unexpected help response: %v", r)
 	}
 	// Unknown question without AI: honest fallback, no fake AI answer.
-	rec = webReq(h, "POST", "/api/help", `{"text":"量子力學是什麼"}`, "test-token")
+	rec = webReq(h, "POST", "/api/help", `{"text":"量子力學是什麼"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("help fallback code=%d", rec.Code)
 	}

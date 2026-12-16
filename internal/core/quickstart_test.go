@@ -10,7 +10,7 @@ import (
 
 func TestWebWelcomeAndPreset(t *testing.T) {
 	_, h := testWeb(t)
-	rec := webReq(h, "GET", "/api/welcome", "", "test-token")
+	rec := webReq(h, "GET", "/api/welcome", "", testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("welcome code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -24,26 +24,26 @@ func TestWebWelcomeAndPreset(t *testing.T) {
 		t.Fatalf("welcome=%+v err=%v", w, err)
 	}
 	// preset picker applies a preset
-	rec = webReq(h, "POST", "/api/preset", `{"name":"java-dev"}`, "test-token")
+	rec = webReq(h, "POST", "/api/preset", `{"name":"java-dev"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("preset code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/preset", `{"name":"nope"}`, "test-token")
+	rec = webReq(h, "POST", "/api/preset", `{"name":"nope"}`, testWebToken)
 	if rec.Code != 400 {
 		t.Fatalf("bad preset code=%d", rec.Code)
 	}
 	// dismiss is remembered server-side
-	rec = webReq(h, "POST", "/api/welcome/dismiss", `{}`, "test-token")
+	rec = webReq(h, "POST", "/api/welcome/dismiss", `{}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("dismiss code=%d", rec.Code)
 	}
-	rec = webReq(h, "GET", "/api/welcome", "", "test-token")
+	rec = webReq(h, "GET", "/api/welcome", "", testWebToken)
 	json.Unmarshal(rec.Body.Bytes(), &w)
 	if w.Show {
 		t.Fatal("welcome still shows after dismiss")
 	}
 	// page contains welcome card + IME guard
-	rec = webReq(h, "GET", "/?token=test-token", "", "")
+	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
 	for _, s := range []string{"歡迎來到貓咪團隊", "練習模式", "isComposing", "presetChips"} {
 		if !strings.Contains(rec.Body.String(), s) {
 			t.Fatalf("page missing %q", s)

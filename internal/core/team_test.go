@@ -243,7 +243,7 @@ func TestTeamWebAPIAndSSE(t *testing.T) {
 		t.Fatalf("team no-token code=%d", rec.Code)
 	}
 	rec := webReq(h, "POST", "/api/team",
-		`{"goal":"開發監控頁面，前端 Next.js，後端 Spring Boot","group":"engineering-team","parallel":3}`, "test-token")
+		`{"goal":"開發監控頁面，前端 Next.js，後端 Spring Boot","group":"engineering-team","parallel":3}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("create team code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -258,17 +258,17 @@ func TestTeamWebAPIAndSSE(t *testing.T) {
 		t.Fatalf("web team status=%s", run.Status)
 	}
 	// board + history replay via SSE (finished run replays persisted messages)
-	rec = webReq(h, "GET", "/api/team/"+run.ID, "", "test-token")
+	rec = webReq(h, "GET", "/api/team/"+run.ID, "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "團隊彙整") {
 		t.Fatalf("board code=%d", rec.Code)
 	}
-	rec = webReq(h, "GET", "/api/team/"+run.ID+"/events", "", "test-token")
+	rec = webReq(h, "GET", "/api/team/"+run.ID+"/events", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "event: message") ||
 		!strings.Contains(rec.Body.String(), "event: done") {
 		t.Fatalf("sse replay code=%d body=%.200s", rec.Code, rec.Body)
 	}
 	// page contains team tab
-	rec = webReq(h, "GET", "/?token=test-token", "", "")
+	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
 	if !strings.Contains(rec.Body.String(), "團隊協作") || !strings.Contains(rec.Body.String(), "共享任務板") {
 		t.Fatal("team UI missing from page")
 	}

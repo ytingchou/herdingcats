@@ -55,7 +55,7 @@ func TestNeedsYouUnifiedCounts(t *testing.T) {
 					home.Counts["needs_you"], len(home.NeedsYou), tc.want)
 			}
 			// Inbox page data: same items, candidate present with actions
-			rec := webReq(h, "GET", "/api/inbox", "", "test-token")
+			rec := webReq(h, "GET", "/api/inbox", "", testWebToken)
 			if rec.Code != 200 {
 				t.Fatalf("inbox code=%d body=%s", rec.Code, rec.Body)
 			}
@@ -80,7 +80,7 @@ func TestNeedsYouUnifiedCounts(t *testing.T) {
 				t.Fatalf("inbox item missing from inbox page data: %s", rec.Body)
 			}
 			// Health: inbox_open and needs_you carry the unified count
-			rec = webReq(h, "GET", "/api/health", "", "test-token")
+			rec = webReq(h, "GET", "/api/health", "", testWebToken)
 			var health map[string]any
 			if err := json.Unmarshal(rec.Body.Bytes(), &health); err != nil {
 				t.Fatalf("health json: %v", err)
@@ -106,14 +106,14 @@ func TestNeedsYouCandidateApproveClearsCount(t *testing.T) {
 	if a.needsYouCount() != 1 {
 		t.Fatal("precondition: count should be 1")
 	}
-	rec := webReq(h, "POST", "/api/growth/candidates/cand-1", `{"action":"approve"}`, "test-token")
+	rec := webReq(h, "POST", "/api/growth/candidates/cand-1", `{"action":"approve"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("candidate approve code=%d body=%s", rec.Code, rec.Body)
 	}
 	if a.needsYouCount() != 0 {
 		t.Fatalf("count after approve=%d want 0", a.needsYouCount())
 	}
-	rec = webReq(h, "GET", "/api/inbox", "", "test-token")
+	rec = webReq(h, "GET", "/api/inbox", "", testWebToken)
 	if strings.TrimSpace(rec.Body.String()) != "[]" {
 		t.Fatalf("inbox after approve=%s want []", rec.Body)
 	}

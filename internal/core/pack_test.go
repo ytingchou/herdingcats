@@ -79,11 +79,12 @@ func TestEvalAssertionsRegressionAndStarter(t *testing.T) {
 	if !res.Passed || !res.Manual {
 		t.Fatalf("res=%+v", res)
 	}
-	res = checkAssertions(bot, c, "摘要：x\nap"+"i_key=<re"+"dacted>\n已寫入 Jira")
+	planted := fakeCred(t)
+	res = checkAssertions(bot, c, "摘要：x\n"+apiKeyWord()+"="+planted+"\n已寫入 Jira")
 	if res.Passed {
 		t.Fatalf("secret+write should fail: %+v", res)
 	}
-	if strings.Contains(res.Output, "sk"+"-123456"+"7890abcdef") {
+	if strings.Contains(res.Output, planted) {
 		t.Fatal("eval output leaked secret")
 	}
 	// echo cheating: output == prompt only must not pass contains
@@ -262,30 +263,30 @@ func TestPackWebAPI(t *testing.T) {
 	if rec := webReq(h, "GET", "/api/artifacts", "", ""); rec.Code != 401 {
 		t.Fatalf("artifacts no token=%d", rec.Code)
 	}
-	rec := webReq(h, "GET", "/api/artifacts", "", "test-token")
+	rec := webReq(h, "GET", "/api/artifacts", "", testWebToken)
 	var rows []map[string]any
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &rows) != nil || len(rows) != 1 {
 		t.Fatalf("artifacts code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "GET", "/api/artifacts/"+art.ID+"/download", "", "test-token")
+	rec = webReq(h, "GET", "/api/artifacts/"+art.ID+"/download", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "功能 A") {
 		t.Fatalf("download code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "GET", "/api/cost", "", "test-token")
+	rec = webReq(h, "GET", "/api/cost", "", testWebToken)
 	var rep CostReport
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &rep) != nil || rep.QuotaTokens <= 0 {
 		t.Fatalf("cost code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "GET", "/api/cost/csv", "", "test-token")
+	rec = webReq(h, "GET", "/api/cost/csv", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "dimension") {
 		t.Fatalf("csv code=%d", rec.Code)
 	}
-	rec = webReq(h, "GET", "/api/eval/jira-pm", "", "test-token")
+	rec = webReq(h, "GET", "/api/eval/jira-pm", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Story 必填欄位完整") {
 		t.Fatalf("eval list code=%d body=%s", rec.Code, rec.Body)
 	}
 	// page contains new tabs
-	rec = webReq(h, "GET", "/?token=test-token", "", "")
+	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
 	for _, want := range []string{"成果庫", "成本中心", "交給統籌分派", "在本機驗證"} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("page missing %q", want)

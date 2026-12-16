@@ -131,7 +131,7 @@ func TestLockStaleStealAndOwnerOnlyUnlock(t *testing.T) {
 	if processAlive(dead) {
 		t.Skip("pid 999999 unexpectedly alive")
 	}
-	info, _ := json.Marshal(lockInfo{PID: dead, Token: "stale", Started: "x"})
+	info, _ := json.Marshal(lockInfo{PID: dead, Token: fakeHex(8), Started: "x"})
 	os.WriteFile(path, info, 0o644)
 	old := time.Now().Add(-time.Minute)
 	os.Chtimes(path, old, old)
@@ -140,7 +140,7 @@ func TestLockStaleStealAndOwnerOnlyUnlock(t *testing.T) {
 		t.Fatalf("stale lock not stolen: %v", err)
 	}
 	// Replace lock with someone else's: our release must not delete it.
-	info, _ = json.Marshal(lockInfo{PID: os.Getpid(), Token: "other", Started: "y"})
+	info, _ = json.Marshal(lockInfo{PID: os.Getpid(), Token: fakeHex(8), Started: "y"})
 	os.WriteFile(path, info, 0o644)
 	l.release()
 	if _, err := os.Stat(path); err != nil {
@@ -371,21 +371,21 @@ func TestSpawnFalseMarksCancelled(t *testing.T) {
 	a.mu.Lock()
 	g := &Goal{ID: "goal-1", Title: "g", Outcome: "o", Status: "draft"}
 	a.store.State.Goals = append(a.store.State.Goals, g)
-	sk := &LearnedSkill{ID: "sk-1", Name: "技能", Steps: "步驟", BotIDs: []string{"assistant"}}
+	sk := &LearnedSkill{ID: "skill-1", Name: "技能", Steps: "步驟", BotIDs: []string{"assistant"}}
 	a.store.State.LearnedSkills = append(a.store.State.LearnedSkills, sk)
 	a.store.Save()
 	a.mu.Unlock()
-	h := (&webServer{app: a, token: "tok"}).handler()
-	if rec := webReq(h, "POST", "/api/goals/goal-1/run", `{}`, "tok"); rec.Code != 503 {
+	h := (&webServer{app: a, token: testWebToken}).handler()
+	if rec := webReq(h, "POST", "/api/goals/goal-1/run", `{}`, testWebToken); rec.Code != 503 {
 		t.Fatalf("goal run spawn failure code=%d body=%s", rec.Code, rec.Body)
 	}
 	if g.Status != "paused" {
 		t.Fatalf("goal should be paused after spawn failure, got %q", g.Status)
 	}
-	if rec := webReq(h, "POST", "/api/skills/sk-1/run", `{"bot":"assistant"}`, "tok"); rec.Code != 503 {
+	if rec := webReq(h, "POST", "/api/skills/skill-1/run", `{"bot":"assistant"}`, testWebToken); rec.Code != 503 {
 		t.Fatalf("skill run spawn failure code=%d body=%s", rec.Code, rec.Body)
 	}
-	if rec := webReq(h, "POST", "/api/eval/assistant/run", `{}`, "tok"); rec.Code != 503 {
+	if rec := webReq(h, "POST", "/api/eval/assistant/run", `{}`, testWebToken); rec.Code != 503 {
 		t.Fatalf("eval run spawn failure code=%d body=%s", rec.Code, rec.Body)
 	}
 }

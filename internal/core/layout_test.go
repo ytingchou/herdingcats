@@ -144,7 +144,7 @@ func TestLayoutInstallSwitchPersistHotReloadFallback(t *testing.T) {
 
 func TestLayoutAPIExportImportReset(t *testing.T) {
 	_, h := testWeb(t)
-	rec := webReq(h, "GET", "/api/layouts", "", "test-token")
+	rec := webReq(h, "GET", "/api/layouts", "", testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("list code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -155,42 +155,42 @@ func TestLayoutAPIExportImportReset(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list.Layouts) != 5 {
 		t.Fatalf("list=%+v err=%v", list, err)
 	}
-	rec = webReq(h, "POST", "/api/layouts/switch", `{"name":"board"}`, "test-token")
+	rec = webReq(h, "POST", "/api/layouts/switch", `{"name":"board"}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"active":"board"`) {
 		t.Fatalf("switch code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "GET", "/api/layouts/active", "", "test-token")
+	rec = webReq(h, "GET", "/api/layouts/active", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"etag"`) ||
 		!strings.Contains(rec.Body.String(), "team-board") {
 		t.Fatalf("active code=%d body=%s", rec.Code, rec.Body)
 	}
 	// Import with clamp + injection attempt rejected.
 	rec = webReq(h, "POST", "/api/layouts/import",
-		`{"content":"{\"name\":\"mine\",\"root\":{\"type\":\"block\",\"block\":\"text\",\"text\":\"<script>x</script>\"}}"}`, "test-token")
+		`{"content":"{\"name\":\"mine\",\"root\":{\"type\":\"block\",\"block\":\"text\",\"text\":\"<script>x</script>\"}}"}`, testWebToken)
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "純文字") {
 		t.Fatalf("injection import code=%d body=%s", rec.Code, rec.Body)
 	}
 	rec = webReq(h, "POST", "/api/layouts/import",
-		`{"name":"mine","layout":{"name":"mine","label":"我的","root":{"type":"row","children":[{"type":"block","block":"sidebar"},{"type":"block","block":"office","weight":99}]}}}`, "test-token")
+		`{"name":"mine","layout":{"name":"mine","label":"我的","root":{"type":"row","children":[{"type":"block","block":"sidebar"},{"type":"block","block":"office","weight":99}]}}}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"active":"mine"`) ||
 		!strings.Contains(rec.Body.String(), `"weight":5`) {
 		t.Fatalf("import code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/layouts/export", `{"name":"mine"}`, "test-token")
+	rec = webReq(h, "POST", "/api/layouts/export", `{"name":"mine"}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "mine.json") {
 		t.Fatalf("export code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/layouts/reset", `{}`, "test-token")
+	rec = webReq(h, "POST", "/api/layouts/reset", `{}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"active":"classic"`) {
 		t.Fatalf("reset code=%d body=%s", rec.Code, rec.Body)
 	}
 	// Theme prompt switches layouts too.
-	rec = webReq(h, "POST", "/api/theme/prompt", `{"prompt":"使用 office-first layout"}`, "test-token")
+	rec = webReq(h, "POST", "/api/theme/prompt", `{"prompt":"使用 office-first layout"}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "office-first") ||
 		!strings.Contains(rec.Body.String(), "切換版面") {
 		t.Fatalf("prompt layout code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/theme/prompt", `{"prompt":"切換版面 board"}`, "test-token")
+	rec = webReq(h, "POST", "/api/theme/prompt", `{"prompt":"切換版面 board"}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"active":"board"`) {
 		t.Fatalf("prompt board code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -218,7 +218,7 @@ func TestParseLayoutPrompt(t *testing.T) {
 
 func TestOfficeDeskOrderPersistAndCardData(t *testing.T) {
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	h := ws.handler()
 	bots, _ := LoadBots(a.store.Home)
 	if len(bots) < 3 {
@@ -226,7 +226,7 @@ func TestOfficeDeskOrderPersistAndCardData(t *testing.T) {
 	}
 	order := []string{bots[2].ID, bots[0].ID, bots[1].ID, "no-such-bot", bots[0].ID}
 	body, _ := json.Marshal(map[string]any{"order": order})
-	rec := webReq(h, "POST", "/api/office/desk-order", string(body), "test-token")
+	rec := webReq(h, "POST", "/api/office/desk-order", string(body), testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("desk-order code=%d body=%s", rec.Code, rec.Body)
 	}

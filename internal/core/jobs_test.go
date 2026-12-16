@@ -143,7 +143,7 @@ func TestJobSSESequenceAndReplay(t *testing.T) {
 	defer srv.Close()
 	_ = ws
 	req, _ := http.NewRequest("POST", srv.URL+"/api/jobs", strings.NewReader(`{"text":"幫我寫週報","bot":"weekly-reporter"}`))
-	req.Header.Set("X-HC-Token", "test-token")
+	req.Header.Set("X-HC-Token", testWebToken)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func TestJobSSESequenceAndReplay(t *testing.T) {
 
 	readEvents := func(url string, headers map[string]string) []JobEvent {
 		r, _ := http.NewRequest("GET", url, nil)
-		r.Header.Set("X-HC-Token", "test-token")
+		r.Header.Set("X-HC-Token", testWebToken)
 		for k, v := range headers {
 			r.Header.Set(k, v)
 		}
@@ -366,15 +366,15 @@ func TestJobCancelAndInterruptedMarking(t *testing.T) {
 
 func TestPatienceSettingsAPI(t *testing.T) {
 	_, h := testWeb(t)
-	rec := webReq(h, "POST", "/api/settings/patience", `{"patience":"fast"}`, "test-token")
+	rec := webReq(h, "POST", "/api/settings/patience", `{"patience":"fast"}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "快速提醒") {
 		t.Fatalf("set patience code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "GET", "/api/settings/patience", "", "test-token")
+	rec = webReq(h, "GET", "/api/settings/patience", "", testWebToken)
 	if !strings.Contains(rec.Body.String(), `"idle_seconds":20`) {
 		t.Fatalf("get patience body=%s", rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/settings/patience", `{"patience":"bogus"}`, "test-token")
+	rec = webReq(h, "POST", "/api/settings/patience", `{"patience":"bogus"}`, testWebToken)
 	if rec.Code != 400 {
 		t.Fatalf("bogus patience code=%d", rec.Code)
 	}

@@ -81,12 +81,12 @@ func TestOffWorkNightQueueAndReconcile(t *testing.T) {
 
 func TestDailyAPIAndTrayAndWidget(t *testing.T) {
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	srv := httptest.NewServer(ws.handler())
 	defer srv.Close()
 	do := func(method, path, body string) (int, map[string]any) {
 		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
-		req.Header.Set("X-HC-Token", "test-token")
+		req.Header.Set("X-HC-Token", testWebToken)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -113,7 +113,7 @@ func TestDailyAPIAndTrayAndWidget(t *testing.T) {
 		t.Fatalf("dispatch code=%d body=%v", code, r)
 	}
 	// Widget page requires token, serves compact HTML.
-	resp, err := http.Get(srv.URL + "/widget?token=test-token")
+	resp, err := http.Get(srv.URL + "/widget?token=" + testWebToken)
 	if err != nil || resp.StatusCode != 200 {
 		t.Fatalf("widget: %v %v", err, resp)
 	}

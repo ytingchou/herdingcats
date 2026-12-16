@@ -164,39 +164,39 @@ func TestSkillMiningWebAPI(t *testing.T) {
 	t2 := seedTurn(a, "assistant", "幫我整理「專案 Beta」的週報進度", "# 本週完成\n- C\n# 下週計畫\n- D", time.Hour)
 	seedTurn(a, "assistant", "幫我整理「專案 Gamma」的週報進度", "# 本週完成\n- E\n# 下週計畫\n- F", 30*time.Minute)
 	a.store.Save()
-	h := (&webServer{app: a, token: "test-token"}).handler()
+	h := (&webServer{app: a, token: testWebToken}).handler()
 
-	rec := webReq(h, "GET", "/api/skills/timeline?bot=assistant&topic=週報", "", "test-token")
+	rec := webReq(h, "GET", "/api/skills/timeline?bot=assistant&topic=週報", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), t1.ID) {
 		t.Fatalf("timeline code=%d body=%s", rec.Code, rec.Body)
 	}
 	body, _ := json.Marshal(map[string]any{"task_ids": []string{t1.ID, t2.ID}})
-	rec = webReq(h, "POST", "/api/skills/mine", string(body), "test-token")
+	rec = webReq(h, "POST", "/api/skills/mine", string(body), testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "\"draft\"") ||
 		!strings.Contains(rec.Body.String(), "\"provenance\"") {
 		t.Fatalf("mine code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "GET", "/api/skills/suggestions", "", "test-token")
+	rec = webReq(h, "GET", "/api/skills/suggestions", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "3 次") {
 		t.Fatalf("suggestions code=%d body=%s", rec.Code, rec.Body)
 	}
 	// capture start/status/stop (no turns -> honest error)
-	rec = webReq(h, "POST", "/api/skills/capture/start", `{"bot":"assistant"}`, "test-token")
+	rec = webReq(h, "POST", "/api/skills/capture/start", `{"bot":"assistant"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("capture start code=%d body=%s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "GET", "/api/skills/capture/status?bot=assistant", "", "test-token")
+	rec = webReq(h, "GET", "/api/skills/capture/status?bot=assistant", "", testWebToken)
 	if !strings.Contains(rec.Body.String(), "\"active\":true") {
 		t.Fatalf("capture status body=%s", rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/skills/capture/stop", `{"bot":"assistant"}`, "test-token")
+	rec = webReq(h, "POST", "/api/skills/capture/stop", `{"bot":"assistant"}`, testWebToken)
 	if rec.Code != 400 {
 		t.Fatalf("empty capture stop should error honestly, code=%d", rec.Code)
 	}
 	// draft test-run returns a job (DEMO runtime)
 	draft := extractSkillDraft([]*Task{t1, t2}, "mine")
 	dbody, _ := json.Marshal(map[string]any{"draft": draft, "sample": "專案 Delta"})
-	rec = webReq(h, "POST", "/api/skills/draft/test", string(dbody), "test-token")
+	rec = webReq(h, "POST", "/api/skills/draft/test", string(dbody), testWebToken)
 	if rec.Code != 202 || !strings.Contains(rec.Body.String(), "job_id") {
 		t.Fatalf("draft test code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -204,7 +204,7 @@ func TestSkillMiningWebAPI(t *testing.T) {
 	if _, err := a.saveSkill(draft); err != nil {
 		t.Fatal(err)
 	}
-	rec = webReq(h, "GET", "/api/skills?q=週報", "", "test-token")
+	rec = webReq(h, "GET", "/api/skills?q=週報", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), draft.Name) {
 		t.Fatalf("library search code=%d body=%s", rec.Code, rec.Body)
 	}

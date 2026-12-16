@@ -100,7 +100,7 @@ func TestShareImportPackRoundtrip(t *testing.T) {
 	if err := WriteBotFiles(botDir, "my-bot", "My Bot", "helper", "custom", []string{"general"}, "", ""); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(botDir, "credentials.txt"), []byte("hu"+"n"+"ter2"), 0o644)
+	os.WriteFile(filepath.Join(botDir, "credentials.txt"), []byte(fakeHex(12)), 0o644)
 	pack := filepath.Join(t.TempDir(), "pack.zip")
 	if err := a.cmdShare([]string{pack}); err != nil {
 		t.Fatal(err)

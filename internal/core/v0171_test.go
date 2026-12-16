@@ -285,17 +285,19 @@ func TestSubcommandHelpNoSideEffects(t *testing.T) {
 // 6: scanner extensions + pack export gate.
 func TestScannerExtensions(t *testing.T) {
 	s := newSanitizer(nil)
+	intlVal, jpVal, dbPass, sigVal, sig2Val, authVal, amzVal :=
+		fakeHex(8), fakeHex(8), fakeHex(8), fakeHex(8), fakeHex(8), fakeHex(8), fakeHex(8)
 	cases := map[string]string{
-		"密碼：hu" + "nter" + "2secret":                    "hu" + "nter" + "2secret",
-		"パスワード: abcdef123456":                           "abcdef123456",
-		"postgres://user:dbpass@db.internal:5432/app":   "dbpass",
-		"mongodb+srv://u:p@cluster.example.net/db":      "cluster.example.net",
-		"key 0x" + strings.Repeat("ab", 32):             strings.Repeat("ab", 32),
-		"hex " + strings.Repeat("cd", 32):               strings.Repeat("cd", 32),
-		"https://x.example/f?sig=SIGVALUE123&ok=1":      "SIGVALUE123",
-		"https://x.example/f?signature=SIGVALUE456":     "SIGVALUE456",
-		"https://x.example/f?auth=AUTHVALUE789":         "AUTHVALUE789",
-		"https://x.example/f?X-Amz-Signature=AMZSIG000": "AMZSIG000",
+		"密碼：" + intlVal:                                       intlVal,
+		"パスワード: " + jpVal:                                     jpVal,
+		"postgres://user:" + dbPass + "@db.internal:5432/app": dbPass,
+		"mongodb+srv://u:p@cluster.example.net/db":            "cluster.example.net",
+		"key 0x" + strings.Repeat("ab", 32):                   strings.Repeat("ab", 32),
+		"hex " + strings.Repeat("cd", 32):                     strings.Repeat("cd", 32),
+		"https://x.example/f?sig=" + sigVal + "&ok=1":         sigVal,
+		"https://x.example/f?signature=" + sig2Val:            sig2Val,
+		"https://x.example/f?auth=" + authVal:                 authVal,
+		"https://x.example/f?X-Amz-Signature=" + amzVal:       amzVal,
 	}
 	for in, secret := range cases {
 		if out := s.clean("f", in); strings.Contains(out, secret) {
@@ -308,7 +310,7 @@ func TestPackExportSecretGate(t *testing.T) {
 	a, _ := testApp(t)
 	m := ModManifest{Name: "leaky-mod", Label: "Leaky", Emoji: "🧩",
 		Permissions: []string{"read:bots"}}
-	js := "var u='postgres://user:dbpass@db.internal/app'; hc.call('bots',{})"
+	js := "var u='postgres://user:" + fakeHex(8) + "@db.internal/app'; hc.call('bots',{})"
 	if problems := a.installModFiles(m, js, "test"); problems != nil {
 		t.Fatalf("install leaky mod: %v", problems)
 	}
@@ -328,7 +330,7 @@ func TestPackExportSecretGate(t *testing.T) {
 	dir := filepath.Join(spacesDir(a.store.Home), sp.ID)
 	html, _ := os.ReadFile(filepath.Join(dir, "index.html"))
 	os.WriteFile(filepath.Join(dir, "index.html"),
-		append(html, []byte("<script>var p='密碼：space-secret-1'</script>")...), 0o644)
+		append(html, []byte("<script>var p='密碼："+fakeHex(8)+"'</script>")...), 0o644)
 	if _, err := a.exportSpacePack(sp.ID, false); err == nil {
 		t.Fatal("space export with secret must be blocked")
 	}
@@ -439,7 +441,7 @@ func TestLowBatch(t *testing.T) {
 	inside := filepath.Join(dir, "ok.txt")
 	os.WriteFile(inside, []byte("ok"), 0o600)
 	outside := filepath.Join(t.TempDir(), "secret.txt")
-	os.WriteFile(outside, []byte("secret"), 0o600)
+	os.WriteFile(outside, []byte(fakeHex(8)), 0o600)
 	link := filepath.Join(dir, "link.txt")
 	if err := os.Symlink(outside, link); err != nil {
 		t.Skipf("symlink unavailable: %v", err)

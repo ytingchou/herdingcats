@@ -177,12 +177,12 @@ func TestGoalManualConfirmAndBudget(t *testing.T) {
 func TestContextGoalWebAPI(t *testing.T) {
 	a, _ := testApp(t)
 	t.Setenv("HERDINGCATS_DEMO", "1")
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	srv := httptest.NewServer(ws.handler())
 	defer srv.Close()
 	do := func(method, path, body string) (int, map[string]any) {
 		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
-		req.Header.Set("X-HC-Token", "test-token")
+		req.Header.Set("X-HC-Token", testWebToken)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)

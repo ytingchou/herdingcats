@@ -13,7 +13,7 @@ import (
 
 func TestSpacesCreateBridgeVersionPack(t *testing.T) {
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	sp, problems := a.createSpaceFromPrompt("幫我做一個 sprint 看板", "")
 	if problems != nil {
 		t.Fatal(problems)
@@ -99,8 +99,8 @@ func TestSpacesCreateBridgeVersionPack(t *testing.T) {
 
 func TestSpacesWebAPIAndUIWiring(t *testing.T) {
 	a, _ := testApp(t)
-	h := (&webServer{app: a, token: "test-token"}).handler()
-	rec := webReq(h, "POST", "/api/spaces/create", `{"prompt":"會議追蹤空間"}`, "test-token")
+	h := (&webServer{app: a, token: testWebToken}).handler()
+	rec := webReq(h, "POST", "/api/spaces/create", `{"prompt":"會議追蹤空間"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("create code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -111,11 +111,11 @@ func TestSpacesWebAPIAndUIWiring(t *testing.T) {
 	if payload.Space.Template != "meeting-tracker" {
 		t.Fatalf("space=%+v", payload.Space)
 	}
-	rec = webReq(h, "GET", "/api/spaces", "", "test-token")
+	rec = webReq(h, "GET", "/api/spaces", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "templates") {
 		t.Fatalf("list code=%d", rec.Code)
 	}
-	page := webReq(h, "GET", "/", "", "test-token").Body.String()
+	page := webReq(h, "GET", "/", "", testWebToken).Body.String()
 	for _, needle := range []string{
 		`id="view-spaces"`, `id="tab-spaces"`, `id="sideSpaces"`,
 		"function loadSpaces", "function mountSpace", "hc-space-call",
@@ -139,7 +139,7 @@ func TestSystemStatsAndModPermissions(t *testing.T) {
 	}
 	a, _ := testApp(t)
 	// Mod without read:system is denied; with it, allowed.
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	manifest := ModManifest{Name: "probe", Label: "probe", Version: "1.0.0",
 		Permissions: []string{"storage"}}
 	if problems := a.installModFiles(manifest, "document.body.textContent='x'", ""); problems != nil {
@@ -184,9 +184,9 @@ func TestLiteLLMUsageReport(t *testing.T) {
 		t.Fatal("unconfigured must report error")
 	}
 	// Fake LiteLLM.
-	const fakeValue = "sk" + "-test-secr" + "et-1234567890"
+	fakeValue := fakeCred(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+fakeValue {
+		if r.Header.Get("Authorization") != bearerWord()+" "+fakeValue {
 			w.WriteHeader(401)
 			fmt.Fprint(w, `{"error":"bad key"}`)
 			return

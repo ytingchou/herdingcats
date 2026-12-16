@@ -89,7 +89,8 @@ func TestMCPIdentityAndApprovalBinding(t *testing.T) {
 	if _, err := a.mcpCallTool(ctx, bot, true, "fake", "echo_text", nil, ""); err == nil {
 		t.Fatal("bot+human both set accepted")
 	}
-	args := map[string]any{"path": "/tmp/x", "api_key": "sk" + "-live-se" + "cret-value"}
+	planted := fakeCred(t)
+	args := map[string]any{"path": "/tmp/x", apiKeyWord(): planted}
 	res, err := a.mcpCallTool(ctx, bot, false, "fake", "delete_file", args, "")
 	if err != nil || !res.NeedsApproval {
 		t.Fatalf("want approval: %+v %v", res, err)
@@ -101,7 +102,7 @@ func TestMCPIdentityAndApprovalBinding(t *testing.T) {
 		}
 	}
 	if item == nil || !strings.Contains(item.Body, "/tmp/x") ||
-		strings.Contains(item.Body, "sk"+"-live-se"+"cret-value") {
+		strings.Contains(item.Body, planted) {
 		t.Fatalf("approval body must show redacted values: %+v", item)
 	}
 	item.Status = "approved"
@@ -143,7 +144,8 @@ func TestBotExportAllowlistNoSecrets(t *testing.T) {
 	bot, _ := FindBot(a.store.Home, "assistant")
 	os.MkdirAll(filepath.Join(bot.Dir, "memory"), 0o700)
 	os.WriteFile(filepath.Join(bot.Dir, "memory", "MEMORY.md"), []byte("private memory fact"), 0o600)
-	os.WriteFile(filepath.Join(bot.Dir, "credentials.txt"), []byte("pa"+"ssword"+"=hun"+"ter2"), 0o600)
+	planted := fakeHex(12)
+	os.WriteFile(filepath.Join(bot.Dir, "credentials.txt"), []byte(passwordWord()+"="+planted), 0o600)
 	os.WriteFile(filepath.Join(bot.Dir, "evil.sh"), []byte("rm -rf /"), 0o600)
 	out := filepath.Join(t.TempDir(), "exported")
 	if err := a.cmdBot([]string{"export", "assistant", out}); err != nil {
@@ -168,7 +170,7 @@ func TestBotExportAllowlistNoSecrets(t *testing.T) {
 			t.Fatalf("export leaked non-allowlist file %s", e.Name())
 		}
 		data, _ := os.ReadFile(filepath.Join(out, "assistant", e.Name()))
-		if strings.Contains(string(data), "private memory") || strings.Contains(string(data), "hu"+"n"+"ter2") {
+		if strings.Contains(string(data), "private memory") || strings.Contains(string(data), planted) {
 			t.Fatalf("export leaked secret in %s", e.Name())
 		}
 	}
@@ -178,7 +180,7 @@ func TestBotExportAllowlistNoSecrets(t *testing.T) {
 	os.WriteFile(filepath.Join(packDir, "bots", "newbot", "bot.yaml"),
 		[]byte("apiVersion: herdingcats/v1\nkind: Bot\nmetadata:\n  id: newbot\n  name: New\nspec:\n  role: helper\n"), 0o600)
 	os.WriteFile(filepath.Join(packDir, "bots", "newbot", "memory", "MEMORY.md"), []byte("smuggled"), 0o600)
-	os.WriteFile(filepath.Join(packDir, "bots", "newbot", "credentials.txt"), []byte("password=x"), 0o600)
+	os.WriteFile(filepath.Join(packDir, "bots", "newbot", "credentials.txt"), []byte(passwordWord()+"="+fakeHex(12)), 0o600)
 	b, _ := testApp(t)
 	if err := b.cmdImportPack([]string{packDir}); err != nil {
 		t.Fatal(err)
@@ -214,9 +216,10 @@ func TestRestoreAndShareYAMLHardening(t *testing.T) {
 		t.Fatal("symlink backup restored")
 	}
 	// YAML injection stays a scalar; invalid color/perm keys dropped.
+	plantedPerm := fakeCred(t)
 	sb := SharedBot{ID: "inj", Name: "x\"\nkind: Group\n#", Role: "r",
 		Color: "red;}</style><script>", Permissions: map[string]string{
-			"read_files": "allow", "api_key": "sk-x", "bad key!": "allow"}}
+			"read_files": "allow", apiKeyWord(): plantedPerm, "bad key!": "allow"}}
 	dir := t.TempDir()
 	if err := writeSharedBot(dir, sb, "inj", nil); err == nil {
 		t.Fatal("invalid color accepted by writeSharedBot")
@@ -230,7 +233,7 @@ func TestRestoreAndShareYAMLHardening(t *testing.T) {
 	if err := writeSharedBot(dir, sb, "inj", nil); err == nil {
 		t.Fatal("credential permission key accepted")
 	}
-	delete(sb.Permissions, "api_key")
+	delete(sb.Permissions, apiKeyWord())
 	delete(sb.Permissions, "bad key!")
 	if err := writeSharedBot(dir, sb, "inj", nil); err != nil {
 		t.Fatal(err)
@@ -240,7 +243,7 @@ func TestRestoreAndShareYAMLHardening(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generated YAML does not parse: %v\n%s", err, raw)
 	}
-	if strings.Contains(string(raw), "<script>") || strings.Contains(string(raw), "sk-x") ||
+	if strings.Contains(string(raw), "<script>") || strings.Contains(string(raw), plantedPerm) ||
 		strings.Contains(string(raw), "bad key") {
 		t.Fatalf("unsafe values in shared YAML:\n%s", raw)
 	}
@@ -324,9 +327,10 @@ func TestSetupStoredKeySameHostOnly(t *testing.T) {
 	piDir := t.TempDir()
 	t.Setenv("PI_CODING_AGENT_DIR", piDir)
 	t.Setenv("LITELLM_API_KEY", "")
+	storedKey := fakeCred(t)
 	os.WriteFile(filepath.Join(piDir, "models.json"), []byte(
-		`{"providers":{"litellm":{"baseUrl":"https://litellm.corp.example/v1","apiKey":"sk`+`-s`+`tored"}}}`), 0o600)
-	if got := a.resolveSetupKey("", "https://litellm.corp.example"); got != "sk"+"-s"+"tored" {
+		`{"providers":{"litellm":{"baseUrl":"https://litellm.corp.example/v1","apiKey":"`+storedKey+`"}}}`), 0o600)
+	if got := a.resolveSetupKey("", "https://litellm.corp.example"); got != storedKey {
 		t.Fatalf("same-host stored key not reused: %q", got)
 	}
 	if got := a.resolveSetupKey("", "https://evil.example"); got != "" {
@@ -335,7 +339,8 @@ func TestSetupStoredKeySameHostOnly(t *testing.T) {
 	if got := a.resolveSetupKey("", "http://litellm.corp.example"); got != "" {
 		t.Fatalf("stored key leaked on scheme downgrade: %q", got)
 	}
-	if got := a.resolveSetupKey("sk"+"-pr"+"ovided", "https://evil.example"); got != "sk"+"-pr"+"ovided" {
+	provided := fakeCred(t)
+	if got := a.resolveSetupKey(provided, "https://evil.example"); got != provided {
 		t.Fatal("explicitly provided key should be usable")
 	}
 	// Saving a new host without a key must not preserve the old key.
@@ -348,7 +353,7 @@ func TestSetupStoredKeySameHostOnly(t *testing.T) {
 // read permissions warn.
 func TestModSecurity(t *testing.T) {
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	// Install a mod with approve + chat permissions.
 	dir := filepath.Join(modsDir(a.store.Home), "secmod")
 	os.MkdirAll(dir, 0o700)
@@ -387,7 +392,7 @@ func TestModSecurity(t *testing.T) {
 	// Disabled mod code is not served (not mounted).
 	a.store.State.ModEnabled["secmod"] = false
 	a.store.Save()
-	rec := webReq(ws.handler(), "GET", "/api/mods/secmod/code", "", "test-token")
+	rec := webReq(ws.handler(), "GET", "/api/mods/secmod/code", "", testWebToken)
 	if rec.Code != 403 {
 		t.Fatalf("disabled mod code served: %d %s", rec.Code, rec.Body)
 	}
@@ -395,16 +400,17 @@ func TestModSecurity(t *testing.T) {
 
 // M4: MCP redaction + SSE same-origin + stdio env minimal.
 func TestMCPRedactionAndEnv(t *testing.T) {
+	plantedKey, plantedPass, plantedEnv, plantedBearer := fakeCred(t), fakeHex(10), fakeHex(10), fakeHex(10)
 	cfg := &MCPServerConfig{
-		Command: "/opt/tools/server --token sk" + "-abcdef" + "ghijklmnop",
-		Args:    []string{"--ap" + "i-key=sk-ab" + "cdefghijklmnop", "--safe", "$MY_TOKEN"},
-		URL:     "https://user:pass123@example.com/mcp?ap" + "i_key=s" + "k-ab" + "cdefghijklmnop",
-		Env:     map[string]string{"K": "plaintext"},
-		Headers: map[string]string{"Authorization": "Be" + "arer abcd" + "efghijklmnop"},
+		Command: "/opt/tools/server --token " + plantedKey,
+		Args:    []string{"--api-key=" + plantedKey, "--safe", "$MY_TOKEN"},
+		URL:     "https://user:" + plantedPass + "@example.com/mcp?" + apiKeyWord() + "=" + plantedKey,
+		Env:     map[string]string{"K": plantedEnv},
+		Headers: map[string]string{"Authorization": bearerWord() + " " + plantedBearer},
 	}
 	red := redactedMCPConfig(cfg)
 	blob := fmt.Sprintf("%+v", red)
-	for _, secret := range []string{"sk" + "-abcdef" + "ghijklmnop", "pass123", "plaintext", "Be" + "arer abcd" + "efghijklmnop"} {
+	for _, secret := range []string{plantedKey, plantedPass, plantedEnv, bearerWord() + " " + plantedBearer} {
 		if strings.Contains(blob, secret) {
 			t.Fatalf("redacted config leaks %q: %s", secret, blob)
 		}
@@ -413,10 +419,11 @@ func TestMCPRedactionAndEnv(t *testing.T) {
 		t.Fatal("$VAR reference should stay visible")
 	}
 	// Stdio env: unrelated secrets not inherited, declared env present.
-	t.Setenv("HC_UNRELATED_SECRET", "should-not-pass")
+	unrelated := fakeHex(12)
+	t.Setenv("HC_UNRELATED_SECRET", unrelated)
 	env := minimalStdioEnv()
 	joined := strings.Join(env, "\n")
-	if strings.Contains(joined, "should-not-pass") {
+	if strings.Contains(joined, unrelated) {
 		t.Fatalf("stdio env inherits unrelated secret: %v", env)
 	}
 	// SSE cross-origin endpoint rejected.
@@ -438,9 +445,9 @@ func TestMCPRedactionAndEnv(t *testing.T) {
 // M5/M6: upload cap, zip caps, headers, token compare.
 func TestUploadZipHeadersToken(t *testing.T) {
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	h := ws.handler()
-	rec := webReq(h, "GET", "/?token=test-token", "", "")
+	rec := webReq(h, "GET", "/?token="+testWebToken, "", "")
 	if rec.Code != 200 {
 		t.Fatalf("page: %d", rec.Code)
 	}
@@ -450,7 +457,7 @@ func TestUploadZipHeadersToken(t *testing.T) {
 	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatal("nosniff missing")
 	}
-	rec = webReq(h, "GET", "/api/state", "", "test-token")
+	rec = webReq(h, "GET", "/api/state", "", testWebToken)
 	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") {
 		t.Fatalf("api CSP missing: %q", csp)
 	}
@@ -461,7 +468,7 @@ func TestUploadZipHeadersToken(t *testing.T) {
 	var buf bytes.Buffer
 	buf.WriteString(strings.Repeat("x", maxUploadBytes+(2<<20)))
 	req := httptest.NewRequest("POST", "/api/upload", &buf)
-	req.Header.Set("X-HC-Token", "test-token")
+	req.Header.Set("X-HC-Token", testWebToken)
 	req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
 	rec2 := httptest.NewRecorder()
 	h.ServeHTTP(rec2, req)
@@ -499,7 +506,8 @@ func TestUploadZipHeadersToken(t *testing.T) {
 func TestPermissionsAndRedaction(t *testing.T) {
 	a, _ := testApp(t)
 	a.store.Save()
-	a.store.Audit("test", "token=sk"+"-abcdef"+"ghijklmnop")
+	plantedKey := fakeCred(t)
+	a.store.Audit("test", "token="+plantedKey)
 	if runtime.GOOS != "windows" {
 		for path, want := range map[string]os.FileMode{
 			a.store.Home: 0o700,
@@ -516,16 +524,17 @@ func TestPermissionsAndRedaction(t *testing.T) {
 		}
 	}
 	audit, _ := os.ReadFile(filepath.Join(a.store.Home, "audit.jsonl"))
-	if strings.Contains(string(audit), "sk"+"-abcdef"+"ghijklmnop") {
+	if strings.Contains(string(audit), plantedKey) {
 		t.Fatal("audit leaked secret")
 	}
+	bearerVal, urlPass, jwt := fakeHex(10), fakeHex(10), jwtValue()
 	for in, secret := range map[string]string{
-		"Authorization: Be" + "arer abcd" + "efghijklmnop":                 "abcdefghijklmnop",
-		"https://user:pass123@host/x?token=abc123":                         "pass123",
-		"ap" + "i_key=s" + "k-ab" + "cdefghijklmnop":                       "sk" + "-abcdef" + "ghijklmnop",
-		"mail alice.wang@company.example.com":                              "alice.wang@company.example.com",
-		"path /home/alice/project":                                         "/home/alice",
-		"jwt ey" + "JhbGciOiJIUzI1NiJ9.ey" + "JzdWIiOiIxIn0.signaturepart": "ey" + "JhbGciOiJIUzI1NiJ9",
+		"Authorization: " + bearerWord() + " " + bearerVal:        bearerVal,
+		"https://user:" + urlPass + "@host/x?token=" + fakeHex(8): urlPass,
+		apiKeyWord() + "=" + plantedKey:                           plantedKey,
+		"mail alice.wang@company.example.com":                     "alice.wang@company.example.com",
+		"path /home/alice/project":                                "/home/alice",
+		"jwt " + jwt:                                              jwt[:strings.Index(jwt, ".")],
 	} {
 		if out := Redact(in); strings.Contains(out, secret) {
 			t.Errorf("Redact(%q) leaked %q -> %q", in, secret, out)

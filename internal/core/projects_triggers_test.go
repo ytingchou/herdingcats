@@ -15,7 +15,8 @@ func TestProjectBindDetectContextAndWorktreeDefault(t *testing.T) {
 	a, _ := testApp(t)
 	repo := testGitRepo(t)
 	os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module x\n"), 0o644)
-	os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("# 規範\n跑 go test，ap"+"i_key=sk-se"+"cret123456789 不要外洩\n"), 0o644)
+	planted := fakeCred(t)
+	os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("# 規範\n跑 go test，"+apiKeyWord()+"="+planted+" 不要外洩\n"), 0o644)
 	os.WriteFile(filepath.Join(repo, "README.md"), []byte("# My App\n說明\n"), 0o644)
 	p, err := a.addProject(repo, "我的專案")
 	if err != nil {
@@ -38,7 +39,7 @@ func TestProjectBindDetectContextAndWorktreeDefault(t *testing.T) {
 	if !strings.Contains(ctx, "跑 go test") || !strings.Contains(ctx, "部署前先問我") {
 		t.Fatalf("context missing conventions/notes:\n%s", ctx)
 	}
-	if strings.Contains(ctx, "sk"+"-secret"+"123456789") {
+	if strings.Contains(ctx, planted) {
 		t.Fatal("secret leaked into project context")
 	}
 	// code-changing ask in git project -> worktree default + project recorded
@@ -195,7 +196,7 @@ func TestTriggerScheduleJiraGitDedupeAndLimits(t *testing.T) {
 
 func TestProjectsTriggersWebAPI(t *testing.T) {
 	a, _ := testApp(t)
-	ws := &webServer{app: a, token: "tok"}
+	ws := &webServer{app: a, token: testWebToken}
 	srv := httptest.NewServer(ws.handler())
 	defer srv.Close()
 	do := func(method, path, body, token string) (int, map[string]any) {
@@ -216,12 +217,12 @@ func TestProjectsTriggersWebAPI(t *testing.T) {
 		t.Fatalf("projects token required, got %d", code)
 	}
 	dir := t.TempDir()
-	code, out := do("POST", "/api/projects", `{"path":`+jsonStr(dir)+`,"name":"webproj"}`, "tok")
+	code, out := do("POST", "/api/projects", `{"path":`+jsonStr(dir)+`,"name":"webproj"}`, testWebToken)
 	if code != 200 {
 		t.Fatalf("add project: %d %v", code, out)
 	}
 	code, out = do("POST", "/api/triggers",
-		`{"name":"webhook測","type":"webhook","bot_id":"assistant","prompt":"收到 {{msg}}"}`, "tok")
+		`{"name":"webhook測","type":"webhook","bot_id":"assistant","prompt":"收到 {{msg}}"}`, testWebToken)
 	if code != 200 {
 		t.Fatalf("create trigger: %d %v", code, out)
 	}
@@ -232,13 +233,13 @@ func TestProjectsTriggersWebAPI(t *testing.T) {
 		t.Fatalf("webhook trigger defaults: %v", out)
 	}
 	// webhook wrong token, disabled, then enabled
-	if code, _ := do("POST", "/api/webhook/"+id+"?token=wrong", `{"msg":"hi"}`, ""); code != 401 {
+	if code, _ := do("POST", "/api/webhook/"+id+"?token="+fakeHex(8), `{"msg":"hi"}`, ""); code != 401 {
 		t.Fatalf("webhook bad token: %d", code)
 	}
 	if code, _ := do("POST", "/api/webhook/"+id+"?token="+plain, `{"msg":"hi"}`, ""); code != 409 {
 		t.Fatalf("webhook disabled: %d", code)
 	}
-	do("POST", "/api/triggers/"+id+"/enable", `{}`, "tok")
+	do("POST", "/api/triggers/"+id+"/enable", `{}`, testWebToken)
 	code, out = do("POST", "/api/webhook/"+id+"?token="+plain, `{"msg":"hi"}`, "")
 	if code != 200 {
 		t.Fatalf("webhook fire: %d %v", code, out)

@@ -9,16 +9,24 @@ import (
 	"time"
 )
 
-var plantedSecrets = []string{
-	"sk" + "-live-1234" + "567890abcdef",
-	"su" + "persecre" + "tpassword99",
-	"alice.wang@company.example.com",
-	"/home/alicewang/",
-	"C:\\Users\\alicewang\\",
-	"hu" + "nter2t" + "okenvalue",
-	"aB3dF6hJ9kL2mN5pQ8rS1tV4wX7yZ0cE", // high entropy
-	"litellm.internal.example.com",
-}
+// Planted values are runtime-generated (fakecred_test.go); the list
+// also covers personal data (email, home paths, internal host).
+var (
+	plantedKey     = fakeCredValue()
+	plantedPass    = fakeHex(12)
+	plantedArg     = fakeHex(12)
+	plantedEntropy = fakeMixed(32) // high entropy
+	plantedSecrets = []string{
+		plantedKey,
+		plantedPass,
+		"alice.wang@company.example.com",
+		"/home/alicewang/",
+		"C:\\Users\\alicewang\\",
+		plantedArg,
+		plantedEntropy,
+		"litellm.internal.example.com",
+	}
+)
 
 func plantSecretBot(t *testing.T, a *app) {
 	t.Helper()
@@ -58,16 +66,16 @@ spec:
   mcpServers:
     jira:
       command: /home/alicewang/bin/mcp-jira
-      args: ["--token", "hu` + `nter2t` + `okenvalue"]
+      args: ["--token", "` + plantedArg + `"]
       env:
-        JIRA_TOKEN: env:JIRA_TOKEN
+        JIRA_TOKEN: ` + plantedArg + `
       headers:
-        Authorization: "Be` + `arer hunte` + `r2tokenvalue"
+        Authorization: "` + bearerWord() + ` ` + plantedArg + `"
 `
-	soul := "# 小幫手\n\n用 sk" + "-live-1234" + "567890abcdef 連線，pa" + "ssword=superse" + "cretpassword99\n" +
+	soul := "# 小幫手\n\n用 " + plantedKey + " 連線，" + passwordWord() + "=" + plantedPass + "\n" +
 		"檔案在 /home/alicewang/notes 與 C:\\Users\\alicewang\\docs\n" +
-		"內部網址 https://alice:hu" + "nter2t" + "okenvalue@litellm.internal.example.com/v1?ap" + "i_key=s" + "k-live-1" + "234567890abcdef\n" +
-		"備用字串 aB3dF6hJ9kL2mN5pQ8rS1tV4wX7yZ0cE\n" +
+		"內部網址 https://alice:" + plantedArg + "@litellm.internal.example.com/v1?" + apiKeyWord() + "=" + plantedKey + "\n" +
+		"備用字串 " + plantedEntropy + "\n" +
 		"git commit 0123456789abcdef0123456789abcdef01234567 不要動\n" +
 		"金鑰用 env:MY_API_KEY 參照就好\n"
 	if err := os.WriteFile(filepath.Join(dir, "bot.yaml"), []byte(yaml), 0o644); err != nil {
@@ -76,7 +84,7 @@ spec:
 	os.WriteFile(filepath.Join(dir, "SOUL.md"), []byte(soul), 0o644)
 	os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# rules\n- 小心\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "examples.md"), []byte("整理昨天的會議\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "credentials.txt"), []byte("pa"+"ssword=supers"+"ecretpassword99"), 0o644)
+	os.WriteFile(filepath.Join(dir, "credentials.txt"), []byte(passwordWord()+"="+plantedPass), 0o644)
 	a.store.State.LiteLLM = &LiteLLMConfig{BaseURL: "https://litellm.internal.example.com/v1", Model: "claude-sonnet-4"}
 }
 
@@ -137,14 +145,16 @@ func TestShareSanitizationNoSecretsExported(t *testing.T) {
 
 func TestScannerCases(t *testing.T) {
 	s := newSanitizer(nil)
+	bearerVal, assignVal, ghVal, queryVal := fakeHex(8), fakeHex(8), ghPrefix()+fakeHex(8), fakeHex(8)
+	pem := privateKeyBlock()
 	cases := []struct{ in, mustNotContain string }{
-		{"Authorization: Be" + "arer abcd" + "efgh12345678", "abcdefgh12345678"},
-		{"api_key: 'xyz-secret-value'", "xyz-secret-value"},
-		{"-----BE" + "GIN RSA " + "PRIV" + "ATE KEY-----\nMIIsecret\n-----EN" + "D RSA PRIV" + "ATE KEY-----", "MIIsecret"},
-		{"token=gh" + "p_12345678" + "90abcdefghij", "gh" + "p_123" + "4567890"},
+		{"Authorization: " + bearerWord() + " " + bearerVal, bearerVal},
+		{apiKeyWord() + ": '" + assignVal + "'", assignVal},
+		{pem, pem[strings.Index(pem, "\n")+1 : strings.LastIndex(pem, "\n")]},
+		{"token=" + ghVal, ghVal},
 		{"mail me at bob@example.org please", "bob@example.org"},
 		{"path /Users/bobsmith/project", "bobsmith"},
-		{"https://x.example.com/cb?access_token=tok123456", "tok123456"},
+		{"https://x.example.com/cb?access_token=" + queryVal, queryVal},
 	}
 	for _, c := range cases {
 		out := s.clean("f", c.in)
@@ -328,7 +338,7 @@ func TestWebBotShareImportAPI(t *testing.T) {
 	if rec := webReq(h, "POST", "/api/bot-share/preview", `{"bot_ids":["my-helper"]}`, ""); rec.Code != 401 {
 		t.Fatalf("share preview no token code=%d", rec.Code)
 	}
-	rec := webReq(h, "POST", "/api/bot-share/preview", `{"bot_ids":["my-helper"]}`, "test-token")
+	rec := webReq(h, "POST", "/api/bot-share/preview", `{"bot_ids":["my-helper"]}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("preview code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -341,7 +351,7 @@ func TestWebBotShareImportAPI(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &prev); err != nil || len(prev.Redactions) == 0 {
 		t.Fatalf("preview redactions missing err=%v", err)
 	}
-	rec = webReq(h, "POST", "/api/bot-share/export", `{"bot_ids":["my-helper"],"author":"Alice"}`, "test-token")
+	rec = webReq(h, "POST", "/api/bot-share/export", `{"bot_ids":["my-helper"],"author":"Alice"}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("export code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -363,17 +373,17 @@ func TestWebBotShareImportAPI(t *testing.T) {
 	}
 	// import preview + apply create (rename because it exists here)
 	body, _ := json.Marshal(map[string]string{"content": exp.Code})
-	rec = webReq(h, "POST", "/api/bot-import/preview", string(body), "test-token")
+	rec = webReq(h, "POST", "/api/bot-import/preview", string(body), testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"exists":true`) {
 		t.Fatalf("import preview code=%d body=%s", rec.Code, rec.Body)
 	}
 	body, _ = json.Marshal(map[string]string{"content": exp.Code, "mode": "create"})
-	rec = webReq(h, "POST", "/api/bot-import/apply", string(body), "test-token")
+	rec = webReq(h, "POST", "/api/bot-import/apply", string(body), testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "my-helper-2") {
 		t.Fatalf("import apply code=%d body=%s", rec.Code, rec.Body)
 	}
 	// page contains share/import UI
-	rec = webReq(h, "GET", "/?token=test-token", "", "")
+	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
 	for _, want := range []string{"匯入 Bot", "分享勾選的 Bot", "HC-BOT-1:", "建立新的 Bot", "更新現有 Bot", "使用這個 Bot"} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("web UI missing %q", want)

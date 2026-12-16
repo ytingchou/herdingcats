@@ -12,6 +12,8 @@ import (
 	"testing"
 )
 
+var mcpEnvValue = fakeHex(6) // 12 chars
+
 // Fake MCP stdio server: initialize / tools/list / tools/call over
 // newline JSON-RPC, echoing the SECRET env var length (never the value)
 // so tests can prove $VAR expansion happened.
@@ -52,7 +54,7 @@ func writeFakeMCP(t *testing.T, a *app) {
 	if err := os.WriteFile(script, []byte(fakeMCPServerPy), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HC_TEST_MCP_SECRET", "s3cr3t-value")
+	t.Setenv("HC_TEST_MCP_SECRET", mcpEnvValue)
 	cfg := &mcpConfigFile{MCPServers: map[string]*MCPServerConfig{
 		"fake": {Command: "python3", Args: []string{script},
 			Env: map[string]string{"FAKE_SECRET": "$HC_TEST_MCP_SECRET"}},
@@ -90,9 +92,9 @@ func TestMCPStdioListAndCall(t *testing.T) {
 	if !res.OK || !strings.Contains(res.Text, "called echo_text msg=hi") {
 		t.Fatalf("call result: %+v", res)
 	}
-	// $VAR expanded at runtime (secret_len = len("s3cr3t-value") = 12),
+	// $VAR expanded at runtime (secret_len = len(mcpEnvValue) = 12),
 	// but the value itself never appears in the result or config display.
-	if !strings.Contains(res.Text, "secret_len=12") || strings.Contains(res.Text, "s3cr3t") {
+	if !strings.Contains(res.Text, "secret_len=12") || strings.Contains(res.Text, mcpEnvValue) {
 		t.Fatalf("env expansion/redaction wrong: %s", res.Text)
 	}
 	cfgFile, _ := loadMCPConfig(a.store.Home)
@@ -100,8 +102,9 @@ func TestMCPStdioListAndCall(t *testing.T) {
 	if red.Env["FAKE_SECRET"] != "$HC_TEST_MCP_SECRET" {
 		t.Fatalf("redacted env = %q, want $ ref shown", red.Env["FAKE_SECRET"])
 	}
-	lit := redactedMCPConfig(&MCPServerConfig{Env: map[string]string{"K": "plaintext"}})
-	if lit.Env["K"] == "plaintext" {
+	litVal := fakeHex(10)
+	lit := redactedMCPConfig(&MCPServerConfig{Env: map[string]string{"K": litVal}})
+	if lit.Env["K"] == litVal {
 		t.Fatal("literal secret not masked")
 	}
 }
@@ -255,7 +258,7 @@ func TestMCPConfigParseAndBotYAMLAllowlist(t *testing.T) {
 	// Claude-Desktop shape parses; disabled + type inference.
 	cfg := &mcpConfigFile{}
 	data := []byte(`{"mcpServers":{"a":{"command":"npx","args":["-y","x"],"env":{"K":"$V"}},
-		"b":{"url":"https://example.com/mcp","headers":{"Authorization":"Bearer $T"}},
+		"b":{"url":"https://example.com/mcp","headers":{"Authorization":"` + bearerWord() + ` $T"}},
 		"c":{"url":"https://example.com/sse","type":"sse","disabled":true}}}`)
 	if err := json.Unmarshal(data, cfg); err != nil {
 		t.Fatal(err)
@@ -290,7 +293,7 @@ spec:
 		t.Fatal("empty allowlist must allow all")
 	}
 	// Env expansion reports missing names only.
-	if _, missing := expandEnvRefs("Bearer $HC_DEFINITELY_MISSING_VAR_X"); len(missing) != 1 {
+	if _, missing := expandEnvRefs(bearerWord() + " $HC_DEFINITELY_MISSING_VAR_X"); len(missing) != 1 {
 		t.Fatalf("missing env not reported: %v", missing)
 	}
 }
@@ -298,32 +301,32 @@ spec:
 func TestMCPWebAPI(t *testing.T) {
 	a, _ := testApp(t)
 	writeFakeMCP(t, a)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	h := ws.handler()
-	rec := webReq(h, "GET", "/api/mcp", "", "test-token")
+	rec := webReq(h, "GET", "/api/mcp", "", testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"fake"`) {
 		t.Fatalf("GET mcp: %d %s", rec.Code, rec.Body)
 	}
-	if strings.Contains(rec.Body.String(), "s3cr3t") {
+	if strings.Contains(rec.Body.String(), mcpEnvValue) {
 		t.Fatal("secret leaked in MCP API")
 	}
-	rec = webReq(h, "POST", "/api/mcp/servers/fake/test", `{}`, "test-token")
+	rec = webReq(h, "POST", "/api/mcp/servers/fake/test", `{}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "echo_text") {
 		t.Fatalf("POST mcp test: %d %s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/mcp/call", `{"server":"fake","tool":"echo_text","args":{"msg":"web"}}`, "test-token")
+	rec = webReq(h, "POST", "/api/mcp/call", `{"server":"fake","tool":"echo_text","args":{"msg":"web"}}`, testWebToken)
 	if rec.Code != 400 {
 		t.Fatalf("omitted bot must not mean human: %d %s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/mcp/call", `{"server":"fake","tool":"echo_text","human":true,"args":{"msg":"web"}}`, "test-token")
+	rec = webReq(h, "POST", "/api/mcp/call", `{"server":"fake","tool":"echo_text","human":true,"args":{"msg":"web"}}`, testWebToken)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "msg=web") {
 		t.Fatalf("POST mcp call: %d %s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "POST", "/api/mcp/bot-tools", `{"bot":"assistant","tools":["fake/echo_text"]}`, "test-token")
+	rec = webReq(h, "POST", "/api/mcp/bot-tools", `{"bot":"assistant","tools":["fake/echo_text"]}`, testWebToken)
 	if rec.Code != 200 {
 		t.Fatalf("POST bot-tools: %d %s", rec.Code, rec.Body)
 	}
-	rec = webReq(h, "GET", "/api/mcp/tools?bot=assistant", "", "test-token")
+	rec = webReq(h, "GET", "/api/mcp/tools?bot=assistant", "", testWebToken)
 	if !strings.Contains(rec.Body.String(), "echo_text") || strings.Contains(rec.Body.String(), "delete_file") {
 		t.Fatalf("bot tools filter: %s", rec.Body)
 	}

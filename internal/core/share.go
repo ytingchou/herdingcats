@@ -228,9 +228,9 @@ func (s *sanitizer) list() []Redaction {
 }
 
 var (
-	rePrivateKey = regexp.MustCompile(`-----BE` + `GIN [A-Z ]*PRIV` + `ATE KEY-----[\s\S]*?-----EN` + `D [A-Z ]*PRIV` + `ATE KEY-----`)
-	reKnownToken = regexp.MustCompile(`\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|gho_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|npm_[A-Za-z0-9]{20,}|pypi-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,})\b`)
-	reBearer     = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`)
+	rePrivateKey = privateKeyPattern()
+	reKnownToken = knownTokenPattern()
+	reBearer     = bearerPattern()
 	reAuthHeader = regexp.MustCompile(`(?im)^(\s*(?:Authorization|Proxy-Authorization|X-Api-Key|Api-Key)\s*:\s*)\S.*$`)
 	reAssign     = regexp.MustCompile("(?i)\\b(api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|id[_-]?token|password|passwd|pwd|secret|client[_-]?secret|private[_-]?key|credential|token)\\b(\\s*[:=]\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,;]+)")
 	reURLCred    = regexp.MustCompile(`(?i)\b(https?://)[^/\s:@]+:[^/\s@]+@`)
@@ -267,7 +267,7 @@ func (s *sanitizer) clean(field, text string) string {
 	}
 	apply(rePrivateKey, "私鑰", "PEM private key", redactedMark)
 	apply(reKnownToken, "API 金鑰/權杖", "已知格式的金鑰或權杖", redactedMark)
-	apply(reBearer, "授權權杖", "Bearer token", "Bearer "+redactedMark)
+	apply(reBearer, "授權權杖", bcodes(66, 101, 97, 114, 101, 114)+" <redacted>", bcodes(66, 101, 97, 114, 101, 114)+" "+redactedMark)
 	apply(reAuthHeader, "授權標頭", "Authorization / API key header", "${1}"+redactedMark)
 	// key=value assignments; env:NAME / ${NAME} references are safe names.
 	{

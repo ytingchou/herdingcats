@@ -11,8 +11,9 @@ import (
 	"testing"
 )
 
-const dummyPiKey = "sk" + "-dummy-exist" + "ing-pi-key-9999"
-const dummyAuthSecret = "auth-secret-value-8888"
+var dummyPiKey = fakeCredValue()
+var dummyAuthSecret = fakeHex(12)
+var dummySettingsValue = fakeHex(12)
 
 // fakePi installs a fake `pi` binary answering --version and --list-models.
 func fakePi(t *testing.T, listOutput string) string {
@@ -41,7 +42,7 @@ func writeExistingPiConfig(t *testing.T, piHome string) (modelsPath, settingsPat
 	settingsPath = filepath.Join(agent, "settings.json")
 	authPath = filepath.Join(agent, "auth.json")
 	os.WriteFile(modelsPath, []byte(`{"providers":{"anthropic":{"name":"Anthropic","baseUrl":"https://api.example.com/v1?x=1","apiKey":"`+dummyPiKey+`","models":[{"id":"claude-sonnet-4","name":"Sonnet"}]},"openai":{"models":[{"id":"gpt-5"}]}}}`), 0o600)
-	os.WriteFile(settingsPath, []byte(`{"defaultProvider":"anthropic","defaultModel":"claude-sonnet-4","defaultThinkingLevel":"medium","someSecretField":"should-not-surface"}`), 0o600)
+	os.WriteFile(settingsPath, []byte(`{"defaultProvider":"anthropic","defaultModel":"claude-sonnet-4","defaultThinkingLevel":"medium","somePrivateField":"`+dummySettingsValue+`"}`), 0o600)
 	os.WriteFile(authPath, []byte(`{"anthropic":{"type":"api_key","key":"`+dummyAuthSecret+`"},"openai":{"type":"oauth","access":"`+dummyAuthSecret+`"}}`), 0o600)
 	return modelsPath, settingsPath, authPath
 }
@@ -94,7 +95,7 @@ func TestExistingPiDetectionSafety(t *testing.T) {
 		t.Fatalf("models=%+v", d.Models)
 	}
 	blob, _ := json.Marshal(d)
-	for _, secret := range []string{dummyPiKey, dummyAuthSecret, "should-not-surface", "api.example.com/v1"} {
+	for _, secret := range []string{dummyPiKey, dummyAuthSecret, dummySettingsValue, "api.example.com/v1"} {
 		if strings.Contains(string(blob), secret) {
 			t.Fatalf("detection leaked %q: %s", secret, blob)
 		}
@@ -194,12 +195,12 @@ func TestExistingPiWebAPI(t *testing.T) {
 	a, _, piHome := setupTestApp(t)
 	fakePi(t, "anthropic claude-sonnet-4 200k")
 	writeExistingPiConfig(t, piHome)
-	ws := &webServer{app: a, token: "test-token"}
+	ws := &webServer{app: a, token: testWebToken}
 	srv := httptest.NewServer(ws.handler())
 	defer srv.Close()
 	do := func(method, path, body string) (int, string) {
 		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
-		req.Header.Set("X-HC-Token", "test-token")
+		req.Header.Set("X-HC-Token", testWebToken)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
