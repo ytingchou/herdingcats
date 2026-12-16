@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.20.0 — weekly report dashboard onboarding
+
+- Onboarding: weekly reporter Bot asks whether to build a weekly
+  report dashboard Space from Pi coding agent session logs
+  (~/.pi/agent/sessions, local only, redacted). Sunday-start weeks
+  labelled W<year digit><week> (e.g. W651), Space lists last 4 weeks
+  by default with sessions/projects/tasks/highlights per week,
+  Sunday 09:00 schedule + refresh-on-open auto-update. CLI:
+  `onboarding weekly-dashboard [--no|refresh]`.
+
 ## v0.19.0 — chat persistence + UI performance
 
 - Conversations persist server-side per Bot/group: refresh/restart

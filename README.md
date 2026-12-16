@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.19.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.20.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -593,9 +593,17 @@ offline and in restricted corporate environments.
 | Integration contracts | [docs/integration-contracts.md](docs/integration-contracts.md) |
 | Feature ideas (Orca gap analysis) | [docs/feature-ideas-from-orca.md](docs/feature-ideas-from-orca.md) |
 
+## Weekly report dashboard (v0.20.0)
+
+During onboarding the weekly reporter Bot asks whether to build a
+weekly report dashboard Space from Pi session logs: Sunday-start
+weeks, W651 labels (W + year digit + week), last 4 weeks by default,
+auto-updated Sundays, local-only and redacted.
+CLI: `herdingcats onboarding weekly-dashboard`.
+
 ## Project status
 
-**v0.19.0.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
+**v0.20.0.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
 durable tasks/messages, delegation limits, automation triggers,
 memory, weekly report, Jira Data Center read-only client (triggers/MCP),
 Pi RPC + Herdr adapters (capability-checked, fake-fixture

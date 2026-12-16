@@ -530,3 +530,17 @@ allowlist or owner-run rewrite — see `docs/oss-scanner.zh-TW.md`.
   the task/job (`output_kind/output_reason/space_id/artifact_id`);
   chat replies create no artifact. Convert: artifact->space existing,
   `POST /api/spaces/<id>/to-artifact` snapshot.
+
+## v0.20.0 weekly report dashboard
+
+- Onboarding asks (weekly reporter Bot) whether to build a weekly
+  report dashboard Space from Pi session logs
+  (`~/.pi/agent/sessions/**/*.jsonl`, override
+  `HERDINGCATS_PI_SESSIONS`; local only, redacted, honest when none).
+- Sunday-start weeks, label `W<year last digit><week:02d>` (W651 =
+  week of Sun 2026-12-13; week containing Jan 1 is W601 of new year).
+- Space `weekly-report-dashboard` lists last 4 weeks by default;
+  per week sessions/messages/projects/tasks/highlights. Sunday 09:00
+  schedule + refresh-on-open when stale.
+- CLI `onboarding weekly-dashboard [--no|refresh]`, API
+  `POST /api/onboarding/weekly-dashboard {enable}`.
