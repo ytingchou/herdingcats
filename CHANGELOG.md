@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.24.0 — context memory depth + proactive follow-through
+
+- Structured user memory: preferences/projects/people/decisions/
+  conventions captured from explicit statements, corrections supersede
+  older facts (history kept), relevant entries auto-recalled into
+  prompts. Review/edit/delete in Settings or
+  `herdingcats memory-structured list|add|delete`. Local only, redacted.
+- Proactive follow-through (opt-in, quiet hours 22:00-08:00 default):
+  background completion notices in chat, follow-up suggestions scheduled
+  +24h, stuck (>2h) / waiting (>24h) reminders, morning briefing
+  proactive section. CLI `herdingcats proactive show|on|off|scan`.
+
 ## v0.23.0 — reliability (tool verification, streaming, error recovery)
 
 - Error classification: transient errors auto-retry with backoff (max 2,

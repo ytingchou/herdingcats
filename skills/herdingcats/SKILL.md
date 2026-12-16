@@ -558,3 +558,14 @@ permanent errors try an alternate model once; done-claims without evidence
 get an evidence follow-up and are never marked complete without it. Tool
 failures are counted/surfaced. Failures include a plain diagnosis + next
 step. Text deltas are coalesced for smooth streaming.
+
+## v0.24.0 context memory + proactive
+
+- Structured memories: `GET/POST /api/context-memory`,
+  `POST /api/context-memory/<id>/edit|delete`; CLI
+  `memory-structured list|add <category> "<fact>"|delete <id>`.
+  Categories preference/project/person/decision/convention; explicit
+  statements captured, corrections supersede, relevant recall in prompt.
+- Proactive (opt-in, quiet hours): `POST /api/context-memory/proactive`,
+  CLI `proactive show|on|off|scan`; completion notices in chat, +24h
+  follow-up suggestions, stuck/waiting reminders, morning section.
