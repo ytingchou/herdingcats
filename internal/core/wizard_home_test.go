@@ -264,7 +264,7 @@ func TestHomeAggregationCounts(t *testing.T) {
 	a.store.Save()
 
 	h := a.buildHome()
-	if h.Counts["needs_you"] != 2 || h.Counts["running"] != 1 || h.Counts["waiting"] != 1 || h.Counts["planned"] != 3 {
+	if h.Counts["needs_you"] != 1 || h.Counts["running"] != 1 || h.Counts["waiting"] != 1 || h.Counts["planned"] != 3 {
 		t.Fatalf("counts=%v needs=%v running=%v waiting=%v planned=%v",
 			h.Counts, h.NeedsYou, h.Running, h.Waiting, h.Planned)
 	}
@@ -283,7 +283,7 @@ func TestHomeAggregationCounts(t *testing.T) {
 	for _, b := range h.Bots {
 		states[b.ID] = b.State
 	}
-	if states["python-engineer"] != "busy" || states["architect"] != "needs-you" || states["assistant"] != "needs-you" {
+	if states["python-engineer"] != "busy" || states["architect"] != "needs-you" || states["assistant"] != "idle" {
 		t.Fatalf("roster states=%v", states)
 	}
 	if h.Health["banner"] == "" || h.Health["demo"] != true {

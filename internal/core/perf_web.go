@@ -499,6 +499,20 @@ func (ws *webServer) inboxActionAPI(w http.ResponseWriter, r *http.Request, path
 	var resume *Task // existing task to run as a job
 	var message string
 	switch action {
+	case "approve-always", "reject-always":
+		dec := "allow"
+		if action == "reject-always" {
+			dec = "deny"
+		}
+		_, act := classifyInbox(it)
+		a.rememberPolicy(it.BotID, act, dec)
+		if dec == "allow" {
+			it.Status = "approved"
+		} else {
+			it.Status = "rejected"
+		}
+		it.ResolvedAt = time.Now()
+		message = "✅ 已記住：之後同類動作自動" + map[string]string{"allow": "核准", "deny": "拒絕"}[dec]
 	case "approve":
 		if task != nil && task.NeedsApproval {
 			task.Approved = true

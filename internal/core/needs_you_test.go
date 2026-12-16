@@ -19,9 +19,9 @@ func TestNeedsYouUnifiedCounts(t *testing.T) {
 		candidate bool
 		want      int
 	}{
-		{"candidate only", false, true, 1},
+		{"candidate only informational", false, true, 0},
 		{"inbox only", true, false, 1},
-		{"both", true, true, 2},
+		{"both candidate informational", true, true, 1},
 		{"neither", false, false, 0},
 	}
 	for _, tc := range cases {
@@ -73,8 +73,8 @@ func TestNeedsYouUnifiedCounts(t *testing.T) {
 					t.Fatalf("card %s/%s has no actions", c.Kind, c.ID)
 				}
 			}
-			if tc.candidate && !kinds["candidate"] {
-				t.Fatalf("candidate missing from inbox page data: %s", rec.Body)
+			if kinds["candidate"] {
+				t.Fatalf("candidate must not badge/appear in needs-you: %s", rec.Body)
 			}
 			if tc.inbox && !kinds["inbox"] {
 				t.Fatalf("inbox item missing from inbox page data: %s", rec.Body)
@@ -103,8 +103,8 @@ func TestNeedsYouCandidateApproveClearsCount(t *testing.T) {
 		ID: "cand-1", BotID: "assistant", Fact: "週報用繁體中文",
 		Status: "pending", CreatedAt: time.Now()})
 	a.store.Save()
-	if a.needsYouCount() != 1 {
-		t.Fatal("precondition: count should be 1")
+	if a.needsYouCount() != 0 {
+		t.Fatal("precondition: candidate is informational, count 0")
 	}
 	rec := webReq(h, "POST", "/api/growth/candidates/cand-1", `{"action":"approve"}`, testWebToken)
 	if rec.Code != 200 {

@@ -546,6 +546,7 @@ function loadInbox(){api('inbox').then(function(cards){cards=cards||[];
   else{
    acts='<button class="green" onclick="inboxAct(this,'+jsa(c.id)+',\'approve\')">✅ 核准</button>'+
    '<button class="secondary" onclick="inboxAct(this,'+jsa(c.id)+',\'reject\')">✖ 拒絕</button>'+
+   '<button class="secondary" title="之後同類動作自動核准" onclick="inboxAct(this,'+jsa(c.id)+',\'approve-always\')">✅ 永遠核准同類</button>'+
    '<button class="secondary" onclick="inboxAnswer('+jsa(c.id)+')">💬 回答</button>'}
   return '<div class="item"><b>'+esc(c.emoji||'')+' '+esc(c.title)+'</b>'+
   (meta?'<div class="hint">'+esc(meta)+'</div>':'')+

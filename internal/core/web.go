@@ -259,11 +259,11 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 type askRequest struct {
 	ConversationID string   `json:"conversation_id"`
-	Text        string   `json:"text"`
-	Bot         string   `json:"bot"`
-	Group       string   `json:"group"`
-	Attachments []string `json:"attachments"`
-	Chief       bool     `json:"chief"` // 交給統籌 Chief of Staff 分派
+	Text           string   `json:"text"`
+	Bot            string   `json:"bot"`
+	Group          string   `json:"group"`
+	Attachments    []string `json:"attachments"`
+	Chief          bool     `json:"chief"` // 交給統籌 Chief of Staff 分派
 }
 
 func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
@@ -427,7 +427,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		}
 		type row struct {
 			ID, Name, Role, Description, Emoji, Color, Tone, Trust string
-			Enabled bool
+			Enabled                                                bool
 		}
 		var rows []row
 		for _, b := range bots {

@@ -67,8 +67,20 @@ func (a *app) addInboxItem(it *InboxItem) *InboxItem {
 			return e
 		}
 	}
+	a.prepareInbox(it)
+	// Dedupe/batch: same bot+kind+title within 1h cooldown merges.
+	for _, e := range a.store.State.Inbox {
+		if e.Status == "open" && e.BotID == it.BotID && e.Kind == it.Kind && e.Title == it.Title &&
+			time.Since(e.CreatedAt) < time.Hour {
+			e.Count++
+			e.Body = it.Body
+			return e
+		}
+	}
 	it.ID = a.store.NextID("inbox")
-	it.Status = "open"
+	if it.Status == "" {
+		it.Status = "open"
+	}
 	it.CreatedAt = time.Now()
 	a.store.State.Inbox = append(a.store.State.Inbox, it)
 	a.store.Audit("inbox.new", fmt.Sprintf("%s kind=%s task=%s bot=%s", it.ID, it.Kind, it.TaskID, it.BotID))

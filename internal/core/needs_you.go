@@ -8,8 +8,8 @@ package core
 // A lone pending candidate showed badge "1" on the sidebar and a card on
 // home, but the 需要你 page was empty and health said 0.
 //
-// One definition everywhere now: needs-you = open inbox items + pending
-// memory candidates. (今日建議 suggestions and goal confirmations are
+// v0.21: needs-you = open BLOCKING inbox items only. Informational
+// items and memory candidates never badge (policy.go). (今日建議 suggestions and goal confirmations are
 // deliberately NOT counted: they live in their own zones/pages and were
 // never part of the home needs-you count.) Home zone, sidebar badge,
 // cat badge, tab title, health inbox_open/needs_you, CLI counts and the
@@ -22,13 +22,14 @@ import "sort"
 // derives a new item, so this stays cheap enough for the health fast path.
 func (a *app) needsYouCount() int {
 	a.syncInbox()
+	a.expireStaleInbox()
 	n := 0
 	for _, it := range a.store.State.Inbox {
-		if it.Status == "open" {
+		if isBlockingNeedsYou(it) {
 			n++
 		}
 	}
-	n += len(a.pendingCandidates(""))
+	// Memory candidates are informational (v0.21): never badge.
 	return n
 }
 
@@ -41,9 +42,10 @@ func (a *app) needsYouCards(card func(HomeCard) HomeCard) []HomeCard {
 		card = func(c HomeCard) HomeCard { return c }
 	}
 	a.syncInbox()
+	a.expireStaleInbox()
 	var out []HomeCard
 	for _, it := range a.store.State.Inbox {
-		if it.Status != "open" {
+		if !isBlockingNeedsYou(it) {
 			continue
 		}
 		actions := []string{"approve", "reject", "answer"}
@@ -54,13 +56,6 @@ func (a *app) needsYouCards(card func(HomeCard) HomeCard) []HomeCard {
 			Kind: "inbox", ID: it.ID, Title: inboxTitleZh(it), Body: truncate(it.Body, 300),
 			BotID: it.BotID, TaskID: it.TaskID, Status: it.Kind, StatusZh: inboxKindZh(it.Kind),
 			Actions: actions, UpdatedAt: it.CreatedAt,
-		}))
-	}
-	for _, c := range a.pendingCandidates("") {
-		out = append(out, card(HomeCard{
-			Kind: "candidate", ID: c.ID, Title: "🧠 Bot 想記住這件事",
-			Body: c.Fact, BotID: c.BotID, TaskID: c.TaskID, Status: "pending",
-			StatusZh: "待確認記憶", Actions: []string{"approve", "reject"}, UpdatedAt: c.CreatedAt,
 		}))
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })

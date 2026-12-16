@@ -855,8 +855,8 @@ func (a *app) jobView(j *Job) map[string]any {
 		"started_at": j.StartedAt, "updated_at": j.UpdatedAt, "finished_at": j.FinishedAt,
 		"elapsed_seconds":       int(time.Since(j.StartedAt).Seconds()),
 		"follow_up_suggestions": followUpSuggestions(j.Objective, j.PartialText, j.Status),
-		"output_kind": outKind, "output_reason": outReason, "space_id": spaceID, "artifact_id": artifactID,
-		"actions":               jobActionsFor(j.Status),
+		"output_kind":           outKind, "output_reason": outReason, "space_id": spaceID, "artifact_id": artifactID,
+		"actions": jobActionsFor(j.Status),
 	}
 }
 

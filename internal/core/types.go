@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.20.0"
+const Version = "0.21.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -137,6 +137,10 @@ type InboxItem struct {
 	Answer     string    `json:"answer,omitempty"`
 	SourceKey  string    `json:"source_key,omitempty"` // dedup key
 	MeetingID  string    `json:"meeting_id,omitempty"` // meeting proposal/escalation/action items
+	Severity   string    `json:"severity,omitempty"`   // blocking|informational (policy.go)
+	ActionType string    `json:"action_type,omitempty"`
+	Count      int       `json:"count,omitempty"` // deduped repeats
+	ExpiresAt  time.Time `json:"expires_at,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 	ResolvedAt time.Time `json:"resolved_at,omitempty"`
 }
@@ -279,10 +283,11 @@ type State struct {
 	Daily                  *DailyState                  `json:"daily,omitempty"`             // morning/offwork/night queue (daily.go)
 	Onboarding             *OnboardingState             `json:"onboarding,omitempty"`        // demo first result + role pack (onboarding.go)
 	Friction               *FrictionState               `json:"friction,omitempty"`          // hotkey/wall/weekly (friction.go)
-	EnabledBots            map[string]bool              `json:"enabled_bots,omitempty"` // nil=default minimal 3 bots
-	Conversations          []*Conversation              `json:"conversations,omitempty"` // persistent chat threads (conversation.go)
+	EnabledBots            map[string]bool              `json:"enabled_bots,omitempty"`      // nil=default minimal 3 bots
+	Conversations          []*Conversation              `json:"conversations,omitempty"`     // persistent chat threads (conversation.go)
 	ChatMessages           []*ChatMessage               `json:"chat_messages,omitempty"`
-	Tombstones             []*Tombstone                 `json:"tombstones,omitempty"`        // explicit entity deletions for cross-process merge (store.go)
+	PermissionPolicies     []*PermissionPolicy          `json:"permission_policies,omitempty"`
+	Tombstones             []*Tombstone                 `json:"tombstones,omitempty"` // explicit entity deletions for cross-process merge (store.go)
 }
 
 // Tombstone records an explicit top-level entity deletion
@@ -587,28 +592,28 @@ type LearnedSkill struct {
 // cheap rerun). Persisted so page reload can reattach; on server restart a
 // still-"running" job is honestly marked interrupted (never faked as done).
 type Job struct {
-	ID           string     `json:"id"`
-	TaskID       string     `json:"task_id,omitempty"`
-	BotID        string     `json:"bot_id"`
-	GroupID      string     `json:"group_id,omitempty"`
-	Label        string     `json:"label,omitempty"`
-	Objective    string     `json:"objective"`
-	Status       string     `json:"status"` // running|done|error|cancelled|interrupted
-	PartialText  string     `json:"partial_text,omitempty"`
-	LastProgress string     `json:"last_progress,omitempty"`
-	StuckLevel   string     `json:"stuck_level,omitempty"` // idle|long-tool|long-total
-	ParentJobID  string     `json:"parent_job_id,omitempty"`
-	ConversationID string   `json:"conversation_id,omitempty"`
-	ProjectID    string     `json:"project_id,omitempty"`
-	ProjectName  string     `json:"project_name,omitempty"`
-	Model        string     `json:"model,omitempty"`
-	Error        string     `json:"error,omitempty"`
-	Mentions     int        `json:"mentions,omitempty"`
-	NextSeq      int64      `json:"next_seq,omitempty"`
-	Events       []JobEvent `json:"events,omitempty"` // summary events (no text deltas; PartialText carries text)
-	StartedAt    time.Time  `json:"started_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
-	FinishedAt   time.Time  `json:"finished_at,omitempty"`
+	ID             string     `json:"id"`
+	TaskID         string     `json:"task_id,omitempty"`
+	BotID          string     `json:"bot_id"`
+	GroupID        string     `json:"group_id,omitempty"`
+	Label          string     `json:"label,omitempty"`
+	Objective      string     `json:"objective"`
+	Status         string     `json:"status"` // running|done|error|cancelled|interrupted
+	PartialText    string     `json:"partial_text,omitempty"`
+	LastProgress   string     `json:"last_progress,omitempty"`
+	StuckLevel     string     `json:"stuck_level,omitempty"` // idle|long-tool|long-total
+	ParentJobID    string     `json:"parent_job_id,omitempty"`
+	ConversationID string     `json:"conversation_id,omitempty"`
+	ProjectID      string     `json:"project_id,omitempty"`
+	ProjectName    string     `json:"project_name,omitempty"`
+	Model          string     `json:"model,omitempty"`
+	Error          string     `json:"error,omitempty"`
+	Mentions       int        `json:"mentions,omitempty"`
+	NextSeq        int64      `json:"next_seq,omitempty"`
+	Events         []JobEvent `json:"events,omitempty"` // summary events (no text deltas; PartialText carries text)
+	StartedAt      time.Time  `json:"started_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	FinishedAt     time.Time  `json:"finished_at,omitempty"`
 }
 
 // JobEvent is one SSE event. Type: status|text|tool|notice|heartbeat|done|error.
