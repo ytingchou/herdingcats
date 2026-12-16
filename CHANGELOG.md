@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.17.2 — Windows script encoding fix (PowerShell 5.1)
+
+- `install.ps1`, `start.bat`, and `dist/install.ps1` are now ASCII-only
+  (English messages; the Chinese desktop-shortcut name is built from
+  Unicode code points). Windows PowerShell 5.1 reads a BOM-less `.ps1`
+  as ANSI, so Chinese text garbled and broke quotes/braces ("missing
+  closing }"); cmd.exe has the same failure mode for `.bat` in a legacy
+  codepage. ASCII parses identically with or without a BOM, in
+  PowerShell 5.1 and 7+ and any console codepage. `.ps1` files keep
+  their UTF-8 BOM; `start.bat` stays BOM-less (a BOM breaks `@echo off`).
+  The generated supervisor script is ASCII-only too. Regression test
+  walks the repo asserting every `.ps1`/`.bat`/`.cmd` is ASCII-only
+  with the right BOM policy.
+
 ## v0.17.1 — validation fixes (security + lost-update hardening)
 
 - Cross-process lost update: `Save` re-acquires the lock with bounded

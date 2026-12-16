@@ -20,6 +20,15 @@ supervisor/watchdog 入口、啟動並驗證。
 5. 你的資料在 `~/.herdingcats`（Bot、記憶、設定、任務），
    更新不覆蓋；新版內建 Bot 自動補進
 
+## Windows PowerShell 5.1 編碼注意（v0.17.2 起已修正）
+Windows 內建的 PowerShell 5.1 讀沒有 BOM 的 `.ps1` 會當 ANSI，
+中文變亂碼後引號/大括號也跟著壞，出現 `missing closing }` 解析錯誤。
+v0.17.2 起 `install.ps1`、`start.bat` 改為 **ASCII-only**（英文訊息，
+桌面捷徑中文名用 Unicode code point 組出），有沒有 BOM、哪種
+codepage 都能正確解析；`install.ps1` 另外保留 UTF-8 BOM。
+看到舊版亂碼錯誤時，sync v0.17.2 以上再重跑 install 即可，
+不要自己用記事本另存改編碼。
+
 ## 沒有 Go 的電腦
 請同事給你對應架構的 `herdingcats-windows-amd64.exe`（或 arm64 /
 linux 版）放進資料夾再雙擊；版本不符時畫面會明說，不會默默跑舊版。

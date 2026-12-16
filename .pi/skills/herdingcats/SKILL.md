@@ -481,3 +481,12 @@ Web UI uses an Apple-grade design system: 8pt spacing, neutral color ramp, hairl
   Space bridge is rate-limited (askBot 10/min, writes 60/min,
   reads 120/min; kv max 200 keys).
 - Any `<cmd> --help` prints usage and exits 0 without running.
+
+## v0.17.2 Windows script encoding
+
+- `install.ps1`, `start.bat`, `dist/install.ps1` are ASCII-only (English
+  messages; Chinese shortcut name built from code points), `.ps1` keeps
+  UTF-8 BOM, `.bat` has none. Reason: Windows PowerShell 5.1 reads a
+  BOM-less `.ps1` as ANSI -> garbled text breaks quotes/braces
+  ("missing closing }"). Never add non-ASCII to `.ps1`/`.bat`/`.cmd`;
+  regression test `TestWindowsScriptsASCIIOnly` enforces it repo-wide.
