@@ -550,3 +550,11 @@ Needs-you badges only blocking risky decisions; informational items never badge.
 
 ## v0.22 built-in ACP bridge
 Default transport: HerdingCats ACP client <-> built-in ACP server adapter (`herdingcats acp-serve [--bot id]`) <-> Pi RPC. No Herdr2/h2 required; Herdr TUI is optional pane host only. Detection: HERDINGCATS_ACP_CMD override > built-in bridge (Pi installed) > Pi RPC fallback (HERDINGCATS_NO_ACP_BRIDGE=1). `setup transport [pi|claude|codex|opencode]` shows/sets; Settings shows transport+reason. ACP request_permission maps Pi extension_ui to policy/needs-you.
+
+## v0.23.0 reliability
+
+Transient runtime errors auto-retry with backoff (max 2, visible status);
+permanent errors try an alternate model once; done-claims without evidence
+get an evidence follow-up and are never marked complete without it. Tool
+failures are counted/surfaced. Failures include a plain diagnosis + next
+step. Text deltas are coalesced for smooth streaming.

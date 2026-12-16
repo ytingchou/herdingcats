@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.23.0 — reliability (tool verification, streaming, error recovery)
+
+- Error classification: transient errors auto-retry with backoff (max 2,
+  status shown in chat); permanent errors try an alternate model path
+  once; plan-only/no-evidence never blind-retries.
+- Tool verification: tool failures are counted and surfaced; a done-claim
+  without verifiable evidence triggers a follow-up demanding evidence,
+  and still-evidence-free completion is honestly marked incomplete.
+- Streaming smoothness: tiny text deltas coalesced (~30ms) before SSE;
+  buffered text flushes before the done/error event; steer/cancel and
+  SSE reconnect unchanged.
+- Every failure ends with a plain-language diagnosis and next step.
+- Cancel fix (v0.22 CI): cancelling a job whose tool child held stdout
+  open hung until the child exited; cancel now kills the process group,
+  ACP session/cancel propagates through the bridge, reads are
+  interruptible. Regression test + approve test passes -count=3.
+
 ## v0.22.0 — built-in ACP bridge over Pi (no Herdr2 needed)
 
 - Default transport is HerdingCats' own ACP bridge: ACP client <->
