@@ -2,8 +2,9 @@
 # 從原始碼組裝（需要 Go；沒有會先問你要不要自動安裝），或用架構相符的 prebuilt。
 # 用法：.\install.ps1            安裝完直接開瀏覽器介面
 #       .\install.ps1 -NoOpen    只安裝，不開啟
+#       .\install.ps1 -Autostart 安裝並設定開機自動啟動（可與 -NoOpen 併用）
 # 注意：本檔必須是 UTF-8 BOM，Windows PowerShell 5.1 才不會把中文讀成亂碼。
-param([switch]$NoOpen)
+param([switch]$NoOpen, [switch]$Autostart)
 $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $Dest = if ($env:HERDINGCATS_INSTALL_DIR) { $env:HERDINGCATS_INSTALL_DIR } else { Join-Path $env:USERPROFILE ".herdingcats-bin" }
@@ -120,6 +121,7 @@ while (\$true) {
     Start-Sleep -Seconds \$delay
 }
 "@ | Set-Content -Path $Supervisor -Encoding UTF8
+if ($Autostart) { & $Exe autostart on }
 if (-not $NoOpen) {
     Write-Host "正在啟動並驗證新版…"
     Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File",$Supervisor

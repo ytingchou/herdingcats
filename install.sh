@@ -3,11 +3,15 @@
 # 目前還沒有 release：從原始碼組裝（需要 Go；缺 Go 會先問你要不要安裝）。
 # 用法：sh install.sh            安裝完直接開瀏覽器介面（不用執行權限）
 #       sh install.sh --no-open  只安裝，不開啟
+#       sh install.sh --autostart  安裝並設定開機自動啟動（可與 --no-open 併用）
 set -eu
 cd "$(dirname "$0")"
 chmod +x ./start.sh ./install.sh 2>/dev/null || true
-NO_OPEN=0
-[ "${1:-}" = "--no-open" ] && NO_OPEN=1
+NO_OPEN=0; AUTOSTART=0
+for arg in "$@"; do
+  [ "$arg" = "--no-open" ] && NO_OPEN=1
+  [ "$arg" = "--autostart" ] && AUTOSTART=1
+done
 DEST="${HERDINGCATS_INSTALL_DIR:-$HOME/.local/bin}"
 mkdir -p "$DEST"
 echo "🐱 HerdingCats 安裝/升級中，請稍等…"
@@ -154,6 +158,9 @@ while :; do
 done
 EOF3
 chmod +x "$DEST/herdingcats-supervisor"
+if [ "$AUTOSTART" = "1" ]; then
+  "$DEST/herdingcats" autostart on || echo "⚠️ 開機自動啟動設定失敗，之後可執行 herdingcats autostart on"
+fi
 if [ "$NO_OPEN" = "0" ]; then
   echo "正在啟動並驗證新版…"
   nohup "$DEST/herdingcats-supervisor" >"$HOME/.herdingcats-open.log" 2>&1 &

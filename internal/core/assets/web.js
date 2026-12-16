@@ -6,13 +6,13 @@ function api(path,opts){opts=opts||{};opts.headers=Object.assign({'X-HC-Token':t
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function safeColor(c,fb){return /^#[0-9a-fA-F]{6}$/.test(String(c||''))?String(c):(fb||'#ffe3cc')}
 function jsa(s){return esc(JSON.stringify(String(s==null?'':s)))}
-function show(v){['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
+function show(v){['home','morning','offwork','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
  var mounted=(typeof layoutState!=='undefined'&&!layoutState.legacy&&
   Object.keys(layoutBlockViews).some(function(b){return layoutBlockViews[b]===x&&layoutState.blocks[b]}));
  document.getElementById('view-'+x).style.display=(x===v||mounted?'block':'none');
  document.getElementById('tab-'+x).className=(x===v?'on':'')});
  if(typeof layoutShowHook==='function')layoutShowHook(v);
- if(v==='home')loadHome(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='spaces')loadSpaces(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
+ if(v==='home')loadHome(); if(v==='morning')loadMorning(); if(v==='offwork')loadOffwork(); if(v==='team')loadTeam(); if(v==='meetings')loadMeetings(); if(v==='goals')loadGoals(); if(v==='chat')loadContext(); if(v==='inbox')loadInbox(); if(v==='tasks')loadTasks(); if(v==='projects')loadProjects(); if(v==='triggers')loadTriggers(); if(v==='artifacts')loadArtifacts(); if(v==='skills')loadSkillsView(); if(v==='cost')loadCost(); if(v==='spaces')loadSpaces(); if(v==='gallery')loadGallery(); if(v==='settings'){loadSetup();loadPatience();loadMCP()} loadHealth()}
 function chip(t){var el=document.getElementById('askText');el.value=t;el.focus()}
 var healthPending=false,homePending=false;
 var needsCount=0;
@@ -1017,7 +1017,47 @@ function sendTeamSay(){var el=document.getElementById('teamSay');var t=el.value.
  el.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&!e.shiftKey&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendTeamSay()}})})();
 
-loadHealth();loadBots();loadSpaces();loadTheme();loadLayout();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadSkillPatterns();loadHome();
+
+function morningItems(el,items,empty){var h='';(items||[]).forEach(function(it){
+ h+='<div class="item"><b>'+esc(it.title)+'</b>'+(it.bot_name?' <span class="hint">'+esc(it.bot_name)+'</span>':'')+
+ (it.status?' <span class="hint">'+esc(it.status)+'</span>':'')+(it.body?'<div class="hint">'+esc(it.body)+'</div>':'')+'</div>'});
+ document.getElementById(el).innerHTML=h||'<div class="hint">'+empty+'</div>'}
+function loadMorning(){api('daily/morning').then(function(m){
+ document.getElementById('morningTitle').textContent=m.greeting+'（'+m.date+'）';
+ var s=m.summary||{};document.getElementById('morningSummary').textContent=
+  '需要你 '+s.needs_you+' 件 · 夜間完成 '+s.night_done+' · 昨日至今 '+s.yesterday_done+' · 排程結果 '+s.trigger_runs+' · 今日建議 '+s.suggestions+' · 進行中 '+s.running;
+ morningItems('morningNeeds',(m.needs_you||[]).map(function(c){return{title:c.title,body:c.body,status:c.status_zh}}),'沒有需要你決定的事 🎉');
+ morningItems('morningNight',m.night_results,'昨晚沒有夜間成果');
+ morningItems('morningYesterday',m.yesterday_results,'還沒有完成紀錄');
+ morningItems('morningTriggers',m.trigger_results,'沒有排程/觸發結果');
+ morningItems('morningSuggestions',m.suggestions,'今天還沒有建議');
+ morningItems('morningRunning',m.running,'目前沒有進行中的工作');
+ document.getElementById('morningNote').textContent=m.honest_note||'';
+ api('daily/morning/seen',{method:'POST',body:'{}'});
+}).catch(function(){toast('❌ 晨報載入失敗')})}
+function loadOffwork(){api('daily/offwork').then(function(r){
+ var ow=r.offwork;document.getElementById('offworkStatus').innerHTML=
+  ow&&ow.status==='active'?'🌙 <b>下班模式中</b>（自 '+esc(new Date(ow.started_at).toLocaleString())+'）Bot 正在跑夜間佇列，明天先看晨報。':'☀️ 目前不在下班模式。排好夜間任務後按「我下班了」。';
+ var h='';(r.night_queue||[]).slice().reverse().forEach(function(n){
+  h+='<div class="item"><b>'+esc(n.objective)+'</b> <span class="hint">'+esc(n.status)+(n.bot_id?' · '+esc(n.bot_id):'')+'</span>'+
+  (n.error?'<div class="hint">⚠️ '+esc(n.error)+'</div>':'')+
+  (n.status==='queued'?' <button class="secondary" onclick="cancelNight('+jsa(n.id)+')">取消</button>':'')+'</div>'});
+ document.getElementById('nightQueue').innerHTML=h||'<div class="hint">佇列是空的</div>';
+}).catch(function(){toast('❌ 下班交接載入失敗')})}
+function addNight(){var v=document.getElementById('nightText').value.trim();if(!v)return;
+ api('daily/night',{method:'POST',body:JSON.stringify({objective:v})}).then(function(r){
+  toast(r.error?'❌ '+r.error:'🌙 已加入夜間佇列');document.getElementById('nightText').value='';loadOffwork()})}
+function cancelNight(id){api('daily/night/cancel',{method:'POST',body:JSON.stringify({id:id})}).then(loadOffwork)}
+function startOffwork(){api('daily/offwork/start',{method:'POST',body:'{}'}).then(function(r){toast(r.message||'🌙 已下班');loadOffwork()})}
+function endOffwork(){api('daily/offwork/end',{method:'POST',body:'{}'}).then(function(r){toast(r.message||'☀️ 已結束');loadOffwork()})}
+function openWidget(){window.open('/widget?token='+encodeURIComponent(token),'hc-widget','width=420,height=340')}
+function toggleAutostart(){api('daily/autostart',{method:'POST',body:JSON.stringify({on:true})}).then(function(r){
+ toast(r.error?'❌ '+r.error:'✅ 已設定開機自動啟動')})}
+function maybeMorningFirstOpen(){api('daily/morning').then(function(m){
+ if(m.first_open_today){var w=document.getElementById('welcome');
+  if(!w||w.style.display==='none')show('morning')}}).catch(function(){})}
+
+loadHealth();loadBots();setTimeout(maybeMorningFirstOpen,1200);loadSpaces();loadTheme();loadLayout();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadSkillPatterns();loadHome();
 setInterval(function(){if(!document.hidden)loadHealth()},15000);
 setInterval(function(){if(!document.hidden)pollLayout()},3000);
 setInterval(function(){if(!document.hidden&&document.getElementById('view-home').style.display!=='none')loadHome()},5000);
@@ -1153,7 +1193,7 @@ function saveCost(apply){
 function downloadCSV(){window.location='/api/cost/csv?token='+encodeURIComponent(token)}
 
 /* ===== UI redesign layer: theme, palette, inspector, shortcuts ===== */
-var viewTitles={home:'🏠 首頁',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 自動化',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',spaces:'🪟 空間',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
+var viewTitles={home:'🏠 首頁',morning:'🌅 晨報',offwork:'🌙 下班交接',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 自動化',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',spaces:'🪟 空間',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
 var currentView='home';
 var _show=show;
 show=function(v){currentView=v;_show(v);
@@ -1161,7 +1201,7 @@ show=function(v){currentView=v;_show(v);
  if(adv&&['team','meetings','goals','artifacts','skills','triggers','projects','tasks','cost','settings'].indexOf(v)>=0)adv.open=true;
  var t=document.getElementById('viewTitle');if(t)t.textContent=viewTitles[v]||v;
  document.title=(needsCount>0?'('+needsCount+') ':'')+(viewTitles[v]||v)+' · HerdingCats';
- ['home','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
+ ['home','morning','offwork','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
   var b=document.getElementById('tab-'+x);if(b)b.setAttribute('aria-current',x===v?'page':'false')});
  closeSidebar();
  var m=document.getElementById('main');if(m)m.scrollTop=0};
@@ -2442,7 +2482,7 @@ function sendMeetingInterject(){var el=document.getElementById('meetingSay');var
 
 /* ---------- Cat helper ---------- */
 var catOpened=false,catBusy=false;
-var catPageNames={home:'首頁',chat:'對話',team:'團隊協作',meetings:'Bot 會議',goals:'目標',inbox:'需要你',tasks:'任務',projects:'專案',triggers:'觸發器',artifacts:'成果庫',skills:'技能工坊',cost:'成本中心',settings:'設定'};
+var catPageNames={home:'首頁',morning:'晨報',offwork:'下班交接',chat:'對話',team:'團隊協作',meetings:'Bot 會議',goals:'目標',inbox:'需要你',tasks:'任務',projects:'專案',triggers:'觸發器',artifacts:'成果庫',skills:'技能工坊',cost:'成本中心',settings:'設定'};
 function catBubble(text,who){var d=document.createElement('div');d.className='catMsg '+who;d.textContent=text;
  var box=document.getElementById('catMsgs');box.appendChild(d);box.scrollTop=box.scrollHeight;return d}
 function toggleCat(force){var panel=document.getElementById('catPanel');

@@ -121,6 +121,7 @@ func (a *app) cmdOpen(args []string) error {
 	a.markInterruptedGoals()
 	a.markInterruptedSessions()
 	a.startTriggerLoop() // triggers run while web UI is open
+	a.startNightDispatcher() // night queue resumes while web UI is open
 	// server.json lets install.sh/ps1 detect a running instance to
 	// stop/upgrade/restart it and verify the new version came up.
 	serverInfo := filepath.Join(a.store.Home, "server.json")
@@ -214,6 +215,15 @@ func (ws *webServer) handler() http.Handler {
 }
 
 func (ws *webServer) page(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/widget" {
+		if !ws.authorized(r) {
+			http.Error(w, "需要 token：請用 herdingcats open 印出的完整連結開啟。", http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, widgetHTML)
+		return
+	}
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
 		return
@@ -266,6 +276,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	a := ws.app
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
+	if strings.HasPrefix(path, "daily/") {
+		ws.dailyAPI(w, r, path)
+		return
+	}
 	if path == "version" {
 		ws.versionAPI(w, r)
 		return

@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.14.0"
+const Version = "0.15.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -270,6 +270,7 @@ type State struct {
 	ModEnabled             map[string]bool              `json:"mod_enabled,omitempty"`       // mod name -> enabled (default true)
 	ModStorage             map[string]map[string]string `json:"mod_storage,omitempty"`       // per-mod sandboxed key/value
 	GalleryInstalled       map[string]string            `json:"gallery_installed,omitempty"` // "kind:name" -> source (gallery|private|local)
+	Daily                  *DailyState                  `json:"daily,omitempty"` // morning/offwork/night queue (daily.go)
 	Tombstones             []*Tombstone                 `json:"tombstones,omitempty"`        // explicit entity deletions for cross-process merge (store.go)
 }
 

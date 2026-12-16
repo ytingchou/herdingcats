@@ -19,6 +19,8 @@
 <nav aria-label="主要導覽">
 <div class="tabs">
 <button aria-label="導覽" id="tab-home" class="on" onclick="show('home')">🏠 首頁</button>
+<button aria-label="導覽" id="tab-morning" onclick="show('morning')">🌅 晨報</button>
+<button aria-label="導覽" id="tab-offwork" onclick="show('offwork')">🌙 下班交接</button>
 <button aria-label="導覽" id="tab-chat" onclick="show('chat')">💬 對話</button>
 <button aria-label="導覽" id="tab-inbox" onclick="show('inbox')">🔔 需要你</button>
 <button aria-label="導覽" id="tab-spaces" onclick="show('spaces')">🪟 空間</button>
@@ -213,6 +215,26 @@
 <button class="green" onclick="createGoal()">🎯 建立目標草稿</button>
 <div id="goalResult"></div></div>
 <div id="goalList"></div></section>
+<section id="view-morning" style="display:none"><h2 id="morningTitle">🌅 晨報</h2>
+<div class="hint" id="morningSummary">載入中…</div>
+<div class="zones">
+<div class="zone"><h3>🔔 需要你決定</h3><div id="morningNeeds"></div></div>
+<div class="zone"><h3>🌙 夜間成果</h3><div id="morningNight"></div></div>
+<div class="zone"><h3>✅ 昨日至今成果</h3><div id="morningYesterday"></div></div>
+<div class="zone"><h3>⏰ 排程/觸發結果</h3><div id="morningTriggers"></div></div>
+<div class="zone"><h3>💡 今日建議</h3><div id="morningSuggestions"></div></div>
+<div class="zone"><h3>▶️ 進行中</h3><div id="morningRunning"></div></div>
+</div><div class="hint" id="morningNote"></div></section>
+<section id="view-offwork" style="display:none"><h2>🌙 下班交接</h2>
+<div class="hint">一鍵進入下班模式：把夜間任務排進佇列，Bot 在電腦開著、HerdingCats 執行中時繼續跑；明天打開先看晨報。電腦睡眠/關機時任務停在佇列，下次啟動自動續跑，不會假裝完成。</div>
+<div id="offworkStatus" class="item">載入中…</div>
+<div class="row" style="margin:12px 0"><input type="text" id="nightText" placeholder="夜間任務：例如 整理今天的會議記錄成週報草稿" aria-label="夜間任務" style="flex:1">
+<button class="green" onclick="addNight()">＋ 加入夜間佇列</button></div>
+<button class="green" onclick="startOffwork()">🌙 我下班了</button>
+<button class="secondary" onclick="endOffwork()">☀️ 結束下班模式</button>
+<button class="secondary" onclick="openWidget()">🐱 開小工具視窗</button>
+<button class="secondary" onclick="toggleAutostart()">⏰ 開機自動啟動</button>
+<h3>夜間佇列</h3><div id="nightQueue"></div></section>
 <section id="view-inbox" style="display:none"><h2>🔔 需要你決定的事</h2><div id="inboxList"></div></section>
 <section id="view-tasks" style="display:none"><h2>📋 任務</h2><div id="taskList"></div><div id="taskDetail"></div></section>
 

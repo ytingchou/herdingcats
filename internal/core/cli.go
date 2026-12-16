@@ -111,6 +111,10 @@ Bots:
   bot memory candidates|approve <id>|reject <id>  待確認記憶
   bot soul <id> [--set "..."]                 Bot 個性與職責
   bot feedback <bot> <task> up|down ["糾正"]  回饋讓 Bot 學起來
+  morning                                     🌅 晨報：昨日/夜間成果、需要你、排程結果、今日建議一頁看完
+  offwork start|add "<任務>" [--bot X]|status|end  🌙 下班交接：夜間佇列，Bot 繼續跑（電腦需開著）
+  tray                                        🐱 小工具狀態（需要你件數/快速派工視窗）
+  autostart on|off|status                     開機自動啟動 HerdingCats
   look | briefing                             今日建議（主動巡視，只看不動）
   look approve|dismiss|snooze <id>            就這樣做/忽略/稍後
   skill list|show|teach <task>|mine <task...>|suggest|run <id>|share <id>  從對話萃取技能
@@ -316,6 +320,14 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return usageErr("%s", hint)
 	}
 	switch cmd {
+	case "morning":
+		return a.cmdMorning(args)
+	case "offwork":
+		return a.cmdOffWork(args)
+	case "tray":
+		return a.cmdTray(args)
+	case "autostart":
+		return a.cmdAutostart(args)
 	case "automation":
 		return a.cmdAutomation(args)
 	case "version":
