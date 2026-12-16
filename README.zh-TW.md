@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.13.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.14.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -588,3 +588,8 @@ log 與報表自動遮罩，子 Bot 不能超出原任務授權。
 ![Artifacts preview](docs/screenshots/artifacts-preview.svg)
 
 ![Gallery thumbnails](docs/screenshots/gallery-thumbnails.svg)
+
+
+## 更新 / Updating
+
+git pull/sync 新版後重跑 install.ps1 / install.sh，自動停舊版、升級、重啟、驗證、失敗退回上一版；資料在 ~/.herdingcats 不受影響。詳見 [docs/updating.zh-TW.md](docs/updating.zh-TW.md)。

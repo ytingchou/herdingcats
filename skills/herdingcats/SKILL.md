@@ -419,3 +419,12 @@ Web UI uses an Apple-grade design system: 8pt spacing, neutral color ramp, hairl
 - Artifacts: preview Markdown/HTML-sandbox/CSV-chart/JSON, `POST /api/artifacts/edit`, `POST /api/artifacts/comment`, export `download?format=html|print`, bot revise via handoff.
 - Design: SVG icons, assets in `internal/core/assets/{web.html,web.css,web.js}` go:embed, palette registry single source, Gallery thumbnails.
 - Removed CLI: tour/tui/daemon/start/stop/registry/host/jira/interrupt/stack/race/evidence/patience/usage/budget — exit 2 with migration hint. Use automation/cost/task evidence/cost budget.
+
+
+## v0.14 hardening / auto-healing
+
+- Panic recovery per request + background job; crash reports in ~/.herdingcats/crash-reports.log (bounded, redacted, local only)
+- Watchdog in start.bat/start.sh: auto-restart with backoff, 5 consecutive failures stop; HERDINGCATS_NO_WATCHDOG=1 disables
+- Auto-upgrade on double-click: rebuild, verify, keep .prev, rollback on failure; docs/updating.zh-TW.md
+- GET /api/version (uptime/goroutines/memory/crashes), GET /api/debug/pprof/ (token, loopback)
+- Bounded state compaction, audit/crash log rotation, job runtime eviction

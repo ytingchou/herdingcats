@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.14.0 — hardening, auto-healing, auto-upgrade
+
+- Panic recovery (HTTP + background), crash-reports.log bounded/redacted
+- Leak bounds: job runtime eviction, PartialText cap, state compaction,
+  audit log rotation, hidden-tab polling backoff
+- Watchdog relaunch with backoff in start.bat/start.sh; port fallback
+- Auto-upgrade verify + .prev rollback; docs/updating.zh-TW.md
+- /api/version diagnostics + token pprof
+
 ## v0.13.0 — artifacts collaboration, design phase 2, deprecated removal — deprecated removal
 
 - Removed CLI engines/dispatch deprecated in v0.11: tour, tui,
