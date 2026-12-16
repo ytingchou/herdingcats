@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.26.0 — speed (complexity routing, latency metrics, Pi pool)
+
+- Task complexity classifier (simple/medium/complex: length,
+  structure, code/debug/architecture/multi-step keywords zh+en,
+  attachments) drives model order: simple/medium cheap-first,
+  complex strong-first. Decision + reasons recorded on task/job and
+  shown in chat status + task detail.
+- Latency metrics per model: first-token + total ms measured per
+  attempt, bounded 500-sample history in state, p50/p95 + success/
+  fail counts. `GET /api/speed`, CLI `herdingcats speed`, speed card
+  in the cost center. No samples = honestly unavailable; DEMO
+  attempts labeled mode=demo.
+- Context trimming + assembly cache: per-section caps with head/tail
+  preservation (user objective never trimmed), cache per
+  bot+objective-hash+fingerprint with 60s TTL and invalidation on
+  memory writes; chars saved measured and reported.
+- Parallel read-only work (bounded, stdlib errgroup-style): MCP
+  tools/list across servers, MCP `POST /api/mcp/call-batch` (parallel
+  only when every call is positively read-only; any gated call makes
+  the batch sequential through the approval gate), meeting vote phase
+  from a shared snapshot (recorded in participant order). Team tasks
+  already bounded-parallel with file-conflict serialization.
+- Pi prewarm pool: idle Pi RPC processes keyed by
+  binary+provider+model+workdir+bot session name, prewarmed on web
+  start, health-checked checkout, 5-minute idle expiry, never reused
+  after error/cancel/timeout, never across Bots, never for temporary
+  chats. `HERDINGCATS_PI_POOL=0` disables (default 1 idle per key).
+  Real Pi reuse live-unverified (fake Pi fixture tested).
+- Streaming first-token: immediate typing/route status, first text
+  delta emitted without coalescing delay, SSE flush per event.
+- UI perf: heavy views (spaces/projects/skills) lazy-load on first
+  open instead of at startup; polling stays visibility/view gated.
+
 ## v0.25.0 — multimodal + deliverable quality
 
 - Images: capability badge (vision model / path-only) from the

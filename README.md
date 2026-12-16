@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.25.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.26.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -593,6 +593,26 @@ offline and in restricted corporate environments.
 | Integration contracts | [docs/integration-contracts.md](docs/integration-contracts.md) |
 | Feature ideas (Orca gap analysis) | [docs/feature-ideas-from-orca.md](docs/feature-ideas-from-orca.md) |
 
+## Speed (v0.26.0)
+
+Tasks are classified simple/medium/complex (length, structure,
+code/debug/architecture/multi-step keywords zh+en, attachments):
+simple/medium run cheap-model-first, complex runs strong-model-first,
+with the decision and reasons shown in chat and task detail. Per-model
+latency (first-token + total p50/p95, sample counts) is measured
+locally — `herdingcats speed`, `GET /api/speed`, and the speed card in
+the cost center; no samples means honestly unavailable, DEMO attempts
+are labeled. Injected context is trimmed per section (head/tail
+preserved, your objective never trimmed) and cached per
+bot+objective+fingerprint (60s TTL). Read-only work runs bounded-
+parallel (MCP tool listing, read-only MCP batches, meeting votes);
+anything gated stays sequential. A Pi prewarm pool keeps an idle Pi
+process per bot/model/workdir (prewarmed on web start,
+`HERDINGCATS_PI_POOL=0` disables, never reused after error/cancel,
+never across Bots or for temporary chats). First text delta streams
+immediately; heavy UI views lazy-load.
+Details: [docs/speed.zh-TW.md](docs/speed.zh-TW.md).
+
 ## Multimodal + deliverable quality (v0.25.0)
 
 Image attachments show a capability badge (👁️ vision model / 📎
@@ -631,7 +651,7 @@ CLI: `herdingcats onboarding weekly-dashboard`.
 
 ## Project status
 
-**v0.25.0.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
+**v0.26.0.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
 durable tasks/messages, delegation limits, automation triggers,
 memory, weekly report, Jira Data Center read-only client (triggers/MCP),
 Pi RPC + Herdr adapters (capability-checked, fake-fixture

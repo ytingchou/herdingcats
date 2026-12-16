@@ -593,3 +593,33 @@ step. Text deltas are coalesced for smooth streaming.
   `~/.herdingcats/deliverables/`, artifact version carries
   file_name/file_rel/media_type; download serves the file,
   `?format=` generates on the fly. Artifact kinds add slides/sheet.
+
+## v0.26.0 speed
+
+- Complexity routing: tasks classified simple/medium/complex
+  (length/structure/code/debug/architecture/multi-step keywords
+  zh+en/attachments); simple+medium cheap-first, complex
+  strong-first. Task/job carry complexity, route_decision,
+  route_reason, first_token_ms, context_chars_saved,
+  context_cache_hit.
+- Latency: `GET /api/speed`, CLI `herdingcats speed [--json]`
+  (read-only). Per-model first-token/total p50/p95 + sample counts
+  from bounded local history (500); available=false with honest note
+  when no samples; DEMO samples mode=demo.
+- Context: per-section trim caps (head/tail), assembly cache
+  bot+objective-hash+fingerprint, 60s TTL, invalidated on memory
+  writes; stats in /api/speed context block.
+- Parallel read-only only: MCP tools/list across servers;
+  `POST /api/mcp/call-batch {bot|human, calls:[{server,tool,args}]}`
+  parallel (<=4) only if every call positively read-only, else
+  sequential through approval gate; response carries parallel flag.
+  Meeting vote phase parallel from shared snapshot, recorded in
+  participant order.
+- Pi pool: prewarm on web start, key binary+provider+model+workdir+
+  bot session name; HERDINGCATS_PI_POOL=0 disables (default 1 idle
+  per key), idle TTL 5m (HERDINGCATS_PI_POOL_IDLE_SEC), health check
+  on checkout, never reuse after error/cancel/timeout, never across
+  Bots, temporary chats NoPool. Stats in /api/speed pi_pool block.
+  Real Pi reuse live-unverified (fake Pi tested).
+- Streaming: immediate typing/route status; first text delta not
+  coalesced; SSE flush per event. UI heavy views lazy-load.

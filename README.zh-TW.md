@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.25.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.26.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -540,6 +540,20 @@ go vet ./... && go test ./...
 | 整合契約 | [docs/integration-contracts.md](docs/integration-contracts.md) |
 | 功能想法（Orca 對照） | [docs/feature-ideas-from-orca.md](docs/feature-ideas-from-orca.md) |
 
+## 速度優化（v0.26.0）
+
+任務先分類 simple/medium/complex（長度、結構、架構/除錯/重構/多步驟
+關鍵字中英、附件數）：簡單/中等先用快速模型，複雜直接用主力模型，
+判斷理由顯示在對話與任務詳情。各模型延遲（首字/總時 p50/p95、樣本數）
+本機實測 — `herdingcats speed`、`GET /api/speed`、成本中心速度卡；
+沒樣本就老實顯示無資料，DEMO 嘗試有標示。注入 context 分段修剪
+（保留頭尾、你的任務文字不修剪）並快取（Bot+任務+指紋，60 秒 TTL）。
+確定唯讀的工作 bounded 平行（MCP 工具清單、唯讀批次、會議投票），
+需核准的一律循序。Pi 預熱池保留 idle 程序（網頁啟動預熱，
+`HERDINGCATS_PI_POOL=0` 停用，錯誤/取消後永不重用，不跨 Bot、
+暫時對話不用池）。首字立刻串流；重型 UI view 延後載入。
+詳見 [docs/speed.zh-TW.md](docs/speed.zh-TW.md)。
+
 ## 多模態與交付物品質（v0.25.0）
 
 圖片附件顯示能力 badge（👁️ 視覺模型／📎 僅路徑），依
@@ -572,7 +586,7 @@ dashboard 空間：週日為一週開始、W651 格式（W＋年份個位數＋�
 
 ## 專案狀態
 
-**v0.25.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
+**v0.26.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
 持久任務／訊息、委派上限、自動化觸發器、記憶、
 週報、Jira Data Center 唯讀 client（觸發器/MCP）、Pi RPC + Herdr adapter（能力查核、
 fake fixture 測試）、Pi extension bridge、平行 worktree、review loop、
