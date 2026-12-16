@@ -134,6 +134,9 @@ Bots:
   goal list|show|run|pause|resume|cancel|confirm|report <id>  目標模式（驗收+證據）
   artifact list|show <id>|diff <id> [v1 v2]|restore <id> <v>  成果庫（版本化成果）
   artifact handoff <id> <bot> ["指示"]        交給另一位 Bot 審查/改進，產出新版
+  deliverable create --kind report|slides|sheet --title "..." [--input file.json|file.md] [--format pptx|xlsx|html|md|csv] [--out path]
+  deliverable export <artifact-id> --format pptx|xlsx|html|md|csv [--out path]  成果匯出成簡報/試算表/報告檔
+  deliverable templates                      交付物結構化輸入範本（JSON）
   bot eval add|list|run|history <bot>         Bot 評測（測試案例+回歸警告）
   cost [--quota tokens] [--rate model=usd] [--cheap model] [--csv]  成本中心
   cost budget set --per-task <tokens> --per-day <tokens> [--group <id>]|show  預算護欄
@@ -253,7 +256,7 @@ func isHelpArg(args []string) bool {
 		switch args[0] {
 		case "bot", "group", "team", "meeting", "task", "inbox", "trust",
 			"patrol", "preset", "onboarding", "gallery", "space", "mod",
-			"mcp", "goal", "artifact", "skill", "context", "project",
+			"mcp", "goal", "artifact", "deliverable", "skill", "context", "project",
 			"trigger", "schedule", "memory", "report", "herdr", "pi",
 			"config", "wall", "cost", "worker", "worktree", "message",
 			"automation", "offwork", "hotkey", "autostart":
@@ -481,6 +484,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdGoal(args)
 	case "artifact":
 		return a.cmdArtifact(args)
+	case "deliverable":
+		return a.cmdDeliverable(args)
 	case "cost":
 		return a.cmdCost(args)
 	case "context":

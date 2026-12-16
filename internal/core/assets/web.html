@@ -139,11 +139,12 @@
 <button class="chip" onclick="chip('review 我的 code，找問題')">🔍 review 我的 code</button>
 </div>
 <div class="attachChips" id="attachArea"></div>
-<button class="secondary" onclick="document.getElementById('fileInput').click()">📎 附加檔案/圖片</button>
-<input type="file" id="fileInput" multiple style="display:none">
+<button class="secondary" onclick="document.getElementById('fileInput').click()">📎 附加檔案/圖片/音訊</button>
+<input type="file" id="fileInput" multiple accept="image/*,audio/*,.pdf,.txt,.md,.csv,.json" style="display:none">
+<button class="secondary" id="micBtn" onclick="toggleVoice('askText',this)" aria-label="語音輸入">🎤 語音輸入</button>
 <button onclick="sendAsk()">送出 ➤</button>
 <button class="secondary" onclick="sendChief()">🧭 交給統籌分派</button>
-<div class="hint">Enter 送出（中文選字時不會誤送），Shift+Enter 換行。可以拖放檔案、直接貼上圖片（Ctrl+V），或打 @ 選 Bot。圖片會以檔案路徑交給 Bot，模型能不能看圖取決於它是否支援視覺。</div>
+<div class="hint">Enter 送出（中文選字時不會誤送），Shift+Enter 換行。可以拖放檔案、直接貼上圖片（Ctrl+V），或打 @ 選 Bot。圖片會以檔案路徑交給 Bot，附件小卡會標示視覺模型／僅路徑／OCR；音訊需設定轉文字工具。🎤 語音輸入用瀏覽器內建辨識（zh-TW），音訊不經 HerdingCats 上傳（Chrome 辨識由瀏覽器服務處理）。</div>
 </div>
 <div id="customBar">
 <div class="row"><b>🎨 換個樣子</b><span class="hint">一句話改整個首頁版面與風格，立刻生效</span>
@@ -257,8 +258,9 @@
 </div>
 <div class="attachChips" id="chatAttachArea"></div>
 <div class="hint">Enter 送出（選字中不會誤送），Shift+Enter 換行，輸入 @ 可以選 Bot（中文名或 id 都可搜尋），/skill 技能名稱 輸入 直接套用技能。可以貼上圖片（Ctrl+V）、拖放或附加檔案；圖片以路徑交給 Bot，模型能不能看圖取決於視覺支援。</div>
-<button class="secondary" onclick="document.getElementById('chatFileInput').click()">📎 附加檔案/圖片</button>
-<input type="file" id="chatFileInput" multiple style="display:none">
+<button class="secondary" onclick="document.getElementById('chatFileInput').click()">📎 附加檔案/圖片/音訊</button>
+<input type="file" id="chatFileInput" multiple accept="image/*,audio/*,.pdf,.txt,.md,.csv,.json" style="display:none">
+<button class="secondary" id="chatMicBtn" onclick="toggleVoice('chatText',this)" aria-label="語音輸入">🎤 語音輸入</button>
 <button onclick="sendChat()">送出 ➤</button>
 </div>
 </section>

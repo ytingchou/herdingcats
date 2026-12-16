@@ -21,6 +21,7 @@ var artifactKinds = map[string]string{
 	"sql": "🗄️ SQL", "report": "📊 報告", "diff": "🔀 Code Diff",
 	"test-report": "🧪 測試報告", "html": "🌐 HTML 原型",
 	"csv": "🧮 表格", "json": "🧾 JSON", "chart": "📈 圖表",
+	"slides": "📽️ 簡報", "sheet": "🧮 試算表",
 }
 
 func detectArtifactKind(content, objective string) string {

@@ -6,7 +6,6 @@ package core
 import (
 	"encoding/csv"
 	"fmt"
-	"html"
 	"net/http"
 	"strconv"
 	"strings"
@@ -167,16 +166,49 @@ func (ws *webServer) packAPI(w http.ResponseWriter, r *http.Request, path string
 			}
 		}
 		format := r.URL.Query().Get("format")
+		// v0.25 generated deliverables: serve the stored file by
+		// default; explicit format generates from artifact content.
+		if format == "" && v.FileRel != "" {
+			if data, err := a.deliverableFileBytes(v.FileRel); err == nil {
+				media := v.MediaType
+				if media == "" {
+					media = "application/octet-stream"
+				}
+				w.Header().Set("Content-Type", media)
+				w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", v.FileName))
+				w.Write(data)
+				return
+			}
+		}
+		if format == "pptx" || format == "xlsx" || format == "csv" || format == "md" {
+			if v.FileRel != "" && strings.HasSuffix(strings.ToLower(v.FileName), "."+format) {
+				if data, err := a.deliverableFileBytes(v.FileRel); err == nil {
+					w.Header().Set("Content-Type", v.MediaType)
+					w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", v.FileName))
+					w.Write(data)
+					return
+				}
+			}
+			data, ext, media, gerr := generateExport(inputFromArtifact(art), format)
+			if gerr != nil {
+				writeJSON(w, 400, map[string]any{"error": gerr.Error()})
+				return
+			}
+			w.Header().Set("Content-Type", media)
+			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", sanitizeFileName(art.Title)+"."+ext))
+			w.Write(data)
+			return
+		}
 		if format == "html" || format == "print" {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			if format == "html" {
-				w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", art.ID+"-v"+strconv.Itoa(v.Version)+".html"))
+				w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", sanitizeFileName(art.Title)+".html"))
 			}
-			body := v.Content
-			if art.Kind != "html" {
-				body = "<pre>" + html.EscapeString(v.Content) + "</pre>"
+			if art.Kind == "html" && v.FileRel == "" {
+				fmt.Fprint(w, v.Content)
+				return
 			}
-			fmt.Fprintf(w, "<!DOCTYPE html><html lang=\"zh-TW\"><head><meta charset=utf-8><title>%s</title><style>body{font-family:-apple-system,'PingFang TC',sans-serif;max-width:820px;margin:40px auto;padding:0 24px;line-height:1.7;color:#1d1d1f}pre{white-space:pre-wrap}@media print{body{margin:0}}</style></head><body><h1>%s</h1>%s</body></html>", html.EscapeString(art.Title), html.EscapeString(art.Title), body)
+			fmt.Fprint(w, inputFromArtifact(art).htmlReport())
 			return
 		}
 		ext := "md"

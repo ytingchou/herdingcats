@@ -1717,24 +1717,3 @@ func (ws *webServer) mcpAPI(w http.ResponseWriter, r *http.Request, path string)
 		writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})
 	}
 }
-
-// attachmentNote: uploaded files are passed to Pi by path. Images are
-// labeled honestly: whether the model can actually see them depends on
-// the provider/model vision support, which HerdingCats cannot guarantee.
-func attachmentNote(paths []string) string {
-	if len(paths) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString("\n\n[附件檔案，請讀取這些路徑作為上下文]\n")
-	for _, p := range paths {
-		b.WriteString(p)
-		ext := strings.ToLower(filepath.Ext(p))
-		switch ext {
-		case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp":
-			b.WriteString("（圖片：若你的模型支援看圖請直接看；不支援就老實告訴使用者你看不到圖片內容，不要猜）")
-		}
-		b.WriteString("\n")
-	}
-	return b.String()
-}

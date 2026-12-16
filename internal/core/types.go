@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.24.0"
+const Version = "0.25.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -330,7 +330,10 @@ type ArtifactComment struct {
 
 type ArtifactVersion struct {
 	Version   int       `json:"version"`
-	Content   string    `json:"content"`
+	Content   string    `json:"content"`             // text/preview; binary deliverables also set FileRel
+	FileName  string    `json:"file_name,omitempty"` // e.g. 週報.pptx (v0.25 generated files)
+	FileRel   string    `json:"file_rel,omitempty"`  // path under home/deliverables/
+	MediaType string    `json:"media_type,omitempty"`
 	Note      string    `json:"note,omitempty"`
 	BotID     string    `json:"bot_id,omitempty"`
 	TaskID    string    `json:"task_id,omitempty"`

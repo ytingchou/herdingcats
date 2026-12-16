@@ -774,7 +774,7 @@ func (ws *webServer) frictionAPI(w http.ResponseWriter, r *http.Request, path st
 		if obj == "" {
 			obj = "請處理我拖給你的檔案，先說明你看到什麼、打算怎麼做，再開始。"
 		}
-		obj += "\n\n附件檔案（本機路徑）：\n- " + strings.Join(names, "\n- ")
+		obj += a.attachmentNoteFor(names)
 		job, err := a.startJob(bot, obj, "", "📎 拖放派工", execOptions{source: "drop", useCurrentProject: true}, "")
 		if err != nil {
 			writeJSON(w, 500, map[string]any{"error": translateError(err.Error()).Title})

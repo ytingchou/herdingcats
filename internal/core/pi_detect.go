@@ -51,6 +51,7 @@ type PiModelInfo struct {
 	ID       string `json:"id"`
 	Name     string `json:"name,omitempty"`
 	Context  string `json:"context,omitempty"`
+	Images   string `json:"images,omitempty"` // yes|no|"" unknown (list-models images column)
 	Source   string `json:"source,omitempty"` // list-models|models.json
 	Default  bool   `json:"default,omitempty"`
 }
@@ -225,6 +226,7 @@ var ansiRE = regexp.MustCompile("\x1b\\[[0-9;]*m")
 func parseListModels(out string) (models []PiModelInfo, partial bool) {
 	seen := map[string]bool{}
 	nonEmpty := 0
+	imageCol := -1 // field index of the images column, from the header row
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(ansiRE.ReplaceAllString(line, ""))
 		line = strings.Trim(line, "│|")
@@ -237,6 +239,13 @@ func parseListModels(out string) (models []PiModelInfo, partial bool) {
 			continue
 		}
 		lower := strings.ToLower(line)
+		if strings.HasPrefix(lower, "provider") || strings.HasPrefix(lower, "model") {
+			for i, f := range fields {
+				if strings.EqualFold(f, "images") || strings.EqualFold(f, "image") || strings.EqualFold(f, "vision") {
+					imageCol = i
+				}
+			}
+		}
 		if strings.HasPrefix(lower, "provider") || strings.HasPrefix(lower, "model") ||
 			strings.HasPrefix(line, "---") || strings.HasPrefix(line, "===") ||
 			strings.Contains(lower, "available models") || strings.Contains(lower, "no models") {
@@ -275,8 +284,23 @@ func parseListModels(out string) (models []PiModelInfo, partial bool) {
 		if len(rest) > 0 {
 			ctx = rest[0]
 		}
+		// Images column: header position when known, else the documented
+		// provider/model/context/reasoning/images order (rest[2]).
+		// Unrecognized tokens stay "" (unknown) — never guessed.
+		images := ""
+		restBase := len(fields) - len(rest)
+		col := imageCol
+		if strings.Contains(fields[0], "/") && col > 0 {
+			col-- // provider/id combined into one field shifts columns
+		}
+		switch {
+		case col >= restBase && col-restBase < len(rest):
+			images = parseImagesToken(rest[col-restBase])
+		case imageCol < 0 && len(rest) >= 3:
+			images = parseImagesToken(rest[2])
+		}
 		models = append(models, PiModelInfo{Provider: provider, ID: id,
-			Context: ctx, Source: "list-models"})
+			Context: ctx, Images: images, Source: "list-models"})
 	}
 	if nonEmpty > 0 && len(models) == 0 {
 		partial = true
@@ -510,4 +534,16 @@ func contextLike(s string) bool {
 	l = strings.ReplaceAll(l, ",", "")
 	l = strings.TrimSuffix(strings.TrimSuffix(l, "k"), "m")
 	return isAllDigits(l)
+}
+
+// parseImagesToken maps one list-models images cell to yes/no/"".
+// Anything unrecognized is unknown, not a guess.
+func parseImagesToken(tok string) string {
+	switch strings.ToLower(strings.TrimSpace(tok)) {
+	case "yes", "true", "y", "✓", "✔", "image", "images", "vision", "支援":
+		return "yes"
+	case "no", "false", "n", "✗", "✘", "x", "-", "不支援":
+		return "no"
+	}
+	return ""
 }

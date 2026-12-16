@@ -633,8 +633,13 @@ bindMention(document.getElementById('chatText'),document.getElementById('chatMen
 // file pasted anywhere is visible and removable wherever you send from.
 function renderAttachments(){
  var html=attachments.map(function(a,i){
-  return '<span class="attachChip">'+(a.url?'<img src="'+a.url+'" alt="">':'📎')+
-  '<span>'+esc(a.name)+'</span>'+
+  var m=a.meta||{};
+  var badge=m.badge?'<span class="capBadge">'+esc(m.badge)+'</span>':'';
+  var dims=(m.width&&m.height)?'<span class="hint">'+m.width+'×'+m.height+'</span>':'';
+  var dur=m.duration_sec?'<span class="hint">約 '+m.duration_sec.toFixed(1)+' 秒</span>':'';
+  var icon=m.kind==='audio'?'🎙️':'📎';
+  return '<span class="attachChip">'+(a.url?'<img src="'+a.url+'" alt="">':icon)+
+  '<span>'+esc(a.name)+'</span>'+badge+dims+dur+
   '<button class="secondary" aria-label="移除附件" onclick="removeAttachment('+i+')">✕ 移除</button></span>'}).join('');
  ['attachArea','chatAttachArea'].forEach(function(id){
   var el=document.getElementById(id);if(el)el.innerHTML=html})}
@@ -649,9 +654,9 @@ function uploadFile(file){
  .then(function(r){return r.json()}).then(function(r){
   if(r.path){
    var isImg=file.type&&file.type.indexOf('image')===0;
-   attachments.push({path:r.path,name:r.name||file.name,url:isImg?URL.createObjectURL(file):''});
+   attachments.push({path:r.path,name:r.name||file.name,url:isImg?URL.createObjectURL(file):'',meta:r.meta||null});
    renderAttachments();
-   toast('📎 已附加：'+(r.name||file.name)+(isImg?'（圖片以路徑交給 Bot，模型需支援視覺才看得到）':''))}
+   toast('📎 已附加：'+(r.name||file.name)+((r.meta&&r.meta.badge)?'（'+r.meta.badge+'）':''))}
   else toast('❌ 附加失敗：'+(r.error||'未知錯誤'))})
  .catch(function(){toast('❌ 附加失敗，連線出問題')})}
 function uploadFiles(files){
@@ -671,6 +676,31 @@ document.addEventListener('paste',function(e){
  var files=[];
  for(var i=0;i<items.length;i++){if(items[i].kind==='file'){var f=items[i].getAsFile();if(f)files.push(f)}}
  if(files.length){e.preventDefault();uploadFiles(files)}});
+// Voice input (v0.25): browser SpeechRecognition, zh-TW, interim
+// transcript goes straight into the composer. HerdingCats never
+// receives the audio; recognition is the browser's own service
+// (Chrome may process it via Google; Firefox has no SpeechRecognition).
+var voiceRec=null,voiceBtn=null;
+function toggleVoice(inputId,btn){
+ var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){toast('🎤 這個瀏覽器不支援語音輸入（例如 Firefox 沒有 SpeechRecognition）。請改用 Chrome/Edge，或直接打字；也可以附加音訊檔（需設定轉文字工具）。');return}
+ if(voiceRec){voiceRec.stop();return}
+ var el=document.getElementById(inputId);if(!el)return;
+ var base=el.value?el.value.replace(/\s+$/,'')+' ':'';
+ var rec=new SR();rec.lang='zh-TW';rec.interimResults=true;rec.continuous=true;
+ voiceRec=rec;voiceBtn=btn;
+ if(btn)btn.textContent='⏹️ 停止錄音（辨識中…）';
+ rec.onresult=function(e){
+  var finalText='',interim='';
+  for(var i=0;i<e.results.length;i++){
+   if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
+   else interim+=e.results[i][0].transcript}
+  el.value=base+finalText+interim;el.focus()};
+ rec.onerror=function(e){
+  toast('🎤 語音辨識出問題：'+(e.error==='not-allowed'?'麥克風權限被拒絕，請在瀏覽器允許麥克風':e.error))};
+ rec.onend=function(){voiceRec=null;if(voiceBtn)voiceBtn.textContent='🎤 語音輸入';voiceBtn=null};
+ try{rec.start();toast('🎤 開始說話吧（zh-TW，文字會即時進輸入框；音訊不經 HerdingCats 上傳，辨識由瀏覽器服務處理）')}
+ catch(e){voiceRec=null;if(btn)btn.textContent='🎤 語音輸入';toast('🎤 無法啟動語音辨識：'+e.message)}}
 
 // ---------- MCP settings ----------
 var mcpServersCache=[],mcpBotsCache=[],mcpToolsCache=[];
@@ -1559,14 +1589,25 @@ function openArtifact(id){api('artifacts/'+id).then(function(r){
  '<div class="row"><button onclick="artifactEdit('+jsa(a.id)+')">✏️ 就地編輯</button>'+
  '<button class="secondary" onclick="artifactRevise('+jsa(a.id)+')">🤖 請 Bot 改版</button>'+
  '<button class="secondary" onclick="artifactComment('+jsa(a.id)+')">💬 留言（'+((a.comments||[]).length)+'）</button>'+
- '<a href="/api/artifacts/'+a.id+'/download?format=html&token='+encodeURIComponent(token)+'"><button class="secondary">匯出 HTML</button></a>'+
  '<a target="_blank" href="/api/artifacts/'+a.id+'/download?format=print&token='+encodeURIComponent(token)+'"><button class="secondary">列印 / PDF</button></a></div>'+
+ '<div class="row"><span class="hint">匯出成檔案（存成新成果，可預覽/下載）：</span>'+
+ '<button class="secondary" onclick="exportArtifact('+jsa(a.id)+',\'pptx\')">📽️ PPTX 簡報</button>'+
+ '<button class="secondary" onclick="exportArtifact('+jsa(a.id)+',\'xlsx\')">🧮 XLSX 試算表</button>'+
+ '<button class="secondary" onclick="exportArtifact('+jsa(a.id)+',\'html\')">🌐 HTML 報告</button>'+
+ '<button class="secondary" onclick="exportArtifact('+jsa(a.id)+',\'md\')">📄 Markdown</button>'+
+ '<button class="secondary" onclick="exportArtifact('+jsa(a.id)+',\'csv\')">🧾 CSV</button>'+
+ (cur.file_name?'<a href="/api/artifacts/'+a.id+'/download?token='+encodeURIComponent(token)+'"><button class="green">⬇️ 下載 '+esc(cur.file_name)+'</button></a>':'')+'</div>'+
  ((a.comments||[]).length?'<h4>留言</h4>'+a.comments.map(function(c){return '<div class="item"><b>'+esc(c.author)+'</b> <span class="hint">v'+c.version+'</span><div>'+esc(c.body)+'</div></div>'}).join(''):'')+
  '<div class="row"><button onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(\'artifactBody\').innerText);toast(\'📋 已複製\')">📋 複製</button>'+
  '<button class="secondary" onclick="handoffArtifact('+jsa(a.id)+')">🤝 交給 Bot 繼續改</button>'+
  '<button class="green" onclick="artifactToSpace('+jsa(a.id)+')">🪟 一鍵變空間</button></div>'+
  '<h4>版本歷史</h4>'+vers+'<div id="artifactDiff"></div></div>';
  document.getElementById('artifactDetail').scrollIntoView()})}
+function exportArtifact(id,format){
+ api('artifacts/export',{method:'POST',body:JSON.stringify({id:id,format:format})}).then(function(r){
+  if(r.error){toast('❌ 匯出失敗：'+r.error);return}
+  toast('📦 已匯出 '+format.toUpperCase()+'，存成新成果');
+  loadArtifacts();openArtifact(r.artifact_id)})}
 function artifactVersion(id,v){api('artifacts/'+id).then(function(r){
  var ver=(r.artifact.versions||[]).filter(function(x){return x.version===v})[0];
  if(ver)document.getElementById('artifactBody').innerHTML=artRender(r.artifact,ver.content)})}

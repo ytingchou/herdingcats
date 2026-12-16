@@ -927,7 +927,7 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 				writeJSON(w, 400, map[string]any{"error": verr.Error()})
 				return
 			}
-			text += attachmentNote(atts)
+			text += a.attachmentNoteFor(atts)
 		}
 		kind := "ask"
 		if req.Group != "" {

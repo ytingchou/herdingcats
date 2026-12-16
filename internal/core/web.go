@@ -386,6 +386,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		ws.contextGoalAPI(w, r, path)
 		return
 	}
+	if path == "artifacts/export" || strings.HasPrefix(path, "deliverable/") || strings.HasPrefix(path, "multimodal/") {
+		ws.deliverableAPI(w, r, path)
+		return
+	}
 	if path == "artifacts" || strings.HasPrefix(path, "artifacts/") ||
 		strings.HasPrefix(path, "eval/") || path == "cost" || strings.HasPrefix(path, "cost/") {
 		ws.packAPI(w, r, path)
@@ -511,7 +515,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, 400, map[string]any{"error": verr.Error()})
 				return
 			}
-			text += attachmentNote(atts)
+			text += a.attachmentNoteFor(atts)
 		}
 		var bot *Bot
 		var groupID, label string
@@ -918,7 +922,9 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 413, map[string]any{"error": "檔案太大（上限 20MB）"})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"path": dest, "name": name})
+		vision, model := a.visionState()
+		meta := describeAttachment(dest, vision)
+		writeJSON(w, 200, map[string]any{"path": dest, "name": name, "meta": meta, "vision": vision, "model": model})
 	default:
 		writeJSON(w, 404, map[string]any{"error": "找不到這個功能"})
 	}

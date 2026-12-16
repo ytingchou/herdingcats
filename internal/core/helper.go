@@ -111,6 +111,8 @@ var helperFAQ = []faqEntry{
 		"成本中心喵：左側「成本中心」看每週額度、用量和各 Bot 花費，超額會警告，也能開智慧路由（簡單問題用快速模型省錢）。\n查不到的用量會老實顯示查不到，不會編數字喵。"},
 	{[]string{"mcp", "外部工具", "工具池", "連接工具"},
 		"MCP 讓所有 Bot 共用外部工具喵（檔案、資料庫、GitHub、公司系統都可以）：\n1. 到「設定」頁的 MCP 區加入 server：本機程式填指令（例如 npx + 套件名），遠端填 URL\n2. 金鑰用 $環境變數 引用（例如 AP" + "I_KEY=$MY_K" + "EY），不要寫明文\n3. 按「測試連線」看工具清單；預設所有 Bot 都能用，也可以在同一頁勾選每位 Bot 能用的工具\n4. 刪除/寫入/執行這類工具，Bot 呼叫前會先到「需要你」等你核准（autonomous 信任除外）\n也可以用指令：herdingcats mcp list / test / tools / call 喵。"},
+	{[]string{"語音輸入", "麥克風", "speech", "看圖", "視覺模型", "ocr", "圖片辨識", "音訊轉文字", "錄音轉文字", "pptx", "xlsx", "匯出簡報", "匯出試算表", "交付物產生", "deliverable"},
+		"多模態與交付物喵 🎤📽️：\n• 圖片：貼上/附加後小卡會標示「👁️ 視覺模型」或「📎 僅路徑」——依 Pi 模型清單的 images 欄位判讀，查不到就老實標未知，Bot 看不到時不會假裝。OCR 需自己設定外部工具環境變數 HERDINGCATS_OCR_CMD，沒設定就不做辨識喵。\n• 語音輸入：composer 的 🎤 按鈕用瀏覽器辨識（zh-TW、即時進輸入框），音訊不經 HerdingCats 上傳；Firefox 不支援會明說。\n• 音訊附件：可附加錄音，轉文字需設定 HERDINGCATS_TRANSCRIBE_CMD 外部工具，沒設定會老實說無法轉。\n• 交付物：成果庫每份成果可匯出 PPTX 簡報/XLSX 試算表/HTML/Markdown/CSV（存成新成果可下載）；指令 herdingcats deliverable create --kind slides|sheet|report --title \"...\" --input file.json，deliverable templates 看範本喵。"},
 	{[]string{"附加", "貼上圖片", "貼圖", "上傳檔案", "attachment", "@"},
 		"對話裡可以附加檔案和圖片喵：首頁和 Bot 對話頁都有「📎 附加檔案/圖片」按鈕，也可以直接 Ctrl+V 貼上圖片、或把檔案拖進來，附件會變成小卡片、可以移除，送出時一起交給 Bot。\n打 @ 會跳出 Bot 清單（中文名或英文 id 都能搜尋），選了就交棒給那位 Bot。\n小提醒：圖片以檔案路徑交給 Bot，模型要支援視覺才真的看得到圖，不支援時 Bot 會老實說看不到喵。"},
 	{[]string{"自動重試", "重試", "失敗了", "出錯", "證據", "假完成"},
