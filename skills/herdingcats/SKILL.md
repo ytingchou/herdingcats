@@ -569,3 +569,27 @@ step. Text deltas are coalesced for smooth streaming.
 - Proactive (opt-in, quiet hours): `POST /api/context-memory/proactive`,
   CLI `proactive show|on|off|scan`; completion notices in chat, +24h
   follow-up suggestions, stuck/waiting reminders, morning section.
+
+## v0.25.0 multimodal + deliverables
+
+- Image vision capability comes only from the `images` column of
+  `pi --list-models` (parsed into PiModelInfo.Images yes/no/unknown),
+  matched to the selected model. No verified Pi image-attach flag:
+  images pass by path + explicit instruction; badge in composer
+  （視覺模型/僅路徑/+OCR). Metadata via stdlib image.DecodeConfig.
+- OCR/transcription hooks: env `HERDINGCATS_OCR_CMD` /
+  `HERDINGCATS_TRANSCRIBE_CMD`; command split on spaces (no shell),
+  file path appended as last arg, file bytes on stdin, stdout = text
+  (256KB cap, 120s). Unset = honestly unavailable, never fake.
+  `GET /api/multimodal/capability`.
+- Voice input: browser SpeechRecognition zh-TW in composer (mic
+  button, interim transcript, honest unsupported fallback).
+- Deliverables: `deliverable create --kind report|slides|sheet
+  --title ... [--input file.json|file.md] [--format pptx|xlsx|html|md|csv]
+  [--out path]`, `deliverable export <artifact-id> --format ...`,
+  `deliverable templates`. API `POST /api/deliverable/create`,
+  `POST /api/artifacts/export {id,format}`. PPTX/XLSX are stdlib
+  OOXML (zip+xml, escaped, formula-safe); files under
+  `~/.herdingcats/deliverables/`, artifact version carries
+  file_name/file_rel/media_type; download serves the file,
+  `?format=` generates on the fly. Artifact kinds add slides/sheet.

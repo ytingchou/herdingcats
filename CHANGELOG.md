@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.25.0 — multimodal + deliverable quality
+
+- Images: capability badge (vision model / path-only) from the
+  `images` column of `pi --list-models` matched to the selected
+  model; unknown is labeled unknown. Images still pass by path with
+  an explicit instruction (no invented Pi flags); stdlib metadata
+  (PNG/JPEG/GIF dimensions, size). OCR only via external
+  `HERDINGCATS_OCR_CMD` hook, else honestly unavailable.
+- Voice input: 🎤 composer button, browser SpeechRecognition zh-TW
+  with interim transcript; honest unsupported-browser fallback;
+  audio never uploads through HerdingCats.
+- Audio attachments: WAV duration from RIFF header (stdlib);
+  transcription only via `HERDINGCATS_TRANSCRIBE_CMD` hook
+  (path last arg, bytes stdin, text stdout), else honestly
+  unavailable. `GET /api/multimodal/capability`.
+- Deliverables: structured JSON/Markdown -> report (md/html),
+  slides (real PPTX), sheet (real XLSX/CSV) via stdlib OOXML zip+xml
+  with full escaping and formula-injection guards; stored as
+  artifacts under `~/.herdingcats/deliverables/` with preview +
+  download. UI export buttons (pptx/xlsx/html/md/csv) on every
+  artifact; CLI `deliverable create|export|templates`; API
+  `POST /api/deliverable/create`, `POST /api/artifacts/export`.
+  PPTX speaker notes stay in the artifact preview (not notesSlide).
+
 ## v0.24.0 — context memory depth + proactive follow-through
 
 - Structured user memory: preferences/projects/people/decisions/

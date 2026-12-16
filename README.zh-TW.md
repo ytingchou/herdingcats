@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.24.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.25.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -540,6 +540,21 @@ go vet ./... && go test ./...
 | 整合契約 | [docs/integration-contracts.md](docs/integration-contracts.md) |
 | 功能想法（Orca 對照） | [docs/feature-ideas-from-orca.md](docs/feature-ideas-from-orca.md) |
 
+## 多模態與交付物品質（v0.25.0）
+
+圖片附件顯示能力 badge（👁️ 視覺模型／📎 僅路徑），依
+`pi --list-models` 的 `images` 欄位判讀，查不到就標未知、不猜；
+圖片以路徑交給 Pi 並明說指示（不發明 Pi 旗標）。OCR 與音訊轉文字
+是外部工具 hook（`HERDINGCATS_OCR_CMD`／`HERDINGCATS_TRANSCRIBE_CMD`：
+路徑為最後參數、bytes 餵 stdin、stdout 出文字），未設定就老實說
+不可用。composer 有 🎤 語音輸入（瀏覽器 SpeechRecognition、zh-TW、
+即時文字；不支援的瀏覽器明說）。交付物：結構化 JSON/Markdown 輸入
+產生真的報告（Markdown/HTML）、簡報（PPTX）、試算表（XLSX/CSV）
+檔案（標準函式庫 OOXML），存入成果庫可預覽/下載；任何成果都能在
+UI 匯出 pptx/xlsx/html/md/csv。指令：
+`herdingcats deliverable create|export|templates`。
+詳見 [docs/multimodal-deliverables.zh-TW.md](docs/multimodal-deliverables.zh-TW.md)。
+
 ## 脈絡記憶與主動跟進（v0.24.0）
 
 結構化記憶（偏好/專案/人物/決策/慣例）從明確陳述擷取，更正會取代
@@ -557,7 +572,7 @@ dashboard 空間：週日為一週開始、W651 格式（W＋年份個位數＋�
 
 ## 專案狀態
 
-**v0.24.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
+**v0.25.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
 持久任務／訊息、委派上限、自動化觸發器、記憶、
 週報、Jira Data Center 唯讀 client（觸發器/MCP）、Pi RPC + Herdr adapter（能力查核、
 fake fixture 測試）、Pi extension bridge、平行 worktree、review loop、
