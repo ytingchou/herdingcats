@@ -81,6 +81,8 @@ var helperFAQ = []faqEntry{
 		"下班交接喵 🌙：左側「🌙 下班交接」排夜間任務、按「我下班了」，Bot 在電腦開著、HerdingCats 執行中時繼續跑，明天晨報彙整。誠實提醒：電腦睡眠/關機時任務停在佇列，下次啟動自動續跑，不會假裝完成。指令：herdingcats offwork add \"<任務>\" 喵。"},
 	{[]string{"系統匣", "小工具", "tray", "widget", "快速派工", "開機自動啟動", "autostart"},
 		"小工具喵 🐱：下班交接頁按「開小工具視窗」，小窗顯示需要你幾件、打一句話快速派工（stdlib 沒有跨平台原生系統匣，這是誠實的 fallback）。開機自動啟動：herdingcats autostart on，或 install 時加 --autostart 喵。"},
+	{[]string{"missing closing", "亂碼", "install.ps1", "powershell 5", "編碼", "解析錯誤"},
+		"這是 Windows PowerShell 5.1 的編碼問題喵：它讀沒有 BOM 的 .ps1 會當 ANSI，中文亂碼後引號/大括號跟著壞，就出現 missing closing }。v0.17.2 起 install.ps1/start.bat 已改 ASCII-only（英文訊息）＋保留 BOM，PowerShell 5.1 和 7 都能正確解析。sync v0.17.2 以上重跑 install 就好，不要用記事本另存改編碼喵。"},
 	{[]string{"crash", "當機", "閃退", "崩潰", "自動重啟", "watchdog", "壞掉"},
 		"有 auto-healing 喵 🛡️：單一請求或 Bot 工作出錯只會復原那一件、程式不倒；真的結束時 start.bat/start.sh 會自動重啟（退避等待、連續失敗才停下來請你看訊息）；port 被占用自動換 port；狀態檔損壞自動從備份還原；中斷的工作會標 interrupted 讓你一鍵重試。\n崩潰紀錄在本機 crash-reports.log（自動輪替、不上傳），回報問題時附上它最有幫助喵。"},
 	{[]string{"綁定專案", "綁專案", "專案綁定", "project", "綁定", "資料夾"},

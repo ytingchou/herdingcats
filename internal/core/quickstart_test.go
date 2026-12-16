@@ -86,7 +86,7 @@ func TestStartAndInstallScripts(t *testing.T) {
 		}
 	}
 	ps1 := read("install.ps1")
-	for _, s := range []string{"NoOpen", "winget install --id GoLang.Go", "HerdingCats 貓咪團隊.lnk", "Start-Process"} {
+	for _, s := range []string{"NoOpen", "winget install --id GoLang.Go", "0x8C93", "Start-Process"} {
 		if !strings.Contains(ps1, s) {
 			t.Fatalf("install.ps1 missing %q", s)
 		}

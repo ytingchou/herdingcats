@@ -1,22 +1,26 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title HerdingCats 貓咪團隊
+title HerdingCats
 echo.
-echo   🐱 HerdingCats 貓咪團隊
-echo   正在準備你的 AI Bot 團隊，請稍等一下…
+echo   HerdingCats - your AI Bot team
+echo   Getting everything ready, please wait...
 echo.
-rem 注意：本檔刻意不用 UTF-8 BOM（BOM 會讓 cmd 把第一行 @echo off 讀壞）；
-rem 中文靠上面 chcp 65001。install.ps1 則必須有 BOM（PowerShell 5.1）。
+rem ENCODING RULE: this file must stay ASCII-ONLY. cmd.exe parses .bat in
+rem the console codepage; non-ASCII bytes garble and can break quotes and
+rem parentheses blocks. ASCII parses identically in every codepage.
+rem (chcp 65001 above only helps the exe's own UTF-8 output display.)
+rem install.ps1 follows the same ASCII-only rule plus a UTF-8 BOM, because
+rem Windows PowerShell 5.1 reads a BOM-less .ps1 as ANSI.
 
-rem 架構：ARM64 筆電要用 herdingcats-windows-arm64.exe，不能拿 amd64 充數。
+rem Architecture: ARM64 laptops need herdingcats-windows-arm64.exe, not amd64.
 set "ARCHRAW=%PROCESSOR_ARCHITECTURE%"
 if defined PROCESSOR_ARCHITEW6432 set "ARCHRAW=%PROCESSOR_ARCHITEW6432%"
 set "ARCH=amd64"
 if /i "%ARCHRAW%"=="ARM64" set "ARCH=arm64"
-echo   這台電腦架構：%ARCHRAW%（需要 herdingcats-windows-%ARCH%.exe）
+echo   This computer: %ARCHRAW% (needs herdingcats-windows-%ARCH%.exe)
 
-rem 原始碼宣告的版本（types.go 是唯一真相）
+rem Version declared by the source (types.go is the single source of truth).
 set "EXPECTED="
 if exist "internal\core\types.go" (
   for /f "tokens=2 delims=""" %%v in ('findstr /c:"const Version" "internal\core\types.go"') do set "EXPECTED=%%v"
@@ -24,12 +28,12 @@ if exist "internal\core\types.go" (
 set "EXE=%~dp0herdingcats.exe"
 set "PREBUILT=%~dp0herdingcats-windows-%ARCH%.exe"
 
-rem 1) 有原始碼 + Go：每次增量 build，原始碼較新或版本不符自動重組，
-rem    sync 新版後不會繼續跑舊 exe。先組到 .new，成功才換掉。
+rem 1) Source + Go: incremental build every time, so syncing a newer source
+rem    never keeps running a stale exe. Build to .new, replace on success.
 where go >nul 2>nul
 if %errorlevel%==0 if exist "cmd\herdingcats" goto build
 
-rem 2) 沒 Go：檢查現有 exe 的版本與架構
+rem 2) No Go: check the existing exe's version and architecture.
 call :check "%EXE%"
 if "%OK%"=="1" goto run
 call :check "%PREBUILT%"
@@ -38,21 +42,22 @@ if "%OK%"=="1" (
   goto run
 )
 if exist "%EXE%" (
-  echo   ⚠️ 現有程式版本和原始碼（%EXPECTED% windows/%ARCH%）不符，
-  echo      而這台電腦沒有 Go 可以重組。先用現有版本開啟。
-  echo      更新方法：安裝 Go 後再雙擊，或請同事給你 herdingcats-windows-%ARCH%.exe（版本 %EXPECTED%）。
+  echo   WARNING: existing program version does not match the source (%EXPECTED% windows/%ARCH%),
+  echo      and this computer has no Go to rebuild. Opening the existing version.
+  echo      To update: install Go and double-click again, or ask a colleague for
+  echo      herdingcats-windows-%ARCH%.exe (version %EXPECTED%).
   goto run
 )
 
-rem 3) 什麼都沒有：先說明、問過你，才用 winget 安裝 Go
-echo   這台電腦還缺少一個免費工具（Go），HerdingCats 需要它來組裝程式。
-echo   只需要安裝一次，之後雙擊這個檔案就能直接開。
+rem 3) Nothing available: explain, ask first, then install Go via winget.
+echo   This computer is missing a free tool (Go) that HerdingCats needs to build itself.
+echo   One-time install; afterwards just double-click this file.
 echo.
-set /p ANSWER=要現在自動安裝嗎？(Y/n) 
+set /p ANSWER=Install it now automatically? (Y/n) 
 if /i "%ANSWER%"=="n" goto nogo
 where winget >nul 2>nul
 if not %errorlevel%==0 goto nogo
-echo   安裝中，請稍等（可能需要幾分鐘）…
+echo   Installing, please wait (may take a few minutes)...
 winget install --id GoLang.Go -e --silent --accept-package-agreements --accept-source-agreements
 set "PATH=%PATH%;C:\Program Files\Go\bin"
 where go >nul 2>nul
@@ -60,14 +65,14 @@ if not %errorlevel%==0 goto nogo
 goto build
 
 :build
-echo   正在組裝 HerdingCats（原始碼有更新或第一次才會久一點）…
+echo   Building HerdingCats (only slow the first time or after source updates)...
 set CGO_ENABLED=0
 go build -trimpath -ldflags="-s -w" -o "%EXE%.new" .\cmd\herdingcats
 if not %errorlevel%==0 goto buildfail
 "%EXE%.new" version >nul 2>nul
 if not %errorlevel%==0 (
   del "%EXE%.new" >nul 2>nul
-  echo   新版驗證失敗，退回上一版開啟。
+  echo   New version failed verification; opening the previous version.
   if exist "%EXE%" goto run
   goto fail
 )
@@ -75,24 +80,26 @@ if exist "%EXE%" copy /y "%EXE%" "%EXE%.prev" >nul
 move /y "%EXE%.new" "%EXE%" >nul
 if not %errorlevel%==0 (
   del "%EXE%.new" >nul 2>nul
-  echo   ⚠️ 換掉舊程式失敗（HerdingCats 可能正在執行）。先用現有版本開啟；
-  echo      要更新請先關掉 HerdingCats 視窗，再雙擊 start.bat。
+  echo   WARNING: could not replace the old program (HerdingCats may be running).
+  echo      Opening the existing version; to update, close the HerdingCats
+  echo      window first, then double-click start.bat again.
   if exist "%EXE%" goto run
   goto fail
 )
-echo   組裝完成！
+echo   Build complete!
 goto run
 
 :buildfail
 del "%EXE%.new" >nul 2>nul
 if exist "%EXE%" (
-  echo   ⚠️ 組裝失敗，先用現有版本開啟（可能不是最新版）。請把上面訊息截圖給同事看。
+  echo   WARNING: build failed; opening the existing version (may not be the latest).
+  echo      Please screenshot the messages above for a colleague.
   goto run
 )
 goto fail
 
 :run
-echo   正在開啟瀏覽器介面…（這個黑色視窗開著就好，關掉它就會停止）
+echo   Opening the browser UI... (keep this black window open; closing it stops HerdingCats)
 echo.
 set FAILS=0
 :watchdog
@@ -100,40 +107,41 @@ set FAILS=0
 if %errorlevel%==0 goto end
 set /a FAILS+=1
 if %FAILS% GEQ 5 (
-  echo   HerdingCats 連續結束 %FAILS% 次，先停下來。請看 crash-reports.log 或截圖給同事。
+  echo   HerdingCats exited %FAILS% times in a row; stopping. See crash-reports.log or screenshot this for a colleague.
   pause
   goto end
 )
 set /a DELAY=%FAILS%*%FAILS%*2
 if %DELAY% GTR 30 set DELAY=30
-echo   HerdingCats 異常結束，%DELAY% 秒後自動重啟（第 %FAILS% 次）…關閉視窗可取消
+echo   HerdingCats exited abnormally; auto-restart in %DELAY% s (attempt %FAILS%)... close this window to cancel
 timeout /t %DELAY% /nobreak >nul
 goto watchdog
 echo.
-echo   HerdingCats 結束了（代碼 %errorlevel%）。
-echo   如果瀏覽器沒有打開，請把上面訊息截圖給提供這個資料夾的同事看。
+echo   HerdingCats ended (code %errorlevel%).
+echo   If the browser did not open, screenshot the messages above for a colleague.
 pause
 goto end
 
 :nogo
 echo.
-echo   還沒安裝 Go，所以現在開不起來，沒關係：
-echo   1. 請同事幫你安裝 Go（免費）：https://go.dev/dl/（選 windows-%ARCH% 版）
-echo   2. 或請同事直接給你組裝好的 herdingcats-windows-%ARCH%.exe（版本 %EXPECTED%），放在這個資料夾裡
-echo   3. 好了之後，再雙擊這個 start.bat 就好
+echo   Go is not installed yet, so HerdingCats cannot start. No problem:
+echo   1. Ask a colleague to install Go (free): https://go.dev/dl/ (windows-%ARCH% build)
+echo   2. Or ask a colleague for a prebuilt herdingcats-windows-%ARCH%.exe (version %EXPECTED%) in this folder
+echo   3. Then double-click this start.bat again
 pause
 goto end
 
 :fail
 echo.
-echo   組裝失敗了。請把上面訊息截圖給提供這個資料夾的同事看，
-echo   或確認這個資料夾是完整的 HerdingCats 資料夾（裡面要有 cmd 資料夾）。
+echo   Build failed. Please screenshot the messages above for a colleague,
+echo   or check this is a complete HerdingCats folder (it should contain a cmd folder).
 echo.
 pause
 goto end
 
-rem :check <exe> — 版本與架構都相符時 OK=1。
-rem 原始碼比 exe 新（改了 code 沒改版本號）也算不符：用 PowerShell 比時間。
+rem :check <exe> -- OK=1 only when version and architecture both match.
+rem Source newer than the exe (code changed, version not bumped) also counts
+rem as mismatch: compare timestamps via PowerShell.
 :check
 set "OK=0"
 if not exist "%~1" goto :eof
