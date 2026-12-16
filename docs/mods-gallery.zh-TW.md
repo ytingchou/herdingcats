@@ -124,5 +124,8 @@ manifest, files:{"main.js": "..."}}`，layout/theme 則帶 `layout`/`theme`
   以 `--yes --allow-private-host <host>`（或網頁確認對話框）只放行該主機。
   Metadata endpoint 永遠拒絕。
 - `gallery export` 名稱必須是合法 id（主題名不可含路徑字元）。
+- Pack 匯出（mod/layout/theme/space）會跑分享機密掃描（v0.17.1）：
+  疑似機密（密碼標籤、DB 連線字串、hex 金鑰、sig/auth 網址參數等）
+  先擋下並列出類型，清理或明確確認（CLI `--yes`、Web confirm）才匯出。
 - Mod 不能核准自己觸發的工作；bridge 呼叫有速率上限；停用的 mod
   不會被載入/掛載；讀取權限（`read:*`）安裝時和動作權限一樣會警告確認。

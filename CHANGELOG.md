@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.17.1 — validation fixes (security + lost-update hardening)
+
+- Cross-process lost update: `Save` re-acquires the lock with bounded
+  retry and fails instead of writing unlocked after 300ms; on-disk
+  re-read/merge happens under the lock (no TOCTOU rename window);
+  web/watch do a final save on shutdown; goal/context handlers
+  propagate Save errors instead of claiming success
+- Share-wall import routed through the gallery/import consent flow:
+  audit warnings + declared permissions need explicit confirmation,
+  private hosts need confirm + user-supplied allowlist (never derived
+  from the entry), local-path wall sources rejected, Bot packs apply
+  in create mode. CLI `wall import <id> [--yes] [--allow-private-host <host>]`
+- Stored-XSS: command palette escapes Bot emoji; emoji sanitized/
+  truncated on share import/export and in `botEmojiFor`
+- install.sh/ps1 verify server.json pid identity (cmdline/exe,
+  ProcessName/Path) before stopping it, re-verify before force-kill,
+  parse expected version before upgrade detection, reject unknown args
+- `<cmd> --help|-h|help` (and `<group> <sub> --help`) prints usage,
+  exit 0, no side effects — `open/watch/quickstart/quick/share/setup`
+  no longer run
+- Pack export (gallery mod/layout/theme/space) runs the share secret
+  scanner and blocks until confirmed (`--yes` / `confirm:true`);
+  scanner extended: non-ASCII password labels （密碼/パスワード/비밀번호）,
+  DB connection strings, 64+ hex keys, sig/signature/auth URL params
+- Space bridge rate limits like modCall (askBot 10/min, writes
+  60/min, reads 120/min), kv 200-key cap; artifact-to-space no longer
+  auto-grants `action:chat` (opt-in `--allow-chat` / `allow_chat`)
+- Compaction audit-logs trims, deterministic mod-storage eviction,
+  attachment symlink confinement (drop/ask/jobs), migrated legacy
+  schedule/patrol no longer double-counted on home, cost CSV
+  formula-injection sanitizing
+
 ## v0.17.0 — friction+trust: hotkey, drag-drop, friendly errors, weekly, share wall
 
 - Global hotkey quick dispatch: in-page Ctrl+Shift+D; Windows

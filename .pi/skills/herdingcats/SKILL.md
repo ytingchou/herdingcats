@@ -455,6 +455,29 @@ Web UI uses an Apple-grade design system: 8pt spacing, neutral color ramp, hairl
   {code,title,explain,fix,fix_text,raw}; `POST /api/friction/fix {fix}`.
 - Weekly: `herdingcats weekly [--json]`, `GET /api/friction/weekly`
   (time saved = estimate, stated assumption).
-- Share wall: `herdingcats wall list|add --title --author --source|--pack|--pack-file|import <id>|rate <id> 1-5`;
+- Share wall: `herdingcats wall list|add --title --author --source <private-url>|--pack|--pack-file|import <id> [--yes] [--allow-private-host <host>]|rate <id> 1-5`;
   API `/api/friction/wall[/import|/rate]`. Local/private only, ratings
   local, import audits + trust reset supervised.
+
+## v0.17.1 validation hardening (behavior changes)
+
+- `Save` never writes unlocked: lock contention past the bounded retry
+  returns an error (web/watch final-save on shutdown). Goal/context
+  APIs return 500 on save failure instead of fake success.
+- Share wall import = gallery/import consent flow: first call audits
+  (`needs_confirm` with warnings/permissions, or
+  `needs_private_confirm` with host); only a second call with
+  `confirm:true` (+ user-confirmed `allow_private_host`) installs.
+  CLI: `wall import <id> --yes [--allow-private-host <host>]`.
+  Wall sources are private GitLab/Azure URLs only — local paths are
+  rejected at add and import. Wall Bot packs always create new Bots.
+- Pack export secret scan: `gallery export <kind> <name> [--yes]`,
+  `space export <id> [--with-data] [--yes]`, web `confirm:true`;
+  likely secrets block export (`needs_confirm` + redactions) until
+  confirmed. Scanner also catches 密碼：… labels, DB connection
+  strings, 64+ hex keys, and sig/signature/auth URL parameters.
+- Artifact-to-space does NOT auto-grant `action:chat`; opt in with
+  `space from-artifact <id> --allow-chat` / `allow_chat:true`.
+  Space bridge is rate-limited (askBot 10/min, writes 60/min,
+  reads 120/min; kv max 200 keys).
+- Any `<cmd> --help` prints usage and exits 0 without running.

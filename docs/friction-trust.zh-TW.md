@@ -27,6 +27,11 @@ MCP 失敗、預算、逾時、權限）翻成白話說明＋一鍵修復按鈕
 
 ## 🧱 私有分享牆
 左側進階「🧱 私有分享牆」或 `herdingcats wall list|add|import|rate`：
-同事的 Bot/技能/空間 pack（分享碼、pack JSON、私有 GitLab/Azure 連結
-或檔案）貼牆、瀏覽、一鍵匯入（先審查、信任重置 supervised）、
-1–5 星評分只存本機。不上傳任何外網；公司 VM 離線可用檔案傳遞。
+同事的 Bot/技能/空間 pack（分享碼、pack JSON、私有 GitLab/Azure 連結）
+貼牆、瀏覽、匯入、1–5 星評分只存本機。不上傳任何外網。
+匯入走與 Gallery 匯入相同的同意流程（v0.17.1）：先審查並顯示提醒與
+要求權限、你確認後才安裝；私有主機要你明確確認並加入 allowlist
+（不會從牆上條目自動信任）；本機路徑來源一律拒絕（避免同事貼的路徑
+讓你的電腦讀任意檔案），本機 pack 請用 `gallery import` 親自確認。
+Bot pack 一律建立新 Bot、信任重置 supervised。
+CLI：`herdingcats wall import <id> [--yes] [--allow-private-host <host>]`。

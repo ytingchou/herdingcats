@@ -8,7 +8,7 @@
 
 - Web：左側「🪟 空間」打一句話（例如「幫我做一個 sprint 看板」），或點範本：
   Sprint 看板、會議追蹤、專案儀表板、資料探索器（貼 CSV 匯入）。
-- 成果庫：任何成果點「🪟 一鍵變空間」。
+- 成果庫：任何成果點「🪟 一鍵變空間」（預設不給 `action:chat`；要讓空間請 Bot 做事，CLI 加 `--allow-chat` 明確開啟，v0.17.1）。
 - Gallery：「🪟 空間」分類一鍵安裝範本（離線）。
 - CLI：`herdingcats space create "一句話"`、`space template <id>`、
   `space from-artifact <artifact-id>`。
@@ -19,7 +19,7 @@
 - 空間宣告資料表（名稱/標籤/欄位）；自己的資料不用宣告權限。
 - 額外權限要宣告：`read:tasks`、`read:inbox`、`action:chat`，server 端強制。
 - 儲存：`~/.herdingcats/spaces/<id>/{space.json,index.html,data.json,versions.json}`。
-- 上限：HTML 512KB、資料表 ≤12、欄位 ≤24、每表 ≤2000 列、單列 ≤32KB；
+- 上限：HTML 512KB、資料表 ≤12、欄位 ≤24、每表 ≤2000 列、單列 ≤32KB、kv ≤200 key；橋接速率上限 askBot 10/分鐘、寫入 60/分鐘、讀取 120/分鐘（v0.17.1）；
   未宣告欄位會被拒絕。
 - 版本：每次資料更新前自動 snapshot（保留 20 版），Web「🕘 版本」可還原，
   還原前也會先備份目前狀態。CLI `space restore <id> <version>`。
@@ -44,7 +44,7 @@ Web API `POST /api/spaces/<id>/data`，或 Pi 工具 `update_space_data`。
 - 分享：Web「📦 匯出 pack」（預設不含資料；含資料會先掃描機密，疑似機密擋下），
   存成 JSON commit 到公司私有 GitLab/Azure；同事在 Gallery 私有匯入區貼
   私有網址或選本機檔案/資料夾/.zip，先審查權限再安裝。公司 VM 不需連外網。
-- CLI：`space list|show|data|delete|export [--with-data]`。
+- CLI：`space list|show|data|delete|export [--with-data] [--yes]`（匯出機密掃描擋下時，確認後加 `--yes`）。
 
 ## API
 

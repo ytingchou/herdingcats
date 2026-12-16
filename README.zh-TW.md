@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.17.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.17.1-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -541,7 +541,7 @@ go vet ./... && go test ./...
 
 ## 專案狀態
 
-**v0.9.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
+**v0.17.1。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
 持久任務／訊息、委派上限、自動化觸發器、記憶、
 週報、Jira Data Center 唯讀 client（觸發器/MCP）、Pi RPC + Herdr adapter（能力查核、
 fake fixture 測試）、Pi extension bridge、平行 worktree、review loop、
@@ -549,8 +549,10 @@ fake fixture 測試）、Pi extension bridge、平行 worktree、review loop、
 證據門、成本守門、巡邏 Bot、公司 LiteLLM 設定、Bot 精靈與首頁、
 養成包、專案綁定與觸發器、串流與卡住偵測、團隊協作、Context 管理與
 Goal Mode、成果庫／評測／成本中心、技能工坊、MCP 工具池、Bot 自主
-會議、辦公室場景、agent 可編輯版面檔案、沙箱 mod 與內建離線 Gallery
-（見 [CHANGELOG.md](CHANGELOG.md)）。
+會議、辦公室場景、agent 可編輯版面檔案、沙箱 mod 與內建離線 Gallery、每日習慣／新手引導／降低摩擦＋信任
+（晨報、職務範本包、熱鍵快速派工、私有分享牆），以及 v0.17.1
+驗證修正（跨程序鎖安全儲存、分享牆匯入同意流程、pack 匯出機密掃描；
+見 [CHANGELOG.md](CHANGELOG.md)）。
 
 誠實標示部分完成：遠端 Worker 生命週期／重連（herdr SSH）、
 週報的 Pi/OpenCode 活動 adapter。
