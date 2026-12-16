@@ -190,6 +190,13 @@ func (a *app) emit(rt *jobRuntime, ev JobEvent) {
 		rt.lastEventAt = ev.At
 	}
 	if ev.Type == "text" {
+		if rt.job.FirstTokenMS == nil && ev.Text != "" {
+			ms := ev.At.Sub(rt.job.StartedAt).Milliseconds()
+			if ms < 0 {
+				ms = 0
+			}
+			rt.job.FirstTokenMS = &ms
+		}
 		rt.job.PartialText = capPartialText(rt.job.PartialText + ev.Text)
 		rt.notified["idle"] = false // progress: a later silence may notice again
 	}
@@ -403,6 +410,10 @@ func (a *app) runJob(rt *jobRuntime, bot *Bot, t *Task, opts execOptions) {
 		mentions = len(a.processResultMentions(bot, t, opts.forceDemo).Created)
 	}
 	a.mu.Lock()
+	rt.job.Complexity, rt.job.RouteDecision, rt.job.RouteReason = t.Complexity, t.RouteDecision, t.RouteReason
+	if rt.job.FirstTokenMS == nil {
+		rt.job.FirstTokenMS = t.FirstTokenMS
+	}
 	rt.job.Mentions = mentions
 	rt.job.FinishedAt = time.Now()
 	rt.job.UpdatedAt = rt.job.FinishedAt
@@ -844,8 +855,16 @@ func (a *app) jobView(j *Job) map[string]any {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	var outKind, outReason, spaceID, artifactID string
+	complexity, routeDecision, routeReason := j.Complexity, j.RouteDecision, j.RouteReason
+	firstToken := j.FirstTokenMS
 	for _, t := range a.store.State.Tasks {
 		if t.ID == j.TaskID {
+			if complexity == "" {
+				complexity, routeDecision, routeReason = t.Complexity, t.RouteDecision, t.RouteReason
+			}
+			if firstToken == nil {
+				firstToken = t.FirstTokenMS
+			}
 			outKind, outReason, spaceID = t.OutputKind, t.OutputReason, t.SpaceID
 			if len(t.Artifacts) > 0 {
 				artifactID = t.Artifacts[len(t.Artifacts)-1]
@@ -857,7 +876,9 @@ func (a *app) jobView(j *Job) map[string]any {
 		"label": j.Label, "objective": j.Objective, "status": j.Status, "conversation_id": j.ConversationID,
 		"partial_text": j.PartialText, "last_progress": j.LastProgress,
 		"stuck_level": j.StuckLevel, "parent_job_id": j.ParentJobID,
-		"model": j.Model, "project_id": j.ProjectID, "project_name": j.ProjectName, "error": j.Error, "mentions": j.Mentions,
+		"model": j.Model, "complexity": complexity, "route_decision": routeDecision,
+		"route_reason": routeReason, "first_token_ms": firstToken,
+		"project_id": j.ProjectID, "project_name": j.ProjectName, "error": j.Error, "mentions": j.Mentions,
 		"next_seq": j.NextSeq, "events": append([]JobEvent{}, j.Events...),
 		"started_at": j.StartedAt, "updated_at": j.UpdatedAt, "finished_at": j.FinishedAt,
 		"elapsed_seconds":       int(time.Since(j.StartedAt).Seconds()),
@@ -943,7 +964,7 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
 			return
 		}
-		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true, conversationID: req.ConversationID, displayText: req.Text}
+		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true, conversationID: req.ConversationID, displayText: req.Text, attachments: len(req.Attachments)}
 		if a.currentProject() == nil {
 			if cwd, cerr := os.Getwd(); cerr == nil && looksCodeChanging(req.Text) {
 				if top, _, verr := ValidateRepo(cwd); verr == nil {

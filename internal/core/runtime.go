@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -354,6 +355,9 @@ type PiOptions struct {
 	ExtensionUI   func(ev map[string]any) map[string]any
 	FollowThrough bool
 	MaxFollowUps  int // default 2 when FollowThrough
+	// NoPool: never check out of / return to the prewarm pool
+	// (temporary chats; pi_pool.go). NoSession implies NoPool.
+	NoPool bool
 }
 
 type PiResult struct {
@@ -366,44 +370,35 @@ type PiResult struct {
 	Turns      int  // agent_end/turn_end count
 	FollowUps  int  // follow-through prompts sent
 	Incomplete bool // ended plan-only/echo-only despite follow-ups
+	Pooled     bool // process came from / returned to the prewarm pool
 }
 
-func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
-	bin := opts.Binary
-	if bin == "" {
-		res := resolvePiBinary(configuredPiPathGlobal())
-		if !res.Installed {
-			return nil, fmt.Errorf("找不到 Pi（%s）；請安裝 Pi 或用 herdingcats setup pi-path <路徑> 指定", res.Detail)
-		}
-		bin = res.Path
-	}
-	args := []string{"--mode", "rpc"}
-	if opts.Provider != "" {
-		args = append(args, "--provider", opts.Provider)
-	}
-	if opts.Model != "" && opts.Model != "inherit" {
-		args = append(args, "--model", opts.Model)
-	}
-	if opts.Name != "" {
-		args = append(args, "--name", opts.Name)
-	}
-	if opts.NoSession {
-		args = append(args, "--no-session")
-	}
-	timeout := opts.Timeout
-	if timeout <= 0 {
-		timeout = 10 * time.Minute
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	if opts.Control != nil {
-		opts.Control.registerCancel(cancel)
-	}
-	cmd := exec.CommandContext(ctx, bin, args...)
+// piRPCSession is one live `pi --mode rpc` process. It may serve several
+// sequential prompts when pooled (same Bot/workdir/model only, see
+// pi_pool.go); after any error/cancel/timeout it is closed and never
+// reused.
+type piRPCSession struct {
+	key       piPoolKey
+	cmd       *exec.Cmd
+	stdin     io.WriteCloser
+	stdout    io.ReadCloser
+	lineCh    chan string
+	scanErr   error // written before lineCh closes
+	stderrBuf *strings.Builder
+	sendMu    sync.Mutex
+	promptSeq int
+	lastUsed  time.Time
+	dead      atomic.Bool
+	closeOnce sync.Once
+	waitErr   error
+}
+
+func startPiSession(bin string, args []string, workdir string, key piPoolKey) (*piRPCSession, error) {
+	cmd := exec.Command(bin, args...)
 	cmd.WaitDelay = 2 * time.Second // never hang on pipes held by children
 	setProcessGroup(cmd)
-	if opts.WorkDir != "" {
-		cmd.Dir = opts.WorkDir
+	if workdir != "" {
+		cmd.Dir = workdir
 	}
 	// Capture stderr (bounded) so an RPC failure reports Pi's own words
 	// instead of a bare exit code. Never streamed as assistant text.
@@ -417,24 +412,159 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	go func() {
-		<-ctx.Done()
-		time.Sleep(500 * time.Millisecond)
-		stdout.Close()
-	}()
-	start := time.Now()
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("starting pi (%s): %w", bin, err)
 	}
-	var sendMu sync.Mutex
-	send := func(v map[string]any) {
-		data, _ := json.Marshal(v)
-		sendMu.Lock()
-		stdin.Write(append(data, '\n'))
-		sendMu.Unlock()
+	sess := &piRPCSession{key: key, cmd: cmd, stdin: stdin, stdout: stdout,
+		lineCh: make(chan string, 64), stderrBuf: &stderrBuf, lastUsed: time.Now()}
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	go func() {
+		for scanner.Scan() {
+			sess.lineCh <- scanner.Text()
+		}
+		sess.scanErr = scanner.Err()
+		close(sess.lineCh)
+	}()
+	return sess, nil
+}
+
+func (s *piRPCSession) healthy() bool {
+	if s == nil || s.dead.Load() || s.cmd == nil || s.cmd.Process == nil {
+		return false
 	}
-	promptID := "herdingcats-1"
-	send(map[string]any{"id": promptID, "type": "prompt", "message": prompt})
+	if s.cmd.ProcessState != nil {
+		return false
+	}
+	return processAlive(s.cmd.Process.Pid)
+}
+
+// close shuts the process down (stdin EOF, then wait; kill group if
+// it lingers). Idempotent; returns the wait error.
+func (s *piRPCSession) close() error {
+	s.closeOnce.Do(func() {
+		s.dead.Store(true)
+		s.stdin.Close()
+		done := make(chan error, 1)
+		go func() { done <- s.cmd.Wait() }()
+		select {
+		case s.waitErr = <-done:
+		case <-time.After(3 * time.Second):
+			killProcessGroup(s.cmd)
+			s.waitErr = <-done
+		}
+	})
+	return s.waitErr
+}
+
+func (s *piRPCSession) send(v map[string]any) {
+	data, _ := json.Marshal(v)
+	s.sendMu.Lock()
+	s.stdin.Write(append(data, '\n'))
+	s.sendMu.Unlock()
+}
+
+var errPiSessionDeadBeforePrompt = fmt.Errorf("pooled pi session died before prompt")
+
+func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
+	bin := opts.Binary
+	if bin == "" {
+		res := resolvePiBinary(configuredPiPathGlobal())
+		if !res.Installed {
+			return nil, fmt.Errorf("找不到 Pi（%s）；請安裝 Pi 或用 herdingcats setup pi-path <路徑> 指定", res.Detail)
+		}
+		bin = res.Path
+	}
+	args := piRPCArgs(opts.Provider, opts.Model, opts.Name, opts.NoSession)
+	key := piPoolKey{binary: bin, provider: opts.Provider, model: opts.Model,
+		workdir: opts.WorkDir, name: opts.Name}
+	pooled := !opts.NoPool && !opts.NoSession && piPoolSize() > 0
+	var sess *piRPCSession
+	fromPool := false
+	if pooled {
+		sess = globalPiPool.checkout(key)
+		fromPool = sess != nil
+	}
+	if sess == nil {
+		var err error
+		sess, err = startPiSession(bin, args, opts.WorkDir, key)
+		if err != nil {
+			return nil, err
+		}
+	}
+	res, err, reusable := sess.run(prompt, opts)
+	if err == errPiSessionDeadBeforePrompt && fromPool {
+		// Pooled process died while idle; prompt was never sent, so
+		// a fresh spawn is a safe fallback (counted as a discard).
+		sess.close()
+		globalPiPool.mu.Lock()
+		globalPiPool.discards++
+		globalPiPool.mu.Unlock()
+		sess, err = startPiSession(bin, args, opts.WorkDir, key)
+		if err != nil {
+			return nil, err
+		}
+		res, err, reusable = sess.run(prompt, opts)
+	}
+	if res != nil {
+		res.Pooled = fromPool || (pooled && reusable)
+	}
+	if pooled && reusable && err == nil {
+		globalPiPool.checkin(sess)
+	} else {
+		// Error/cancel/timeout/incomplete or pooling off: never reuse.
+		sess.close()
+	}
+	return res, err
+}
+
+// run sends one prompt and streams until agent_end. reusable=true
+// only on a clean agent_end with no error.
+func (s *piRPCSession) run(prompt string, opts PiOptions) (res *PiResult, runErr error, reusable bool) {
+	timeout := opts.Timeout
+	if timeout <= 0 {
+		timeout = 10 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	if opts.Control != nil {
+		opts.Control.registerCancel(cancel)
+	}
+	// Drain stale events from a previous pooled turn; a closed line
+	// channel here means the process died idle (prompt not sent yet).
+drain:
+	for {
+		select {
+		case _, ok := <-s.lineCh:
+			if !ok {
+				s.dead.Store(true)
+				return nil, errPiSessionDeadBeforePrompt, false
+			}
+		default:
+			break drain
+		}
+	}
+	runDone := make(chan struct{})
+	defer close(runDone)
+	go func() {
+		select {
+		case <-ctx.Done():
+			// Cancel/timeout: unblock the scanner even if a child
+			// holds stdout open. A clean finish closes runDone
+			// first, so pooled sessions survive their own ctx.
+			select {
+			case <-runDone:
+			case <-time.After(500 * time.Millisecond):
+				s.stdout.Close()
+			}
+		case <-runDone:
+		}
+	}()
+	start := time.Now()
+	stderrAtStart := s.stderrBuf.Len()
+	s.promptSeq++
+	promptID := fmt.Sprintf("herdingcats-%d", s.promptSeq)
+	s.send(map[string]any{"id": promptID, "type": "prompt", "message": prompt})
 	steerDone := make(chan struct{})
 	defer close(steerDone)
 	if opts.Control != nil {
@@ -442,7 +572,7 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 			for {
 				select {
 				case msg := <-opts.Control.steerCh:
-					send(map[string]any{"type": "steer", "message": msg})
+					s.send(map[string]any{"type": "steer", "message": msg})
 				case <-steerDone:
 					return
 				}
@@ -450,11 +580,12 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 		}()
 	}
 
-	res := &PiResult{Usage: &Usage{Source: "unavailable"}}
+	res = &PiResult{Usage: &Usage{Source: "unavailable"}}
 	var text strings.Builder
 	segmentStart := 0 // byte offset where current turn's text begins
 	sawDelta := false
 	sawAgentEnd := false
+	channelClosed := false
 	maxFollowUps := opts.MaxFollowUps
 	if opts.FollowThrough && maxFollowUps <= 0 {
 		maxFollowUps = 2
@@ -473,17 +604,6 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 		sawDelta = true
 		emit(StreamEvent{Type: "text", Text: chunk})
 	}
-	scanner := bufio.NewScanner(stdout)
-	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
-	// Scanner in goroutine + select: a child process (e.g. sleep/tool)
-	// holding stdout open must not block cancel/timeout for its lifetime.
-	lineCh := make(chan string, 64)
-	go func() {
-		for scanner.Scan() {
-			lineCh <- scanner.Text()
-		}
-		close(lineCh)
-	}()
 	done := false
 	for !done {
 		var rawLine string
@@ -491,8 +611,9 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 		case <-ctx.Done():
 			done = true
 			continue
-		case l, ok := <-lineCh:
+		case l, ok := <-s.lineCh:
 			if !ok {
+				channelClosed = true
 				done = true
 				continue
 			}
@@ -538,7 +659,7 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 						resp["id"] = id
 					}
 				}
-				send(resp)
+				s.send(resp)
 			}
 		case "agent_end", "turn_end", "message_end":
 			// Final-message text may arrive here instead of (or in
@@ -578,7 +699,8 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 						}
 						segmentStart = text.Len()
 						sawAgentEnd = false
-						promptID = fmt.Sprintf("herdingcats-followup-%d", res.FollowUps)
+						s.promptSeq++
+						promptID = fmt.Sprintf("herdingcats-followup-%d", s.promptSeq)
 						// follow_up is a documented RPC command; after
 						// agent_end Pi treats it as the next user turn
 						// in the same session (live-unverified shape,
@@ -587,7 +709,7 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 						if evidenceGap {
 							msg = evidenceFollowUpPrompt(opts.Objective)
 						}
-						send(map[string]any{"id": promptID, "type": "follow_up", "message": msg})
+						s.send(map[string]any{"id": promptID, "type": "follow_up", "message": msg})
 						continue
 					}
 					res.Incomplete = true
@@ -606,43 +728,47 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 			}
 		}
 	}
-	scanErr := scanner.Err()
+	var scanErr error
+	if channelClosed {
+		scanErr = s.scanErr
+	}
 	if ctx.Err() != nil {
 		scanErr = nil // cancel/timeout handled below, not a stream error
-		killProcessGroup(cmd)
+		killProcessGroup(s.cmd)
+		s.dead.Store(true)
 	}
 	if !sawDelta && text.Len() > 0 {
 		emit(StreamEvent{Type: "text", Text: text.String()})
 	}
-	stdin.Close()
-	waitErr := cmd.Wait()
 	res.Text = strings.TrimSpace(text.String())
 	res.Usage.DurationMS = time.Since(start).Milliseconds()
+	s.lastUsed = time.Now()
+	stderrDetail := ""
+	if s.stderrBuf.Len() > stderrAtStart {
+		stderrDetail = strings.TrimSpace(s.stderrBuf.String()[stderrAtStart:])
+	}
 	if opts.Control != nil && opts.Control.cancelled.Load() {
-		return res, errCancelled
+		return res, errCancelled, false
 	}
 	if ctx.Err() == context.DeadlineExceeded {
-		return res, fmt.Errorf("pi RPC timed out after %s", timeout)
+		return res, fmt.Errorf("pi RPC timed out after %s", timeout), false
 	}
 	if res.ExitErr != nil {
-		return res, res.ExitErr
+		return res, res.ExitErr, false
 	}
 	if scanErr != nil {
-		return res, fmt.Errorf("pi RPC 串流中斷：%w", scanErr)
+		return res, fmt.Errorf("pi RPC 串流中斷：%w", scanErr), false
 	}
 	if !sawAgentEnd {
 		// EOF/exit before agent_end: Pi died or closed mid-task.
 		// Partial text is NOT a completed result.
-		detail := strings.TrimSpace(stderrBuf.String())
+		waitErr := s.close()
 		if waitErr != nil {
-			return res, fmt.Errorf("pi 在完成前結束（未收到 agent_end）：%v%s", waitErr, stderrSuffix(detail))
+			return res, fmt.Errorf("pi 在完成前結束（未收到 agent_end）：%v%s", waitErr, stderrSuffix(stderrDetail)), false
 		}
-		return res, fmt.Errorf("pi RPC 連線在完成前結束（未收到 agent_end）%s", stderrSuffix(detail))
+		return res, fmt.Errorf("pi RPC 連線在完成前結束（未收到 agent_end）%s", stderrSuffix(stderrDetail)), false
 	}
-	if waitErr != nil && res.Text == "" {
-		return res, fmt.Errorf("pi exited with error: %w%s", waitErr, stderrSuffix(strings.TrimSpace(stderrBuf.String())))
-	}
-	return res, nil
+	return res, nil, true
 }
 
 type boundedWriter struct {

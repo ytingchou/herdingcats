@@ -24,18 +24,20 @@ type app struct {
 	json  bool
 	// mu guards store state when async jobs run beside web requests.
 	// Runtime execution itself runs unlocked; only store segments lock.
-	mu         reentrantMutex
-	jobMu      sync.Mutex
-	jobRTs     map[string]*jobRuntime
-	trigMu     sync.Mutex
-	trig       *triggerEngine
-	teamMu     sync.Mutex
-	teamRTs    map[string]*teamRuntime
-	meetingMu  sync.Mutex
-	meetingRTs map[string]*meetingRuntime
-	bg         bgState // tracked background goroutines (background.go)
-	mcpMu      sync.Mutex
-	mcp        *mcpManager // MCP server pool (mcp.go)
+	mu           reentrantMutex
+	jobMu        sync.Mutex
+	jobRTs       map[string]*jobRuntime
+	trigMu       sync.Mutex
+	trig         *triggerEngine
+	teamMu       sync.Mutex
+	teamRTs      map[string]*teamRuntime
+	meetingMu    sync.Mutex
+	meetingRTs   map[string]*meetingRuntime
+	bg           bgState // tracked background goroutines (background.go)
+	mcpMu        sync.Mutex
+	mcp          *mcpManager // MCP server pool (mcp.go)
+	ctxMu        sync.Mutex
+	ctxCacheInst *contextCache // context assembly cache (speed.go)
 }
 
 // refreshExternal merges external state.json changes (another CLI
@@ -139,6 +141,7 @@ Bots:
   deliverable templates                      交付物結構化輸入範本（JSON）
   bot eval add|list|run|history <bot>         Bot 評測（測試案例+回歸警告）
   cost [--quota tokens] [--rate model=usd] [--cheap model] [--csv]  成本中心
+  speed [--json]           ⚡ 速度儀表：各模型首字/總時 p50/p95（實測，無樣本顯示無資料）
   cost budget set --per-task <tokens> --per-day <tokens> [--group <id>]|show  預算護欄
   gallery list [--kind layout|mod|theme|space]|install <id>|uninstall <id>  內建離線 Gallery（不用連外網）
   space list|create "幫我做一個 sprint 看板" [--bot <id>]|template <id>|show <id>  Bot 空間（互動小 app）
@@ -210,6 +213,7 @@ Automation & memory:
   config show
 
 Environment: HERDINGCATS_HOME (default ~/.herdingcats), HERDINGCATS_PI_PATH=<pi path or dir>,
+HERDINGCATS_PI_POOL=0 disables the Pi prewarm pool (default 1 idle process),
 HERDINGCATS_DEMO=1 forces demo runtime,
 HERDINGCATS_BELL=1 rings the terminal bell on new inbox items.
 HERDINGCATS_DEMO_TOKENS=<n> simulates labeled demo token usage for budget tests. @<bot-id> mentions in
@@ -231,7 +235,7 @@ func commandLockClass(args []string) (readOnly, longRunning bool) {
 		return runtime.GOOS != "windows", runtime.GOOS == "windows"
 	}
 	switch args[0] {
-	case "version", "status", "home", "health":
+	case "version", "status", "home", "health", "speed":
 		return true, false
 	case "config":
 		return len(args) < 2 || args[1] == "show", false
@@ -488,6 +492,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdDeliverable(args)
 	case "cost":
 		return a.cmdCost(args)
+	case "speed":
+		return a.cmdSpeed(args)
 	case "context":
 		return a.cmdContext(args)
 	case "mod":
@@ -578,6 +584,7 @@ type execOptions struct {
 	artifactID        string // result becomes a new version of this artifact
 	conversationID    string // persistent chat thread (conversation.go)
 	displayText       string // user bubble text (defaults to objective)
+	attachments       int    // attachment count for complexity classification
 }
 
 // runRuntime executes one Bot objective via Pi RPC (cwd = worktree when set)
@@ -592,10 +599,20 @@ func (a *app) runRuntimeModel(bot *Bot, objective, workDir string, forceDemo boo
 }
 
 func (a *app) runRuntimeStream(bot *Bot, objective, workDir string, forceDemo bool, model string, sink func(StreamEvent), ctrl *jobControl) (result string, usage *Usage, mode string, runErr error) {
+	return a.runRuntimeStreamPool(bot, objective, workDir, forceDemo, model, sink, ctrl, false, sink != nil)
+}
+
+// runRuntimeStreamPool: noPool=true (temporary chats) never checks a
+// Pi process out of / returns one to the prewarm pool, so temporary
+// conversation can neither leak into nor inherit pooled session state.
+// streamDemo=false when sink exists only for latency measurement:
+// DEMO word-by-word pacing must not slow non-streaming executions.
+func (a *app) runRuntimeStreamPool(bot *Bot, objective, workDir string, forceDemo bool, model string, sink func(StreamEvent), ctrl *jobControl, noPool, streamDemo bool) (result string, usage *Usage, mode string, runErr error) {
 	status := a.piStatus(nil)
+	instructions, _ := trimContextSection(BotInstructions(bot), contextSectionCaps["instructions"])
 	if !forceDemo {
 		if info := a.transport(); info.Kind != "pi-rpc" {
-			prompt := BotInstructions(bot) + "\n\n" + executionContract + "\n\n## Task\n\n" + objective
+			prompt := instructions + "\n\n" + executionContract + "\n\n## Task\n\n" + objective
 			ctx := context.Background()
 			var text string
 			var err error
@@ -615,11 +632,11 @@ func (a *app) runRuntimeStream(bot *Bot, objective, workDir string, forceDemo bo
 	usePi := status.Installed && !status.Demo && !forceDemo
 	if usePi {
 		provider, piModel := a.piProviderModel(model)
-		prompt := BotInstructions(bot) + "\n\n" + executionContract + "\n\n## Task\n\n" + objective
+		prompt := instructions + "\n\n" + executionContract + "\n\n## Task\n\n" + objective
 		res, err := RunPiRPC(prompt,
 			PiOptions{Binary: status.Path, Provider: provider, Model: piModel,
 				Name: "herdingcats-" + bot.ID, WorkDir: workDir, Sink: sink, Control: ctrl,
-				Objective: taskObjectiveOnly(objective), FollowThrough: true})
+				Objective: taskObjectiveOnly(objective), FollowThrough: true, NoPool: noPool})
 		if err != nil && err != errCancelled {
 			a.recordPiRPCResult(err)
 		} else if err == nil {
@@ -644,7 +661,14 @@ func (a *app) runRuntimeStream(bot *Bot, objective, workDir string, forceDemo bo
 	if sink != nil && reason != "" {
 		sink(StreamEvent{Type: "status", Label: "🧪 " + reason})
 	}
-	demoText, demoErr := RunDemoStreamWithReason(bot, objective, reason, sink, ctrl)
+	demoSink := sink
+	if !streamDemo {
+		demoSink = nil
+	}
+	demoText, demoErr := RunDemoStreamWithReason(bot, objective, reason, demoSink, ctrl)
+	if sink != nil && demoSink == nil && demoText != "" {
+		sink(StreamEvent{Type: "text", Text: demoText}) // first-token measure for non-streaming runs
+	}
 	return demoText, demoUsage(), "demo", demoErr
 }
 
@@ -879,34 +903,27 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 		return err
 	}
 	started := time.Now()
-	objective := t.Objective
-	if !t.Temporary {
-		if cp := a.conversationPrefix(bot.ID, t.ProjectID, t.ID); cp != "" {
-			objective = cp + "\n## 任務\n\n" + objective
-		}
-		if hp := a.handoffPrefix(bot.ID, t.ProjectID); hp != "" {
-			objective = hp + "\n## 任務\n\n" + objective
-		}
-	}
-	if sc := a.structuredMemoryContext(objective); sc != "" {
-		objective = sc + "\n## 任務\n\n" + objective
-	}
-	if mc := memoryContext(bot, objective); mc != "" {
-		objective = mc + "\n## 任務\n\n" + objective
-	}
-	if t.ProjectContext != "" {
-		objective = t.ProjectContext + "\n\n## 任務\n\n" + objective
-	}
-	if hint := a.mcpPromptHint(bot); hint != "" {
-		objective = hint + "## 任務\n\n" + objective
-	}
+	// Complexity classification (speed.go) drives model order when
+	// routing is on; the decision + reasons are recorded on the task
+	// (and mirrored to the job) so the choice is always visible.
+	decision := classifyTaskComplexity(t.Objective, opts.attachments)
+	t.Complexity = decision.Level
+	t.RouteReason = strings.Join(decision.Reasons, "；")
+	// Context assembly: trimmed sections + TTL cache (speed.go).
+	// The user objective itself is never trimmed.
+	prefix, savedChars, cacheHit := a.assembleContextPrefix(bot, t, t.Objective)
+	t.ContextCharsSaved = savedChars
+	t.ContextCacheHit = cacheHit
+	objective := prefix + t.Objective
 	if a.trustLevel(bot.ID) == "propose-only" {
 		objective = "PROPOSE-ONLY (trust ladder): do not make irreversible changes; " +
 			"propose the change with evidence for human approval.\n\n" + objective
 	}
 	models := []string{bot.Model}
+	t.RouteDecision = "single"
 	if opts.modelOverride != "" {
 		models = []string{opts.modelOverride}
+		t.RouteDecision = "override"
 	} else if t.Route == "cheap-first" {
 		source, selProvider, selModel, cheapProvider, cheapModel, _, useDefault := a.effectiveSelection()
 		if source != "" && cheapModel != "" && !useDefault {
@@ -921,13 +938,17 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 				main = encode(selProvider, selModel)
 			}
 			cheap := encode(cheapProvider, cheapModel)
-			models = []string{cheap}
-			if main != cheap && main != "" {
-				models = append(models, main)
-			}
+			models = routeModelsForComplexity(decision.Level, cheap, main, bot.Models)
+			t.RouteDecision = decision.Route
 		} else if len(bot.Models) > 1 {
-			models = bot.Models
+			models = routeModelsForComplexity(decision.Level, "", "", bot.Models)
+			t.RouteDecision = decision.Route
+		} else {
+			t.RouteReason += "；未設定快速模型，單一模型執行"
 		}
+	}
+	if len(models) == 0 {
+		models = []string{bot.Model}
 	}
 	worktree := t.WorkDir
 	if worktree == "" {
@@ -935,22 +956,53 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 	}
 	a.mu.Unlock()
 	cancelled := func() bool { return opts.control != nil && opts.control.cancelled.Load() }
-	record := func(model string, runErr error) {
+	// Immediate typing/status with the route decision: the user sees
+	// movement (and why this model) before any token arrives.
+	if opts.sink != nil {
+		routeZh := map[string]string{"cheap-first": "先用快速模型", "strong-first": "先用主力模型",
+			"single": "單一模型", "override": "指定模型"}[t.RouteDecision]
+		opts.sink(StreamEvent{Type: "status", Label: fmt.Sprintf("🤔 思考中…（%s · %s：%s）",
+			complexityLabelZh(decision.Level), routeZh, firstNonEmpty(models[0], "預設模型"))})
+	}
+	// runAttempt measures first-token + total latency per model try
+	// and records a bounded latency sample (speed.go).
+	runAttempt := func(model string) (string, *Usage, error) {
+		attemptStart := time.Now()
+		var firstToken *int64
+		sink := opts.sink
+		wrapped := func(se StreamEvent) {
+			if (se.Type == "text" || se.Type == "delta") && se.Text != "" && firstToken == nil {
+				ms := time.Since(attemptStart).Milliseconds()
+				firstToken = &ms
+			}
+			if sink != nil {
+				sink(se)
+			}
+		}
+		res, usg, runMode, rerr := a.runRuntimeStreamPool(bot, objective, worktree, forceDemo, model, wrapped, opts.control, t.Temporary, opts.sink != nil)
+		total := time.Since(attemptStart).Milliseconds()
 		status := "completed"
-		if runErr != nil {
+		if rerr != nil {
 			status = "failed"
 		}
 		a.mu.Lock()
-		t.ModelAttempts = append(t.ModelAttempts, ModelAttempt{Model: model, Status: status, Error: errString(runErr)})
+		t.ModelAttempts = append(t.ModelAttempts, ModelAttempt{Model: model, Status: status,
+			Error: errString(rerr), FirstTokenMS: firstToken, TotalMS: total})
 		t.Model = model
+		if firstToken != nil && t.FirstTokenMS == nil {
+			t.FirstTokenMS = firstToken
+		}
+		a.recordLatencyLocked(LatencySample{Model: model, Mode: runMode,
+			Complexity: decision.Level, FirstTokenMS: firstToken, TotalMS: total,
+			Success: rerr == nil})
 		a.mu.Unlock()
+		return res, usg, rerr
 	}
 	var result string
 	var usage *Usage
 	var runErr error
 	for i, model := range models {
-		result, usage, _, runErr = a.runRuntimeStream(bot, objective, worktree, forceDemo, model, opts.sink, opts.control)
-		record(model, runErr)
+		result, usage, runErr = runAttempt(model)
 		if runErr == nil || cancelled() || i == len(models)-1 {
 			break
 		}
@@ -974,8 +1026,7 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 				t.Attempts++
 				a.mu.Unlock()
 				a.store.Audit("task.auto_retry", fmt.Sprintf("%s transient attempt %d", t.ID, attempt))
-				result, usage, _, runErr = a.runRuntimeStream(bot, objective, worktree, forceDemo, models[len(models)-1], opts.sink, opts.control)
-				record(models[len(models)-1], runErr)
+				result, usage, runErr = runAttempt(models[len(models)-1])
 			}
 		}
 		if runErr != nil && !cancelled() && class == errPermanent {
@@ -985,8 +1036,7 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 				t.Attempts++
 				a.mu.Unlock()
 				a.store.Audit("task.alternate_path", t.ID+" model "+alt)
-				result, usage, _, runErr = a.runRuntimeStream(bot, objective, worktree, forceDemo, alt, opts.sink, opts.control)
-				record(alt, runErr)
+				result, usage, runErr = runAttempt(alt)
 			}
 		}
 		if runErr != nil {

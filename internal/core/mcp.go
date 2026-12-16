@@ -981,32 +981,128 @@ func (a *app) mcpPoolTools(ctx context.Context, bot *Bot) ([]mcpTool, map[string
 	allow := a.mcpBotAllowlist(bot)
 	names := make([]string, 0, len(cfgFile.MCPServers))
 	for n := range cfgFile.MCPServers {
-		names = append(names, n)
+		if !cfgFile.MCPServers[n].Disabled {
+			names = append(names, n)
+		}
 	}
 	sort.Strings(names)
-	var out []mcpTool
-	errs := map[string]string{}
-	for _, name := range names {
-		if cfgFile.MCPServers[name].Disabled {
-			continue
-		}
+	// tools/list is positively read-only and independent per server:
+	// query servers in bounded parallel (v0.26), preserving the
+	// sorted-server order in the merged result.
+	type serverTools struct {
+		tools []mcpTool
+		err   string
+	}
+	results := make([]serverTools, len(names))
+	idx := make([]int, len(names))
+	for i := range idx {
+		idx[i] = i
+	}
+	parallelBounded(idx, 4, func(i int) error {
+		name := names[i]
 		c, _, err := a.mcpClientFor(name)
 		if err != nil {
-			errs[name] = err.Error()
-			continue
+			results[i].err = err.Error()
+			return nil
 		}
 		tools, err := c.listTools(ctx)
 		if err != nil {
-			errs[name] = err.Error()
+			results[i].err = err.Error()
+			return nil
+		}
+		results[i].tools = tools
+		return nil
+	})
+	var out []mcpTool
+	errs := map[string]string{}
+	for i, name := range names {
+		if results[i].err != "" {
+			errs[name] = results[i].err
 			continue
 		}
-		for _, t := range tools {
+		for _, t := range results[i].tools {
 			if mcpAllowed(allow, name, t.Name) {
 				out = append(out, t)
 			}
 		}
 	}
 	return out, errs
+}
+
+// mcpBatchCall is one entry of a batch MCP invocation.
+type mcpBatchCall struct {
+	Server     string         `json:"server"`
+	Tool       string         `json:"tool"`
+	Args       map[string]any `json:"args"`
+	ApprovedID string         `json:"approved_id,omitempty"`
+}
+
+// mcpCallToolsBatch executes a batch of MCP calls. SAFETY RULE
+// (v0.26): calls run in bounded parallel ONLY when every call is
+// positively read-only (same default-deny classification as the
+// approval gate, using server annotations when available). If any
+// call is destructive/unknown, the whole batch runs sequentially
+// through the normal approval gate — parallelism never bypasses or
+// reorders gated work. Note the per-server client mutex still
+// serializes calls to the same stdio server; parallelism wins
+// across servers (and HTTP servers).
+func (a *app) mcpCallToolsBatch(ctx context.Context, bot *Bot, human bool, calls []mcpBatchCall) ([]*mcpCallResult, bool, error) {
+	if len(calls) == 0 {
+		return nil, false, fmt.Errorf("batch 至少需要一個呼叫")
+	}
+	if len(calls) > 16 {
+		return nil, false, fmt.Errorf("batch 最多 16 個呼叫")
+	}
+	allReadOnly := true
+	for _, c := range calls {
+		if a.mcpToolNeedsApprovalFor(ctx, c.Server, c.Tool) {
+			allReadOnly = false
+			break
+		}
+	}
+	results := make([]*mcpCallResult, len(calls))
+	errs := make([]error, len(calls))
+	run := func(i int) error {
+		results[i], errs[i] = a.mcpCallTool(ctx, bot, human, calls[i].Server, calls[i].Tool, calls[i].Args, calls[i].ApprovedID)
+		return errs[i]
+	}
+	if allReadOnly && len(calls) > 1 {
+		idx := make([]int, len(calls))
+		for i := range idx {
+			idx[i] = i
+		}
+		parallelBounded(idx, 4, run)
+		return results, true, firstErr(errs)
+	}
+	for i := range calls {
+		run(i)
+	}
+	return results, false, firstErr(errs)
+}
+
+func firstErr(errs []error) error {
+	for _, e := range errs {
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+// mcpToolNeedsApprovalFor classifies one tool with server annotations
+// when the tool list is fetchable, else name-only default-deny.
+func (a *app) mcpToolNeedsApprovalFor(ctx context.Context, server, tool string) bool {
+	needs := mcpToolDestructive(tool)
+	if c, _, err := a.mcpClientFor(server); err == nil {
+		if tools, lerr := c.listTools(ctx); lerr == nil {
+			for _, t := range tools {
+				if t.Name == tool {
+					return mcpToolNeedsApproval(t)
+				}
+			}
+		}
+	}
+	return needs
 }
 
 type mcpCallResult struct {
@@ -1110,15 +1206,7 @@ func (a *app) mcpCallTool(ctx context.Context, bot *Bot, human bool, server, too
 		// Classify with the server's annotations when available. If the
 		// tool list cannot be fetched, fall back to name-only
 		// default-deny classification.
-		needs := mcpToolDestructive(tool)
-		if tools, lerr := c.listTools(ctx); lerr == nil {
-			for _, t := range tools {
-				if t.Name == tool {
-					needs = mcpToolNeedsApproval(t)
-					break
-				}
-			}
-		}
+		needs := a.mcpToolNeedsApprovalFor(ctx, server, tool)
 		if needs {
 			if !a.mcpConsumeApproval(bot.ID, server, tool, args, approvedID) {
 				id := a.mcpRequestApproval(bot, server, tool, args)
@@ -1694,6 +1782,39 @@ func (ws *webServer) mcpAPI(w http.ResponseWriter, r *http.Request, path string)
 			return
 		}
 		writeJSON(w, 200, res)
+	case path == "mcp/call-batch" && r.Method == "POST":
+		var body struct {
+			Calls []mcpBatchCall `json:"calls"`
+			Bot   string         `json:"bot"`
+			Human bool           `json:"human"`
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body) != nil || len(body.Calls) == 0 {
+			writeJSON(w, 400, map[string]any{"error": "需要 calls 陣列"})
+			return
+		}
+		if body.Bot == "" && !body.Human {
+			writeJSON(w, 400, map[string]any{"error": "需要身分：bot=<id> 或 human=true（省略 Bot 不會被當成人類）"})
+			return
+		}
+		if body.Bot != "" && body.Human {
+			writeJSON(w, 400, map[string]any{"error": "bot 與 human 只能選一個"})
+			return
+		}
+		var bot *Bot
+		if body.Bot != "" {
+			b, err := FindBot(a.store.Home, body.Bot)
+			if err != nil {
+				writeJSON(w, 400, map[string]any{"error": err.Error()})
+				return
+			}
+			bot = b
+		}
+		results, parallel, err := a.mcpCallToolsBatch(ctx, bot, body.Human, body.Calls)
+		resp := map[string]any{"results": results, "parallel": parallel}
+		if err != nil {
+			resp["error"] = err.Error()
+		}
+		writeJSON(w, 200, resp)
 	case path == "mcp/bot-tools" && r.Method == "POST":
 		var body struct {
 			Bot   string   `json:"bot"`

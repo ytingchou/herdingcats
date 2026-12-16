@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.25.0"
+const Version = "0.26.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -55,57 +55,63 @@ type Group struct {
 }
 
 type Task struct {
-	ID              string         `json:"id"`
-	ParentID        string         `json:"parent_id,omitempty"`
-	RootID          string         `json:"root_id,omitempty"`
-	BotID           string         `json:"bot_id"`
-	GroupID         string         `json:"group_id,omitempty"`
-	Objective       string         `json:"objective"`
-	Acceptance      []string       `json:"acceptance,omitempty"`
-	Status          string         `json:"status"`
-	Priority        int            `json:"priority,omitempty"`
-	Attempts        int            `json:"attempts"`
-	Depth           int            `json:"depth"`
-	Chain           []string       `json:"chain,omitempty"` // bot ids from root to this task, for cycle checks
-	IdempotencyKey  string         `json:"idempotency_key,omitempty"`
-	WorkerID        string         `json:"worker_id,omitempty"`
-	Host            string         `json:"host,omitempty"`
-	Model           string         `json:"model,omitempty"`
-	Result          string         `json:"result,omitempty"`
-	Error           string         `json:"error,omitempty"`
-	Artifacts       []string       `json:"artifacts,omitempty"`
-	OutputKind      string         `json:"output_kind,omitempty"` // artifact|space|chat (deliverable.go)
-	OutputReason    string         `json:"output_reason,omitempty"`
-	SpaceID         string         `json:"space_id,omitempty"`
-	Usage           *Usage         `json:"usage,omitempty"`
-	Source          string         `json:"source,omitempty"` // run|delegate|mention|review|inbox|schedule|group|trigger|web|ask (legacy: race|interrupt)
-	ProjectID       string         `json:"project_id,omitempty"`
-	ProjectName     string         `json:"project_name,omitempty"`
-	ProjectContext  string         `json:"project_context,omitempty"` // truncated conventions injected at runtime
-	WorkDir         string         `json:"work_dir,omitempty"`        // cwd for runtime (worktree or project path)
-	Repo            string         `json:"repo,omitempty"`
-	BaseCommit      string         `json:"base_commit,omitempty"`
-	Branch          string         `json:"branch,omitempty"`
-	Worktree        string         `json:"worktree,omitempty"`
-	WorktreeRemoved bool           `json:"worktree_removed,omitempty"`
-	RaceID          string         `json:"race_id,omitempty"`      // legacy race record link, preserved
-	RaceOutcome     string         `json:"race_outcome,omitempty"` // winner|loser
-	DurationMS      int64          `json:"duration_ms,omitempty"`
-	Evidence        []Evidence     `json:"evidence,omitempty"`
-	EvidenceCmd     string         `json:"evidence_cmd,omitempty"`
-	EvidenceWaiver  string         `json:"evidence_waiver,omitempty"`
-	Route           string         `json:"route,omitempty"`
-	ModelAttempts   []ModelAttempt `json:"model_attempts,omitempty"`
-	TrustLevel      string         `json:"trust_level,omitempty"`
-	NeedsApproval   bool           `json:"needs_approval,omitempty"`
-	Approved        bool           `json:"approved,omitempty"`
-	TrustVerdict    string         `json:"trust_verdict,omitempty"`
-	Temporary       bool           `json:"temporary,omitempty"`   // 暫時對話: no memory/session write
-	ArtifactID      string         `json:"artifact_id,omitempty"` // handoff/edit target: result becomes new version
-	GoalID          string         `json:"goal_id,omitempty"`
-	BudgetNote      string         `json:"budget_note,omitempty"`
-	CreatedAt       time.Time      `json:"created_at"`
-	UpdatedAt       time.Time      `json:"updated_at"`
+	ID                string         `json:"id"`
+	ParentID          string         `json:"parent_id,omitempty"`
+	RootID            string         `json:"root_id,omitempty"`
+	BotID             string         `json:"bot_id"`
+	GroupID           string         `json:"group_id,omitempty"`
+	Objective         string         `json:"objective"`
+	Acceptance        []string       `json:"acceptance,omitempty"`
+	Status            string         `json:"status"`
+	Priority          int            `json:"priority,omitempty"`
+	Attempts          int            `json:"attempts"`
+	Depth             int            `json:"depth"`
+	Chain             []string       `json:"chain,omitempty"` // bot ids from root to this task, for cycle checks
+	IdempotencyKey    string         `json:"idempotency_key,omitempty"`
+	WorkerID          string         `json:"worker_id,omitempty"`
+	Host              string         `json:"host,omitempty"`
+	Model             string         `json:"model,omitempty"`
+	Result            string         `json:"result,omitempty"`
+	Error             string         `json:"error,omitempty"`
+	Artifacts         []string       `json:"artifacts,omitempty"`
+	OutputKind        string         `json:"output_kind,omitempty"` // artifact|space|chat (deliverable.go)
+	OutputReason      string         `json:"output_reason,omitempty"`
+	SpaceID           string         `json:"space_id,omitempty"`
+	Usage             *Usage         `json:"usage,omitempty"`
+	Source            string         `json:"source,omitempty"` // run|delegate|mention|review|inbox|schedule|group|trigger|web|ask (legacy: race|interrupt)
+	ProjectID         string         `json:"project_id,omitempty"`
+	ProjectName       string         `json:"project_name,omitempty"`
+	ProjectContext    string         `json:"project_context,omitempty"` // truncated conventions injected at runtime
+	WorkDir           string         `json:"work_dir,omitempty"`        // cwd for runtime (worktree or project path)
+	Repo              string         `json:"repo,omitempty"`
+	BaseCommit        string         `json:"base_commit,omitempty"`
+	Branch            string         `json:"branch,omitempty"`
+	Worktree          string         `json:"worktree,omitempty"`
+	WorktreeRemoved   bool           `json:"worktree_removed,omitempty"`
+	RaceID            string         `json:"race_id,omitempty"`      // legacy race record link, preserved
+	RaceOutcome       string         `json:"race_outcome,omitempty"` // winner|loser
+	DurationMS        int64          `json:"duration_ms,omitempty"`
+	Evidence          []Evidence     `json:"evidence,omitempty"`
+	EvidenceCmd       string         `json:"evidence_cmd,omitempty"`
+	EvidenceWaiver    string         `json:"evidence_waiver,omitempty"`
+	Route             string         `json:"route,omitempty"`
+	Complexity        string         `json:"complexity,omitempty"`          // simple|medium|complex (speed.go classifier)
+	RouteDecision     string         `json:"route_decision,omitempty"`      // cheap-first|strong-first|single|override
+	RouteReason       string         `json:"route_reason,omitempty"`        // classifier reasons, user-visible
+	FirstTokenMS      *int64         `json:"first_token_ms,omitempty"`      // measured first text delta, nil = none arrived
+	ContextCharsSaved int            `json:"context_chars_saved,omitempty"` // trimming saved chars (speed.go)
+	ContextCacheHit   bool           `json:"context_cache_hit,omitempty"`
+	ModelAttempts     []ModelAttempt `json:"model_attempts,omitempty"`
+	TrustLevel        string         `json:"trust_level,omitempty"`
+	NeedsApproval     bool           `json:"needs_approval,omitempty"`
+	Approved          bool           `json:"approved,omitempty"`
+	TrustVerdict      string         `json:"trust_verdict,omitempty"`
+	Temporary         bool           `json:"temporary,omitempty"`   // 暫時對話: no memory/session write
+	ArtifactID        string         `json:"artifact_id,omitempty"` // handoff/edit target: result becomes new version
+	GoalID            string         `json:"goal_id,omitempty"`
+	BudgetNote        string         `json:"budget_note,omitempty"`
+	CreatedAt         time.Time      `json:"created_at"`
+	UpdatedAt         time.Time      `json:"updated_at"`
 }
 
 type Message struct {
@@ -291,7 +297,8 @@ type State struct {
 	StructuredMemories     []*StructuredMemory          `json:"structured_memories,omitempty"`
 	Proactive              *ProactiveSettings           `json:"proactive,omitempty"`
 	ProactiveItems         []*ProactiveItem             `json:"proactive_items,omitempty"`
-	Tombstones             []*Tombstone                 `json:"tombstones,omitempty"` // explicit entity deletions for cross-process merge (store.go)
+	Tombstones             []*Tombstone                 `json:"tombstones,omitempty"`      // explicit entity deletions for cross-process merge (store.go)
+	LatencySamples         []*LatencySample             `json:"latency_samples,omitempty"` // bounded per-model latency history (speed.go)
 }
 
 // Tombstone records an explicit top-level entity deletion
@@ -614,6 +621,10 @@ type Job struct {
 	ProjectID      string     `json:"project_id,omitempty"`
 	ProjectName    string     `json:"project_name,omitempty"`
 	Model          string     `json:"model,omitempty"`
+	Complexity     string     `json:"complexity,omitempty"`
+	RouteDecision  string     `json:"route_decision,omitempty"`
+	RouteReason    string     `json:"route_reason,omitempty"`
+	FirstTokenMS   *int64     `json:"first_token_ms,omitempty"`
 	Error          string     `json:"error,omitempty"`
 	Mentions       int        `json:"mentions,omitempty"`
 	NextSeq        int64      `json:"next_seq,omitempty"`
@@ -648,9 +659,11 @@ type Evidence struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 type ModelAttempt struct {
-	Model  string `json:"model"`
-	Status string `json:"status"`
-	Error  string `json:"error,omitempty"`
+	Model        string `json:"model"`
+	Status       string `json:"status"`
+	Error        string `json:"error,omitempty"`
+	FirstTokenMS *int64 `json:"first_token_ms,omitempty"`
+	TotalMS      int64  `json:"total_ms,omitempty"`
 }
 
 // Checkpoint is a legacy interrupt-stack record (interrupt/stack

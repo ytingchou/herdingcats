@@ -145,7 +145,8 @@ type meetingRuntime struct {
 	done    chan struct{}
 	stopped bool
 	vetoed  bool
-	ctrl    *jobControl // current speech/action execution, for stop/veto
+	ctrl    *jobControl          // current speech/action execution, for stop/veto
+	ctrls   map[*jobControl]bool // all in-flight executions (parallel vote)
 	opts    meetingOptions
 }
 
@@ -687,6 +688,42 @@ func meetingLimitHit(m *Meeting) string {
 	return ""
 }
 
+// cancelAll cancels every in-flight speech/action execution.
+func (rt *meetingRuntime) cancelAll() {
+	rt.mu.Lock()
+	ctrls := make([]*jobControl, 0, len(rt.ctrls)+1)
+	if rt.ctrl != nil {
+		ctrls = append(ctrls, rt.ctrl)
+	}
+	for c := range rt.ctrls {
+		ctrls = append(ctrls, c)
+	}
+	rt.mu.Unlock()
+	for _, c := range ctrls {
+		c.Cancel()
+	}
+}
+
+func (rt *meetingRuntime) registerCtrl(c *jobControl) {
+	rt.mu.Lock()
+	rt.ctrl = c
+	if rt.ctrls == nil {
+		rt.ctrls = map[*jobControl]bool{}
+	}
+	rt.ctrls[c] = true
+	stopped := rt.stopped || rt.vetoed
+	rt.mu.Unlock()
+	if stopped {
+		c.Cancel()
+	}
+}
+
+func (rt *meetingRuntime) unregisterCtrl(c *jobControl) {
+	rt.mu.Lock()
+	delete(rt.ctrls, c)
+	rt.mu.Unlock()
+}
+
 func (rt *meetingRuntime) flags() (stopped, vetoed bool) {
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
@@ -730,26 +767,30 @@ func (a *app) meetingSpeak(m *Meeting, rt *meetingRuntime, botID, phase string) 
 	a.mu.Unlock()
 	a.meetingEmit(m, rt, MeetingEvent{Type: "phase", Phase: phase, Speaker: botID,
 		Text: botID + " 發言中（" + meetingPhaseZh(phase) + "）"})
+	text, taskID, usage, ok := a.meetingExecuteSpeech(m, rt, bot, phase, ctx, interj)
+	if !ok {
+		return false
+	}
+	a.meetingRecordSpeech(m, rt, botID, phase, text, taskID, usage)
+	return true
+}
 
+// meetingExecuteSpeech runs one speech against a fixed context
+// snapshot. Safe to call concurrently for independent speeches
+// (vote phase): it touches meeting state only via task execution
+// (store-locked segments) and reads m.Demo.
+func (a *app) meetingExecuteSpeech(m *Meeting, rt *meetingRuntime, bot *Bot, phase, ctx string, interj []string) (text, taskID string, usage *Usage, ok bool) {
 	objective := "你正在參加一場 Bot 自主會議，請以你的角色發言，不要執行會議外的任務。\n\n" + ctx +
 		"\n目前階段：" + meetingPhaseZh(phase) + "\n" + meetingPhaseInstruction(phase)
 	if len(interj) > 0 {
 		objective += "\n\n## 使用者插話（必須回應並遵守）\n- " + strings.Join(interj, "\n- ")
 	}
 	ctrl := newJobControl()
-	rt.mu.Lock()
-	rt.ctrl = ctrl
-	stoppedNow := rt.stopped || rt.vetoed
-	rt.mu.Unlock()
-	if stoppedNow {
-		ctrl.Cancel()
-	}
-
-	var text, taskID string
-	var usage *Usage
+	rt.registerCtrl(ctrl)
+	defer rt.unregisterCtrl(ctrl)
 	demo := m.Demo
 	if rt.opts.speechFn != nil {
-		t, ferr := rt.opts.speechFn(m, botID, phase)
+		t, ferr := rt.opts.speechFn(m, bot.ID, phase)
 		if ferr != nil {
 			text = "[發言失敗] " + ferr.Error()
 		} else {
@@ -766,7 +807,7 @@ func (a *app) meetingSpeak(m *Meeting, rt *meetingRuntime, botID, phase string) 
 		}
 		switch {
 		case ctrl.cancelled.Load():
-			return false
+			return "", "", nil, false
 		case demo:
 			// Task ran on the labeled DEMO runtime; speech is simulated.
 			text = simulatedMeetingSpeech(m, bot, phase)
@@ -794,10 +835,15 @@ func (a *app) meetingSpeak(m *Meeting, rt *meetingRuntime, botID, phase string) 
 			time.Sleep(pace)
 		}
 	}
+	return text, taskID, usage, true
+}
 
+// meetingRecordSpeech appends one speech (+proposal/vote parse) and
+// emits live events. Caller order defines speech order.
+func (a *app) meetingRecordSpeech(m *Meeting, rt *meetingRuntime, botID, phase, text, taskID string, usage *Usage) {
 	a.mu.Lock()
 	sp := MeetingSpeech{Seq: len(m.Speeches) + 1, BotID: botID, Phase: phase,
-		Text: text, TaskID: taskID, Demo: demo, At: time.Now()}
+		Text: text, TaskID: taskID, Demo: m.Demo, At: time.Now()}
 	m.Speeches = append(m.Speeches, sp)
 	m.CurrentSpeaker = ""
 	m.UpdatedAt = time.Now()
@@ -818,11 +864,75 @@ func (a *app) meetingSpeak(m *Meeting, rt *meetingRuntime, botID, phase string) 
 	}
 	a.store.Save()
 	a.mu.Unlock()
-
 	a.meetingEmit(m, rt, MeetingEvent{Type: "speech", Phase: phase, Speaker: botID, Speech: &sp})
 	if vote != nil {
 		a.meetingEmit(m, rt, MeetingEvent{Type: "vote", Phase: phase, Speaker: botID, Vote: vote,
 			Text: fmt.Sprintf("%s 投票：%s", botID, vote.Choice)})
+	}
+}
+
+// meetingVoteParallel runs the vote phase with bounded parallelism
+// (v0.26): votes are independent by design — every voter gets the
+// SAME context snapshot (proposals/critique/revision, no other
+// votes), so parallel execution cannot leak or reorder influence.
+// Speeches/votes are still recorded in participant order. Other
+// phases stay sequential because each speech builds on the last.
+// Team tasks already run bounded-parallel with file-conflict
+// serialization (team.go); meeting actions stay sequential because
+// they can write files.
+func (a *app) meetingVoteParallel(m *Meeting, rt *meetingRuntime, participants []string) bool {
+	if stopped, vetoed := rt.flags(); stopped || vetoed {
+		return false
+	}
+	a.mu.Lock()
+	limit := meetingLimitHit(m)
+	if limit == "" && len(m.Speeches)+len(participants) > m.Limits.MaxSpeeches {
+		limit = fmt.Sprintf("已達發言上限 %d", m.Limits.MaxSpeeches)
+	}
+	if limit != "" {
+		m.StopReason = limit
+		a.store.Save()
+		a.mu.Unlock()
+		return false
+	}
+	var interj []string
+	for i := range m.Interjections {
+		if m.Interjections[i].AppliedSeq == 0 {
+			interj = append(interj, m.Interjections[i].Text)
+			m.Interjections[i].AppliedSeq = len(m.Speeches) + 1
+		}
+	}
+	ctx := meetingContextSummary(m)
+	m.UpdatedAt = time.Now()
+	a.store.Save()
+	a.mu.Unlock()
+	type result struct {
+		text, taskID string
+		usage        *Usage
+		ok           bool
+	}
+	results := make([]result, len(participants))
+	idx := make([]int, len(participants))
+	for i := range idx {
+		idx[i] = i
+	}
+	parallelBounded(idx, 3, func(i int) error {
+		botID := participants[i]
+		bot, err := FindBot(a.store.Home, botID)
+		if err != nil {
+			return nil
+		}
+		a.meetingEmit(m, rt, MeetingEvent{Type: "phase", Phase: "vote", Speaker: botID,
+			Text: botID + " 發言中（" + meetingPhaseZh("vote") + "）"})
+		text, taskID, usage, ok := a.meetingExecuteSpeech(m, rt, bot, "vote", ctx, interj)
+		results[i] = result{text, taskID, usage, ok}
+		return nil
+	})
+	for i, botID := range participants {
+		if !results[i].ok {
+			return false
+		}
+		a.meetingRecordSpeech(m, rt, botID, "vote", results[i].text, results[i].taskID, results[i].usage)
 	}
 	return true
 }
@@ -865,11 +975,9 @@ func (a *app) runMeeting(m *Meeting, rt *meetingRuntime) {
 		}
 	}
 	a.setMeetingPhase(m, rt, "vote")
-	for _, id := range participants {
-		if !a.meetingSpeak(m, rt, id, "vote") {
-			a.finishMeeting(m, rt, "cancelled", a.meetingStopOutcome(m, rt))
-			return
-		}
+	if !a.meetingVoteParallel(m, rt, participants) {
+		a.finishMeeting(m, rt, "cancelled", a.meetingStopOutcome(m, rt))
+		return
 	}
 	a.setMeetingPhase(m, rt, "decision")
 	a.decideMeeting(m, rt)
@@ -1188,11 +1296,8 @@ func (a *app) meetingStop(id string) (*Meeting, error) {
 	if rt != nil {
 		rt.mu.Lock()
 		rt.stopped = true
-		ctrl := rt.ctrl
 		rt.mu.Unlock()
-		if ctrl != nil {
-			ctrl.Cancel()
-		}
+		rt.cancelAll()
 		a.meetingEmit(m, rt, MeetingEvent{Type: "phase", Text: "🛑 使用者停止會議"})
 		return m, nil
 	}
@@ -1225,11 +1330,8 @@ func (a *app) meetingVeto(id string) (*Meeting, error) {
 	if rt != nil {
 		rt.mu.Lock()
 		rt.vetoed = true
-		ctrl := rt.ctrl
 		rt.mu.Unlock()
-		if ctrl != nil {
-			ctrl.Cancel()
-		}
+		rt.cancelAll()
 	}
 	a.mu.Lock()
 	m.Vetoed = true

@@ -117,6 +117,7 @@ func (a *app) upsertStructuredMemoryLocked(category, subject, fact, source strin
 		CreatedAt: now, UpdatedAt: now,
 	}
 	a.store.State.StructuredMemories = append(a.store.State.StructuredMemories, m)
+	a.invalidateContextCache("") // memory changed: cached context assemblies are stale
 	// Bound growth: keep newest 500, superseded trimmed first.
 	if len(a.store.State.StructuredMemories) > 500 {
 		var kept []*StructuredMemory

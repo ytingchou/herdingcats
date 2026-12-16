@@ -50,10 +50,16 @@ func TestCompletionEvidence(t *testing.T) {
 func TestDeltaCoalescer(t *testing.T) {
 	var got []StreamEvent
 	c := newDeltaCoalescer(func(se StreamEvent) { got = append(got, se) })
+	// v0.26: first delta emits immediately (first-token), later
+	// deltas coalesce and flush before non-text events.
 	c.sink(StreamEvent{Type: "text", Text: "a"})
+	if len(got) != 1 || got[0].Text != "a" {
+		t.Fatalf("first delta must emit immediately: %+v", got)
+	}
 	c.sink(StreamEvent{Type: "text", Text: "b"})
+	c.sink(StreamEvent{Type: "text", Text: "c"})
 	c.sink(StreamEvent{Type: "status", Label: "x"}) // flushes first
-	if len(got) != 2 || got[0].Text != "ab" || got[1].Type != "status" {
+	if len(got) != 3 || got[1].Text != "bc" || got[2].Type != "status" {
 		t.Fatalf("coalesced=%+v", got)
 	}
 }

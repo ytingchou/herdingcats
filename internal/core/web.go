@@ -118,6 +118,7 @@ func (a *app) cmdOpen(args []string) error {
 	}
 	url := fmt.Sprintf("http://%s:%d/?token=%s", displayHost, actualPort, token)
 	a.markInterruptedJobs()
+	a.spawn(func() { a.prewarmPiPool() }) // v0.26: warm Pi pool in background
 	a.markInterruptedGoals()
 	a.markInterruptedSessions()
 	a.startTriggerLoop()     // triggers run while web UI is open
@@ -306,6 +307,10 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	if path == "version" {
 		ws.versionAPI(w, r)
+		return
+	}
+	if path == "speed" {
+		ws.speedAPI(w, r)
 		return
 	}
 	if strings.HasPrefix(path, "debug/pprof") {
@@ -546,7 +551,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
 			return
 		}
-		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true}
+		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true, attachments: len(req.Attachments)}
 		if a.currentProject() == nil {
 			if cwd, cerr := os.Getwd(); cerr == nil && looksCodeChanging(req.Text) {
 				if top, _, verr := ValidateRepo(cwd); verr == nil {

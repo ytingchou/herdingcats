@@ -568,7 +568,8 @@ function loadTasks(){api('tasks').then(function(tasks){var el=document.getElemen
  el.innerHTML=tasks.slice().reverse().map(function(t){
   return '<div class="item" onclick="taskDetail('+jsa(t.id)+')" style="cursor:pointer"><b>'+(statusMap[t.status]||t.status)+'</b> '+esc(t.bot_id)+'：'+esc(t.objective)+'</div>'}).join('')})}
 function taskDetail(id){api('tasks/'+id).then(function(r){var t=r.task;
- document.getElementById('taskDetail').innerHTML='<div class="item"><b>'+esc(t.objective)+'</b><div>狀態：'+(statusMap[t.status]||t.status)+'　證據：'+esc(r.evidence_label)+'</div><div style="white-space:pre-wrap">'+esc(t.result||t.error||'')+'</div>'+(r.diff?'<pre>'+esc(r.diff)+'</pre>':'')+'</div>'})}
+ var routeLine=t.complexity?('<div class="hint">⚡ '+( {simple:'簡單任務',medium:'中等任務',complex:'複雜任務'}[t.complexity]||t.complexity)+' · '+(t.route_decision||'')+(t.model?' · 模型 '+esc(t.model):'')+(t.first_token_ms!=null?' · 首字 '+t.first_token_ms+'ms':'')+(t.context_chars_saved?' · context 省 '+t.context_chars_saved+' 字':'')+(t.route_reason?'（'+esc(t.route_reason)+'）':'')+'</div>'):'';
+ document.getElementById('taskDetail').innerHTML='<div class="item"><b>'+esc(t.objective)+'</b><div>狀態：'+(statusMap[t.status]||t.status)+'　證據：'+esc(r.evidence_label)+'</div>'+routeLine+'<div style="white-space:pre-wrap">'+esc(t.result||t.error||'')+'</div>'+(r.diff?'<pre>'+esc(r.diff)+'</pre>':'')+'</div>'})}
 // Chinese IME safety: Enter sends ONLY when not composing.
 function imeSafeEnter(el,sendFn){
  var composing=false;
@@ -1523,7 +1524,8 @@ loadHealth();loadBots();if(typeof loadAssistant==='function')loadAssistant();set
 setTimeout(function(){var v='',b='',bn='';try{v=localStorage.getItem('hc-view')||'';b=localStorage.getItem('hc-bot')||'';bn=localStorage.getItem('hc-bot-name')||b}catch(e){}
  if(v==='chat'&&b){if(b==='assistant')openAssistant();else openChat(b,bn)}
  else{openAssistant()}},0);
-setTimeout(function(){loadSpaces();loadProjects();loadBriefing();loadSkills();loadSkillPatterns()},900);
+/* v0.26 UI perf: heavy views (spaces/projects/skills) load lazily on first show(), not at startup; only the home briefing preloads. Polling below is already visibility+view gated. */
+setTimeout(function(){loadBriefing()},900);
 setInterval(function(){if(!document.hidden)loadHealth()},30000);
 setInterval(function(){if(!document.hidden&&typeof layoutState!=='undefined'&&layoutState&&!layoutState.legacy)pollLayout()},15000);
 setInterval(function(){if(!document.hidden&&currentView==='home')loadHome()},15000);
@@ -1643,7 +1645,18 @@ function costBars(title,rows){if(!rows||!rows.length)return '';
   var pct=Math.round(r.total_tokens/max*100);
   return '<div class="hint">'+esc(r.key)+'：'+r.total_tokens+' tokens（'+r.share_pct.toFixed(1)+'%）'+(r.usd!=null?' $'+r.usd.toFixed(2):'')+'</div>'+
   '<div style="background:#efe6db;border-radius:6px;height:14px;margin:2px 0 8px"><div style="background:var(--accent);height:14px;border-radius:6px;width:'+pct+'%"></div></div>'}).join('')}
-function loadCost(){api('cost').then(function(r){document.getElementById('askChiefDefault').checked=(r.ask_default==='chief-of-staff');
+function msOrNA(v){return v==null?'無資料':(v+'ms')}
+function loadSpeed(){var el=document.getElementById('speedCard');if(!el)return;
+ api('speed').then(function(r){
+  if(!r.available){el.innerHTML='<div class="item"><h3>⚡ 速度儀表</h3><div class="hint">'+esc(r.note)+'</div>'+
+   '<div class="hint">Pi 預熱池：'+esc((r.pi_pool||{}).summary||'')+'；Context 快取命中 '+((r.context||{}).hits||0)+' / 未命中 '+((r.context||{}).misses||0)+'，修剪省下 '+((r.context||{}).chars_saved||0)+' 字（本次執行）</div></div>';return}
+  var rows=(r.models||[]).map(function(m){return '<div class="hint"><b>'+esc(m.model)+'</b> ['+esc(m.mode||'?')+'] 樣本 '+m.samples+
+   '（成功 '+m.success+' / 失敗 '+m.fail+'）· 首字 p50 '+msOrNA(m.first_token_p50_ms)+' / p95 '+msOrNA(m.first_token_p95_ms)+'（n='+m.first_token_samples+'）'+
+   ' · 總時 p50 '+msOrNA(m.total_p50_ms)+' / p95 '+msOrNA(m.total_p95_ms)+'</div>'}).join('');
+  el.innerHTML='<div class="item"><h3>⚡ 速度儀表（實測 '+r.sample_count+' 筆）</h3>'+rows+
+   '<div class="hint">'+esc(r.note)+'</div>'+
+   '<div class="hint">Pi 預熱池：'+esc((r.pi_pool||{}).summary||'')+'；Context 快取命中 '+((r.context||{}).hits||0)+' / 未命中 '+((r.context||{}).misses||0)+'，修剪省下 '+((r.context||{}).chars_saved||0)+' 字（本次執行）</div></div>'}).catch(function(){el.innerHTML='<div class="item"><h3>⚡ 速度儀表</h3><div class="hint">載入失敗，稍後再試。</div></div>'})}
+function loadCost(){loadSpeed();api('cost').then(function(r){document.getElementById('askChiefDefault').checked=(r.ask_default==='chief-of-staff');
  if(r.error){document.getElementById('costBody').innerHTML=esc(r.error);return}
  var alert=r.alert==='over'?'<div class="warn">🔴 已超過每週額度</div>':(r.alert==='warn90'?'<div class="warn">🟠 已用超過 90% 額度</div>':(r.alert==='warn70'?'<div class="warn">🟡 已用超過 70% 額度</div>':''));
  document.getElementById('costBody').innerHTML='<div class="item"><b>本週額度 '+r.quota_tokens+' tokens，已用 '+r.total_tokens+'（'+r.used_pct.toFixed(1)+'%），剩餘 '+r.remaining_tokens+'</b>'+alert+

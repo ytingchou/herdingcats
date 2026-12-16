@@ -116,6 +116,7 @@ func (a *app) shutdownBackground() {
 		close(a.bg.stopCh)
 	}
 	a.bg.mu.Unlock()
-	a.stopMCPServers() // MCP subprocesses/SSE streams must not outlive us
+	a.stopMCPServers()      // MCP subprocesses/SSE streams must not outlive us
+	globalPiPool.closeAll() // pooled Pi processes must not outlive us
 	a.bg.wg.Wait()
 }

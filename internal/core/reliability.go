@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -140,10 +141,15 @@ func evidenceFollowUpPrompt(objective string) string {
 
 // deltaCoalescer batches tiny text deltas (~30ms) for smooth streaming
 // without flooding SSE/DOM; non-text events flush immediately.
+// v0.26 first-token optimization: the FIRST text delta of a job is
+// emitted immediately (no coalescing delay) so time-to-first-token
+// is never inflated by buffering; only subsequent deltas coalesce.
 type deltaCoalescer struct {
 	emit  func(StreamEvent)
+	mu    sync.Mutex
 	buf   strings.Builder
 	timer *time.Timer
+	sent  bool // first text delta already emitted
 }
 
 func newDeltaCoalescer(emit func(StreamEvent)) *deltaCoalescer {
@@ -151,13 +157,20 @@ func newDeltaCoalescer(emit func(StreamEvent)) *deltaCoalescer {
 }
 
 func (c *deltaCoalescer) flush() {
+	c.mu.Lock()
 	if c.timer != nil {
 		c.timer.Stop()
 		c.timer = nil
 	}
+	var text string
 	if c.buf.Len() > 0 {
-		c.emit(StreamEvent{Type: "text", Text: c.buf.String()})
+		text = c.buf.String()
 		c.buf.Reset()
+		c.sent = true
+	}
+	c.mu.Unlock()
+	if text != "" {
+		c.emit(StreamEvent{Type: "text", Text: text})
 	}
 }
 
@@ -167,13 +180,22 @@ func (c *deltaCoalescer) sink(se StreamEvent) {
 		c.emit(se)
 		return
 	}
-	c.buf.WriteString(se.Text)
-	if c.buf.Len() >= 512 {
-		c.flush()
+	c.mu.Lock()
+	if !c.sent && c.buf.Len() == 0 {
+		// First token: emit now, measure honestly, no 30ms wait.
+		c.sent = true
+		c.mu.Unlock()
+		c.emit(se)
 		return
 	}
-	if c.timer == nil {
+	c.buf.WriteString(se.Text)
+	full := c.buf.Len() >= 512
+	if !full && c.timer == nil {
 		c.timer = time.AfterFunc(30*time.Millisecond, c.flush)
+	}
+	c.mu.Unlock()
+	if full {
+		c.flush()
 	}
 }
 
