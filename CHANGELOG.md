@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.16.0 — onboarding: 30-second first result, role packs
+
+- 30-second first result: one click in the welcome card (or
+  `herdingcats onboarding demo`) produces a visible DEMO artifact from
+  bundled sample meeting notes with local rules — no AI setup, no
+  token, clearly labeled DEMO, idempotent; then guided LiteLLM /
+  existing-Pi setup
+- Role packs PM/engineer/QA/manager: preview (bots/group/layout/
+  examples/schedule changes) -> one-click apply -> one-click undo
+  restoring previous layout/preset and removing only the pack's own
+  schedule; CLI `onboarding packs|preview|apply|undo`,
+  API `/api/onboarding*`; example tasks fill the ask box, never auto-run
+
 ## v0.15.0 — daily habit: morning briefing, off-work handoff, widget
 
 - Morning briefing page/card: yesterday + night results, needs-you,

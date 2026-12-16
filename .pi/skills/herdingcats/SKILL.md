@@ -434,3 +434,9 @@ Web UI uses an Apple-grade design system: 8pt spacing, neutral color ramp, hairl
 - Morning briefing: Web 🌅 晨報 (auto-shows first open of day), CLI `herdingcats morning [--json]`, API `GET /api/daily/morning` + `POST /api/daily/morning/seen`. Aggregates yesterday/night results, needs-you, trigger runs, suggestions, running.
 - Off-work handoff: Web 🌙 下班交接, CLI `offwork add "<task>" [--bot X]|start|status|end`, API `daily/offwork*`, `daily/night`. Night queue dispatches as async jobs only while web/supervisor runs and machine is awake; sleep/shutdown leaves tasks queued, resumed next start — never claim overnight completion if machine slept.
 - Tray fallback widget: `/widget?token=...` needs-you count + quick dispatch (`POST /api/daily/dispatch`, `GET /api/daily/tray`); no native tray (stdlib). Autostart: `herdingcats autostart on|off|status`, install `--autostart`/`-Autostart`.
+
+## v0.16 onboarding
+
+- 30-second first result: welcome card button / CLI `herdingcats onboarding demo [--force]` / `POST /api/onboarding/demo` creates a visible DEMO artifact from bundled sample meeting notes using local rules — no AI setup, no token, idempotent, always labeled DEMO (never claim AI ran). Then guide user to LiteLLM / existing-Pi setup.
+- Role packs pm|engineer|qa|manager: CLI `onboarding packs|preview <id>|apply <id>|undo`, API `GET /api/onboarding`, `POST /api/onboarding/apply {pack}`, `POST /api/onboarding/undo`. Preview is read-only; apply sets bot team (supervised trust) + group + layout + example tasks (+ Fri 09:00 weekly schedule for pm/manager); undo restores previous layout/preset and removes only the pack-created schedule. Example tasks only fill the ask box, never auto-run.
+- Docs: docs/onboarding.zh-TW.md.

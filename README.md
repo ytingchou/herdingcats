@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.15.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.16.0-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -35,6 +35,7 @@ light/dark follows the system or a manual toggle.
 
 ![HerdingCats web home, dark theme, demo data](docs/screenshots/home-dark.svg)
 
+- **Onboarding (v0.16)**: one-click "first result in 30 seconds" DEMO artifact before any setup, role packs (PM/engineer/QA/manager) with preview -> apply -> undo (team + layout + example tasks), then guided LiteLLM / existing-Pi setup. See [docs/onboarding.zh-TW.md](docs/onboarding.zh-TW.md)
 - **Morning briefing / off-work handoff (v0.15)**: first open of the day shows yesterday/night results, needs-you, trigger results and suggestions on one page; one-click off-work queues night tasks (machine must stay awake; sleep pauses the queue, resumed on next start); widget quick-dispatch + autostart. See [docs/daily-habit.zh-TW.md](docs/daily-habit.zh-TW.md)
 - **Needs you**: every approval/question in one triage inbox (j/k, a/r keys)
 - **Chat**: streaming replies, plain-language tool progress, attachments, IME-safe
