@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.22.0 — built-in ACP bridge over Pi (no Herdr2 needed)
+
+- Default transport is HerdingCats' own ACP bridge: ACP client <->
+  built-in ACP server adapter (`herdingcats acp-serve`) <-> Pi RPC.
+  session/prompt/update/request_permission translated to Pi
+  prompt/stream/extension_ui; permissions via policy/needs-you.
+- Detection: HERDINGCATS_ACP_CMD override > built-in bridge (Pi found)
+  > Pi RPC fallback (HERDINGCATS_NO_ACP_BRIDGE=1). Settings shows
+  detected transport + reason and preset choice (pi live; claude/codex/
+  opencode recorded for future external agents). Herdr TUI remains an
+  optional pane host, not in the ACP path. Real Pi ACP/bridge live run
+  unverified in this environment (fake Pi tested).
+
 ## v0.21.0 — needs-you tuning + ACP
 
 - Needs-you only blocking risky decisions; informational never badges,

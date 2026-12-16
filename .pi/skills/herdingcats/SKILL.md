@@ -547,3 +547,6 @@ allowlist or owner-run rewrite — see `docs/oss-scanner.zh-TW.md`.
 
 ## v0.21 needs-you + ACP
 Needs-you badges only blocking risky decisions; informational items never badge. Remembered per-bot+action policies auto-answer (credential never). ACP adapter via HERDINGCATS_ACP_CMD (stdio JSON-RPC, session/request_permission typed options); fallback Pi RPC, Pi ACP unverified.
+
+## v0.22 built-in ACP bridge
+Default transport: HerdingCats ACP client <-> built-in ACP server adapter (`herdingcats acp-serve [--bot id]`) <-> Pi RPC. No Herdr2/h2 required; Herdr TUI is optional pane host only. Detection: HERDINGCATS_ACP_CMD override > built-in bridge (Pi installed) > Pi RPC fallback (HERDINGCATS_NO_ACP_BRIDGE=1). `setup transport [pi|claude|codex|opencode]` shows/sets; Settings shows transport+reason. ACP request_permission maps Pi extension_ui to policy/needs-you.

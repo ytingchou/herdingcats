@@ -13,3 +13,6 @@ agent 串流 session/update，權限用 session/request_permission 帶 typed opt
 HerdingCats 以 HERDINGCATS_ACP_CMD 設定 ACP agent 指令時啟用 adapter；
 未設定就用既有 Pi RPC。唯讀工具自動放行，記住的政策自動回答，
 只有風險動作才進需要你。Pi 本身 ACP 支援未實機驗證，不假設。
+
+## v0.22 內建 ACP bridge（不需要 Herdr2）
+預設 transport 是 HerdingCats 自己的 ACP bridge：ACP client <-> 內建 ACP server adapter（`herdingcats acp-serve`）<-> Pi RPC。session/prompt/update/request_permission 對應 Pi prompt/串流/extension_ui；權限走政策/需要你。偵測順序：HERDINGCATS_ACP_CMD > 內建 bridge（有 Pi）> Pi RPC（HERDINGCATS_NO_ACP_BRIDGE=1）。原版 Herdr TUI 只是可選 pane 宿主，不在 ACP 路徑上。設定頁顯示目前 transport 與原因，可選 preset（目前 pi 為 live）。
