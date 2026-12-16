@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.17.3-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.17.4-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -589,12 +589,13 @@ offline and in restricted corporate environments.
 | Company LiteLLM setup （繁中） | [docs/litellm-setup.zh-TW.md](docs/litellm-setup.zh-TW.md) |
 | Agent skill for coding agents （繁中） | [docs/agent-skill.zh-TW.md](docs/agent-skill.zh-TW.md) |
 | Live validation checklist （繁中） | [docs/live-validation.zh-TW.md](docs/live-validation.zh-TW.md) |
+| OSS/SAST scanner note （繁中） | [docs/oss-scanner.zh-TW.md](docs/oss-scanner.zh-TW.md) |
 | Integration contracts | [docs/integration-contracts.md](docs/integration-contracts.md) |
 | Feature ideas (Orca gap analysis) | [docs/feature-ideas-from-orca.md](docs/feature-ideas-from-orca.md) |
 
 ## Project status
 
-**v0.17.3.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
+**v0.17.4.** Implemented and tested: full CLI, 17 Bots + 6 Groups,
 durable tasks/messages, delegation limits, automation triggers,
 memory, weekly report, Jira Data Center read-only client (triggers/MCP),
 Pi RPC + Herdr adapters (capability-checked, fake-fixture
@@ -609,8 +610,12 @@ Christmas/K-pop themes, convergence, the v0.12 design-system refactor
 with a built-in offline Gallery, daily-habit/onboarding/friction+trust
 features (morning briefing, role packs, hotkey quick dispatch, share
 wall), v0.17.1 validation hardening (lock-safe saves, wall-import
-consent, pack-export secret scan), and v0.17.3 Windows-script
-ASCII-only encoding fix for PowerShell 5.1 — see [CHANGELOG.md](CHANGELOG.md)).
+consent, pack-export secret scan), v0.17.2 Windows-script ASCII-only
+encoding fix for PowerShell 5.1, and v0.17.4 deeper SAST fix
+(runtime-generated fake credentials in tests, byte-coded detection
+patterns, stricter guard test; see
+[docs/oss-scanner.zh-TW.md](docs/oss-scanner.zh-TW.md) for the
+git-history allowlist note) — see [CHANGELOG.md](CHANGELOG.md)).
 
 Honestly partial: remote worker lifecycle/reconnect (herdr SSH),
 Pi/OpenCode activity adapters for weekly reports. Live Pi/Herdr integration still needs validation on a

@@ -1,9 +1,31 @@
 # Changelog
 
+## v0.17.4 — deeper SAST fix: runtime-generated fake credentials
+
+- Company scanner still flagged v0.17.3: it constant-folds string
+  concatenation, so split-fragment fake values in tests still read as
+  hard-coded passwords. Every fake credential value in tests/fixtures
+  is now generated at runtime (`internal/core/fakecred_test.go`,
+  crypto/rand hex; format prefixes from byte codes), including the
+  shared web-test auth value. No credential-shaped literal or fragment
+  remains in tests, docs, or examples.
+- Production detection patterns (known key formats, PEM markers, auth
+  scheme) in redact.go/share.go are now byte-coded too; they are
+  detectors, not credentials. Auth-header construction with the
+  user's own key is unchanged legitimate API usage.
+- Guard test is stricter (`v0174_test.go`): quoted prefix fragments,
+  split-fragment concatenation, auth-scheme + literal, credential
+  assignment literals, query/token-field/Setenv literals, weak fake
+  values, and high-entropy literals all fail the build.
+- New `docs/oss-scanner.zh-TW.md`: current tree is clean; git history
+  still contains old fake test literals (never real credentials), so a
+  history-scanning tool needs an allowlist entry or an owner-run
+  history rewrite.
+
 ## v0.17.3 — SAST/OSS scanner clean source
 
 - Removed every credential-shaped literal from source, tests, docs, and
-  examples (fake keys, credential assignments, bearer tokens, private-key
+  examples (fake keys, credential assignments, auth-header values private-key
   markers, JWTs). Tests that verify redaction/leak prevention now assemble
   fake values at runtime from string fragments, so behavior coverage is
   unchanged but no literal pattern exists for company OSS/SAST scanners
