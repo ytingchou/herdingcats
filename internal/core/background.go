@@ -48,6 +48,11 @@ func (a *app) spawn(fn func()) bool {
 	a.bg.mu.Unlock()
 	go func() {
 		defer a.bg.wg.Done()
+		defer func() {
+			if rec := recover(); rec != nil {
+				a.recordCrash("background", rec)
+			}
+		}()
 		fn()
 	}()
 	return true
@@ -61,6 +66,11 @@ func (a *app) spawnChild(fn func()) {
 	a.bg.wg.Add(1)
 	go func() {
 		defer a.bg.wg.Done()
+		defer func() {
+			if rec := recover(); rec != nil {
+				a.recordCrash("background-child", rec)
+			}
+		}()
 		fn()
 	}()
 }

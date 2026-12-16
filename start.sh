@@ -54,12 +54,36 @@ source_newer() { # $1=binary；原始碼（.go / go.mod / 內嵌 templates）比
 pause_close() {
   if [ -t 0 ]; then printf "  按 Enter 關閉…"; read -r _ || true; fi
 }
-run() { exec ./herdingcats open "$@"; }
+run() {
+  # Auto-healing watchdog: relaunch on crash with backoff (2,5,10,20,30s),
+  # give up after 5 consecutive crashes so a real bug surfaces honestly.
+  # Clean exit (Ctrl+C / close) does not relaunch. HERDINGCATS_NO_WATCHDOG=1 disables.
+  if [ "${HERDINGCATS_NO_WATCHDOG:-}" = "1" ]; then exec ./herdingcats open "$@"; fi
+  fails=0
+  while :; do
+    started=$(date +%s)
+    ./herdingcats open "$@"; code=$?
+    [ "$code" = "0" ] && exit 0
+    # Ran >60s then crashed: reset counter (transient, not a crash loop)
+    [ $(( $(date +%s) - started )) -gt 60 ] && fails=0
+    fails=$((fails+1))
+    if [ "$fails" -ge 5 ]; then
+      echo "  ⚠️ HerdingCats 連續結束 $fails 次，先停下來。請看 ~/.herdingcats/crash-reports.log 或把訊息截圖給同事。"
+      pause_close; exit "$code"
+    fi
+    delay=$((fails*fails*2)); [ "$delay" -gt 30 ] && delay=30
+    echo "  🛡️ HerdingCats 異常結束（代碼 $code），${delay} 秒後自動重啟（第 $fails 次）…按 Ctrl+C 取消"
+    sleep "$delay"
+  done
+}
 
 build_and_run() {
   echo "  正在組裝 HerdingCats（原始碼有更新或第一次才會久一點）…"
+  [ -x ./herdingcats ] && cp -f ./herdingcats ./herdingcats.prev 2>/dev/null
   if CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ./herdingcats.new ./cmd/herdingcats \
-     && mv -f ./herdingcats.new ./herdingcats && chmod +x ./herdingcats; then
+     && chmod +x ./herdingcats.new && ./herdingcats.new version >/dev/null 2>&1 \
+     && mv -f ./herdingcats.new ./herdingcats; then
+    echo "  ✅ 已自動升級到 $(./herdingcats version 2>/dev/null | head -n 1)（上一版保留為 herdingcats.prev，可回退）"
     echo "  組裝完成！正在開啟瀏覽器介面…"
     run "$@"
   fi

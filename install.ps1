@@ -9,7 +9,24 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $Dest = if ($env:HERDINGCATS_INSTALL_DIR) { $env:HERDINGCATS_INSTALL_DIR } else { Join-Path $env:USERPROFILE ".herdingcats-bin" }
 New-Item -ItemType Directory -Force -Path $Dest | Out-Null
 $Exe = Join-Path $Dest "herdingcats.exe"
-Write-Host "🐱 HerdingCats 安裝中，請稍等…"
+Write-Host "🐱 HerdingCats 安裝/升級中，請稍等…"
+# 升級偵測：正在跑的實例先優雅停止，升級後自動重啟+驗證
+$ServerInfo = Join-Path $env:USERPROFILE ".herdingcats\server.json"
+$WasRunning = $false
+if (Test-Path $ServerInfo) {
+    try {
+        $info = Get-Content $ServerInfo -Raw | ConvertFrom-Json
+        $proc = Get-Process -Id $info.pid -ErrorAction SilentlyContinue
+        if ($proc) {
+            $WasRunning = $true
+            Write-Host "偵測到正在執行的 HerdingCats (pid $($info.pid), v$($info.version))，升級前先停止…"
+            Stop-Process -Id $info.pid -ErrorAction SilentlyContinue
+            $proc.WaitForExit(10000) | Out-Null
+            if (-not $proc.HasExited) { Stop-Process -Id $info.pid -Force -ErrorAction SilentlyContinue }
+        }
+    } catch {}
+}
+if (Test-Path $Exe) { Write-Host "目前已安裝版本將升級（資料在 ~/.herdingcats，升級不覆蓋）" }
 
 # 架構：ARM64 筆電要用 arm64 版，不能拿 amd64 充數（PROCESSOR_ARCHITEW6432
 # 是 32 位元 shell 跑在 64 位元 Windows 時的真實架構）。
@@ -54,6 +71,9 @@ if ($HasSource -and (Get-Command go -ErrorAction SilentlyContinue)) {
     $Tmp = "$Exe.new"
     go build -trimpath -ldflags="-s -w" -o $Tmp ./cmd/herdingcats
     if ($LASTEXITCODE -ne 0) { throw "組裝失敗（go build 代碼 $LASTEXITCODE），請把上面訊息截圖給同事看。" }
+    & $Tmp version | Out-Null
+    if ($LASTEXITCODE -ne 0) { Remove-Item $Tmp -ErrorAction SilentlyContinue; throw "新版驗證失敗，保留舊版不升級。" }
+    if (Test-Path $Exe) { Copy-Item $Exe "$Exe.prev" -Force }
     try { Move-Item $Tmp $Exe -Force } catch {
         Remove-Item $Tmp -ErrorAction SilentlyContinue
         throw "換掉舊程式失敗（HerdingCats 可能正在執行，請先關掉它的視窗再重跑 install.ps1）：$_"
@@ -84,9 +104,38 @@ try {
     Write-Host "桌面捷徑建立失敗（不影響使用）：$_"
 }
 & $Exe init
+# Supervisor/watchdog 入口：異常結束自動重啟（退避、連續 5 次停）
+$Supervisor = Join-Path $Dest "herdingcats-supervisor.ps1"
+@"
+\$fails = 0
+while (\$true) {
+    \$started = Get-Date
+    & "$Exe" open
+    if (\$LASTEXITCODE -eq 0) { exit 0 }
+    if (((Get-Date) - \$started).TotalSeconds -gt 60) { \$fails = 0 }
+    \$fails++
+    if (\$fails -ge 5) { Write-Host "HerdingCats 連續結束 5 次，請看 crash-reports.log"; exit \$LASTEXITCODE }
+    \$delay = [Math]::Min(30, \$fails * \$fails * 2)
+    Write-Host "HerdingCats 異常結束，\$delay 秒後自動重啟（第 \$fails 次）…"
+    Start-Sleep -Seconds \$delay
+}
+"@ | Set-Content -Path $Supervisor -Encoding UTF8
 if (-not $NoOpen) {
-    Write-Host "正在開啟瀏覽器介面…用中文打你想請 Bot 幫忙的事就好。"
-    Start-Process $Exe
+    Write-Host "正在啟動並驗證新版…"
+    Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File",$Supervisor
+    $ok = $false
+    for ($i = 0; $i -lt 50; $i++) {
+        Start-Sleep -Milliseconds 200
+        if (Test-Path $ServerInfo) {
+            try { $info = Get-Content $ServerInfo -Raw | ConvertFrom-Json; if ($info.version -eq $Expected) { $ok = $true; break } } catch {}
+        }
+    }
+    if ($ok) { Write-Host "✅ 升級完成並已重新啟動（v$Expected），瀏覽器介面開啟中。" }
+    elseif (Test-Path "$Exe.prev") {
+        Write-Host "⚠️ 新版啟動驗證失敗，自動退回上一版並重新啟動…"
+        Copy-Item "$Exe.prev" $Exe -Force
+        Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File",$Supervisor
+    } else { Write-Host "⚠️ 啟動驗證逾時，請把畫面訊息截圖給同事。" }
 } else {
     Write-Host "之後雙擊桌面「HerdingCats 貓咪團隊」就能開始。"
 }

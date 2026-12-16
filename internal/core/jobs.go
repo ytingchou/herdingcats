@@ -189,7 +189,7 @@ func (a *app) emit(rt *jobRuntime, ev JobEvent) {
 		rt.lastEventAt = ev.At
 	}
 	if ev.Type == "text" {
-		rt.job.PartialText += ev.Text
+		rt.job.PartialText = capPartialText(rt.job.PartialText + ev.Text)
 		rt.notified["idle"] = false // progress: a later silence may notice again
 	}
 	if ev.Type == "tool" {
@@ -244,6 +244,18 @@ func (a *app) registerJobRT(rt *jobRuntime) {
 		a.jobRTs = map[string]*jobRuntime{}
 	}
 	a.jobRTs[rt.job.ID] = rt
+	// Bound runtime map: evict finished runtimes beyond cap (their
+	// persisted Job remains; SSE replay falls back to stored events).
+	if len(a.jobRTs) > 64 {
+		for id, old := range a.jobRTs {
+			if len(a.jobRTs) <= 64 {
+				break
+			}
+			if id != rt.job.ID && old.job.Status != "running" {
+				delete(a.jobRTs, id)
+			}
+		}
+	}
 }
 
 func (a *app) jobRT(id string) *jobRuntime {

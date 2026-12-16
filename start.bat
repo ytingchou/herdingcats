@@ -64,6 +64,14 @@ echo   正在組裝 HerdingCats（原始碼有更新或第一次才會久一點�
 set CGO_ENABLED=0
 go build -trimpath -ldflags="-s -w" -o "%EXE%.new" .\cmd\herdingcats
 if not %errorlevel%==0 goto buildfail
+"%EXE%.new" version >nul 2>nul
+if not %errorlevel%==0 (
+  del "%EXE%.new" >nul 2>nul
+  echo   新版驗證失敗，退回上一版開啟。
+  if exist "%EXE%" goto run
+  goto fail
+)
+if exist "%EXE%" copy /y "%EXE%" "%EXE%.prev" >nul
 move /y "%EXE%.new" "%EXE%" >nul
 if not %errorlevel%==0 (
   del "%EXE%.new" >nul 2>nul
@@ -86,8 +94,21 @@ goto fail
 :run
 echo   正在開啟瀏覽器介面…（這個黑色視窗開著就好，關掉它就會停止）
 echo.
+set FAILS=0
+:watchdog
 "%EXE%"
 if %errorlevel%==0 goto end
+set /a FAILS+=1
+if %FAILS% GEQ 5 (
+  echo   HerdingCats 連續結束 %FAILS% 次，先停下來。請看 crash-reports.log 或截圖給同事。
+  pause
+  goto end
+)
+set /a DELAY=%FAILS%*%FAILS%*2
+if %DELAY% GTR 30 set DELAY=30
+echo   HerdingCats 異常結束，%DELAY% 秒後自動重啟（第 %FAILS% 次）…關閉視窗可取消
+timeout /t %DELAY% /nobreak >nul
+goto watchdog
 echo.
 echo   HerdingCats 結束了（代碼 %errorlevel%）。
 echo   如果瀏覽器沒有打開，請把上面訊息截圖給提供這個資料夾的同事看。

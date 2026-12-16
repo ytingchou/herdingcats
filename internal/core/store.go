@@ -242,6 +242,7 @@ func (s *Store) save() error {
 	if s.State.SchemaVersion == 0 {
 		s.State.SchemaVersion = stateSchemaVersion
 	}
+	compactState(s.State)
 	s.recordDeletionsLocked()
 	// Brief cross-process lock around check+merge+write, unless the
 	// whole command already holds it. If another process holds it for
@@ -1014,13 +1015,7 @@ func (s *Store) Audit(event, detail string) {
 		"ts": time.Now().Format(time.RFC3339), "event": event, "detail": Redact(detail),
 	}
 	data, _ := json.Marshal(rec)
-	f, err := os.OpenFile(filepath.Join(s.Home, "audit.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	_ = f.Chmod(0o600)
-	f.Write(append(data, '\n'))
+	appendBoundedLog(filepath.Join(s.Home, "audit.jsonl"), string(data), 5<<20)
 }
 
 func (s *Store) AuditTail(n int, filter string) []string {

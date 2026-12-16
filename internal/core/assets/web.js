@@ -1018,9 +1018,9 @@ function sendTeamSay(){var el=document.getElementById('teamSay');var t=el.value.
   if(e.key==='Enter'&&!e.shiftKey&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendTeamSay()}})})();
 
 loadHealth();loadBots();loadSpaces();loadTheme();loadLayout();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadSkillPatterns();loadHome();
-setInterval(loadHealth,15000);
-setInterval(pollLayout,3000);
-setInterval(function(){if(document.getElementById('view-home').style.display!=='none')loadHome()},5000);
+setInterval(function(){if(!document.hidden)loadHealth()},15000);
+setInterval(function(){if(!document.hidden)pollLayout()},3000);
+setInterval(function(){if(!document.hidden&&document.getElementById('view-home').style.display!=='none')loadHome()},5000);
 
 function loadContext(){var bar=document.getElementById('ctxBar');if(!currentBot){bar.style.display='none';return}
  api('context/'+currentBot).then(function(st){bar.style.display='block';

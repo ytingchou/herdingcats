@@ -102,6 +102,12 @@ func (a *app) cmdOpen(args []string) error {
 		port = "0"
 	}
 	ln, err := net.Listen("tcp", host+":"+port)
+	if err != nil && port != "0" {
+		// Auto-healing: requested port busy (old instance?) -> fall
+		// back to a free port instead of failing to start.
+		a.printf("⚠️ port %s 被占用（可能已有 HerdingCats 在跑），自動改用其他 port…", port)
+		ln, err = net.Listen("tcp", host+":0")
+	}
 	if err != nil {
 		return fmt.Errorf("無法啟動本機網頁介面：%w（換個 port 試試：herdingcats open --port 8765）", err)
 	}
@@ -115,6 +121,14 @@ func (a *app) cmdOpen(args []string) error {
 	a.markInterruptedGoals()
 	a.markInterruptedSessions()
 	a.startTriggerLoop() // triggers run while web UI is open
+	// server.json lets install.sh/ps1 detect a running instance to
+	// stop/upgrade/restart it and verify the new version came up.
+	serverInfo := filepath.Join(a.store.Home, "server.json")
+	os.MkdirAll(a.store.Home, 0o700)
+	os.WriteFile(serverInfo, []byte(fmt.Sprintf(
+		`{"pid":%d,"port":%d,"version":%q,"started_at":%q}`,
+		os.Getpid(), actualPort, Version, time.Now().Format(time.RFC3339))), 0o600)
+	defer os.Remove(serverInfo)
 	ws := &webServer{app: a, token: token}
 	srv := &http.Server{Handler: ws.handler(), ReadHeaderTimeout: 10 * time.Second}
 	a.printf("🐱 HerdingCats 網頁介面已準備好：")
@@ -196,7 +210,7 @@ func (ws *webServer) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", ws.page)
 	mux.HandleFunc("/api/", ws.api)
-	return securityHeaders(mux)
+	return ws.recoverMiddleware(securityHeaders(mux))
 }
 
 func (ws *webServer) page(w http.ResponseWriter, r *http.Request) {
@@ -252,6 +266,14 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	a := ws.app
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
+	if path == "version" {
+		ws.versionAPI(w, r)
+		return
+	}
+	if strings.HasPrefix(path, "debug/pprof") {
+		ws.pprofAPI(w, r, path)
+		return
+	}
 	// Pick up CLI edits made while the web UI is running (e.g.
 	// `herdingcats cost budget set`) instead of serving stale state and
 	// clobbering them on the next Save. Stat-cheap when unchanged;
