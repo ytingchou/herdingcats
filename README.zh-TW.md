@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.17.4-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.18.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -542,7 +542,7 @@ go vet ./... && go test ./...
 
 ## 專案狀態
 
-**v0.17.4。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
+**v0.18.0。** 已實作並測試：完整 CLI、17 Bot + 6 群組、
 持久任務／訊息、委派上限、自動化觸發器、記憶、
 週報、Jira Data Center 唯讀 client（觸發器/MCP）、Pi RPC + Herdr adapter（能力查核、
 fake fixture 測試）、Pi extension bridge、平行 worktree、review loop、
@@ -553,7 +553,7 @@ Goal Mode、成果庫／評測／成本中心、技能工坊、MCP 工具池、B
 會議、辦公室場景、agent 可編輯版面檔案、沙箱 mod 與內建離線 Gallery、每日習慣／新手引導／降低摩擦＋信任
 （晨報、職務範本包、熱鍵快速派工、私有分享牆），v0.17.1 驗證修正（跨程序鎖安全儲存、分享牆匯入同意流程、pack 匯出機密掃描），
 v0.17.2 Windows 腳本 ASCII-only 編碼修正（PowerShell 5.1），以及
-v0.17.4 更深的 SAST 修正（測試假憑證改 runtime 產生、偵測 pattern
+v0.18.0 更深的 SAST 修正（測試假憑證改 runtime 產生、偵測 pattern
 byte-code 組裝、守門測試更嚴；git history allowlist 說明見
 [docs/oss-scanner.zh-TW.md](docs/oss-scanner.zh-TW.md)；見
 [CHANGELOG.md](CHANGELOG.md)）。

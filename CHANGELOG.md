@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.18.0 — assistant-first + bugfix focus
+
+- General assistant is the default landing Bot: chat-first classic home,
+  streaming replies, plain-language tool progress, follow-up chips,
+  steer/interrupt/regenerate/copy, inline attachments, quick actions.
+- Pi discovery beyond PATH: HERDINGCATS_PI_PATH, `setup pi-path`,
+  common install-path fallbacks (npm/scoop/choco/nvm/bun/volta/brew);
+  DEMO banner states the real degraded reason with a fix action.
+- Cat helper no longer pops open on layout switch; minimize always works.
+- Bot jobs run to completion with streaming follow-through.
+- Long user messages collapse after send; fluid chat rendering.
+- Only the classic layout is shown (others hidden, stored layouts migrate).
+- Office meeting click enters meeting UI; meeting results quick view;
+  live meeting is a Slack-like Bot chat stream, internals collapsible.
+
 ## v0.17.4 — deeper SAST fix: runtime-generated fake credentials
 
 - Company scanner still flagged v0.17.3: it constant-folds string

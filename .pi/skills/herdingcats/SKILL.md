@@ -504,3 +504,10 @@ password value — generate it at runtime, or the scanner blocks the
 code and the guard test (`v0174_test.go`) fails. Git history still
 contains old fake test literals (never real); history scans need an
 allowlist or owner-run rewrite — see `docs/oss-scanner.zh-TW.md`.
+
+## v0.18.0 assistant-first
+
+- Default Bot is `assistant` (general assistant), chat-first classic layout only (other layouts hidden/migrated).
+- Pi path: `HERDINGCATS_PI_PATH` env, `herdingcats setup pi-path [<path>|clear]`, common-path fallbacks; DEMO banner shows real degraded reason.
+- Chat: streaming, steer/interrupt/regenerate, follow-up chips, long messages collapse.
+- Meeting: results quick view, Slack-like live chat, internals collapsible.
