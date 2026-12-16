@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.19.0 — chat persistence + UI performance
+
+- Conversations persist server-side per Bot/group: refresh/restart
+  restores the exact thread, streaming jobs reconnect, composer draft
+  and scroll position survive; conversation list/search/archive,
+  paginated history, old jobs backfilled into threads.
+- UI performance: office scene OFF by default (zero canvas work until
+  opened), polling 3-5s -> 15-30s, home skips unchanged re-renders,
+  non-critical initial APIs deferred, history rendered via fragment
+  with content-visibility.
+- Minimal mode: only assistant + weekly-reporter + cat-helper enabled
+  by default (others hidden, re-enable in Settings); nav minimized to
+  assistant/weekly/artifacts/spaces/needs-you/settings.
+- Artifact vs Space: artifacts are static deliverables only (chat
+  replies no longer pollute 成果庫, legacy chat-like hidden); tracking/
+  board/dashboard requests auto-create a living Space with the reason
+  shown in chat; artifact<->space conversion both ways.
+
 ## v0.18.0 — assistant-first + bugfix focus
 
 - General assistant is the default landing Bot: chat-first classic home,

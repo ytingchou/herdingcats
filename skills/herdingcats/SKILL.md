@@ -511,3 +511,22 @@ allowlist or owner-run rewrite — see `docs/oss-scanner.zh-TW.md`.
 - Pi path: `HERDINGCATS_PI_PATH` env, `herdingcats setup pi-path [<path>|clear]`, common-path fallbacks; DEMO banner shows real degraded reason.
 - Chat: streaming, steer/interrupt/regenerate, follow-up chips, long messages collapse.
 - Meeting: results quick view, Slack-like live chat, internals collapsible.
+
+## v0.19.0 chat persistence + performance
+
+- Conversations API: `GET/POST /api/conversations` (bot/group/q/archived),
+  `GET /api/conversations/<id>?limit=&before=` (paginated messages +
+  running_job reconnect), `POST .../archive`, `POST .../draft`.
+  `POST /api/jobs` accepts `conversation_id`; refresh restores thread,
+  draft, scroll. Old jobs backfill into per-bot threads.
+- Office scene default OFF (lazy canvas only when opened); polling
+  health 30s / layout+home 15s; unchanged home payload skips re-render.
+
+- Minimal mode: default enabled Bots are only `assistant`,
+  `weekly-reporter`, `cat-helper` (`State.EnabledBots`, toggle via
+  `POST /api/bots/<id>/enabled`, `GET /api/bots?all=1` for settings).
+- Artifact = static deliverable (versioned/download); Space = living
+  board/dashboard/tracker. `decideOutput` auto-decides with reason on
+  the task/job (`output_kind/output_reason/space_id/artifact_id`);
+  chat replies create no artifact. Convert: artifact->space existing,
+  `POST /api/spaces/<id>/to-artifact` snapshot.
