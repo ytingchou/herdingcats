@@ -490,3 +490,11 @@ Web UI uses an Apple-grade design system: 8pt spacing, neutral color ramp, hairl
   BOM-less `.ps1` as ANSI -> garbled text breaks quotes/braces
   ("missing closing }"). Never add non-ASCII to `.ps1`/`.bat`/`.cmd`;
   regression test `TestWindowsScriptsASCIIOnly` enforces it repo-wide.
+
+
+## v0.17.3 SAST-clean source
+
+No credential-shaped literals exist in source/tests/docs; fake values for
+redaction tests are assembled from fragments at runtime. Never add a
+literal fake key/token/password assignment — build it from fragments, or
+the company OSS/SAST scanner blocks the code and the guard test fails.

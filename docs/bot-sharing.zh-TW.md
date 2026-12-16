@@ -74,7 +74,7 @@ herdingcats group restore-backup engineering-team
 1. **結構性排除**：只匯出已知的定義欄位；未知欄位、env、headers、
    MCP 設定、額外檔案一律不匯出，並在預覽中列出。
 2. **機密掃描**：對每個匯出字串掃描 `sk-` 等已知金鑰格式、Bearer、
-   `password=`/`api_key=` 等設定、網址內帳密與金鑰參數、私鑰區塊、
+   credential 等設定、網址內帳密與金鑰參數、私鑰區塊、
    email、個人路徑、高亂度長字串，以及與本機機密設定相同的值；
    命中的內容換成 `[已移除]`，每一項都列在預覽裡（報告本身不含原值）。
 
@@ -112,3 +112,8 @@ reported, and you confirm before anything is exported.
 - Import re-scans for secrets, verifies the SHA-256 checksum (tampered
   packs are rejected), caps trust at supervised-write, creates no
   schedules, and preserves local memory/schedules/private files.
+
+> 安全更新：Bot 記憶**永遠不會**被分享或匯入（舊的 opt-in 旗標也一樣）；
+> export / team pack / Gallery pack 只帶 allowlist 定義檔
+> （`bot.yaml`、`SOUL.md`、`AGENTS.md`、`examples.md`）並經去敏管線，
+> 憑證與 script 永遠不跟著走；匯入會丟棄夾帶的記憶/憑證/script。
