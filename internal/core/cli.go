@@ -939,14 +939,42 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 		}
 		a.store.Audit("route.fallback", fmt.Sprintf("%s model %s failed, trying %s", t.ID, model, models[i+1]))
 	}
-	// auto-retry once (no-management default) on runtime failure, unless routing already tried or user cancelled
-	if runErr != nil && !cancelled() && len(models) == 1 && os.Getenv("HERDINGCATS_NO_AUTO_RETRY") != "1" {
-		a.mu.Lock()
-		t.Attempts++
-		a.mu.Unlock()
-		a.store.Audit("task.auto_retry", t.ID)
-		result, usage, _, runErr = a.runRuntimeStream(bot, objective, worktree, forceDemo, models[0], opts.sink, opts.control)
-		record(models[0], runErr)
+	// Reliability recovery: transient errors retry with backoff (max 2);
+	// permanent errors try alternate model path once when available;
+	// incomplete (plan-only/no-evidence) never blind-retries same way.
+	if runErr != nil && !cancelled() && os.Getenv("HERDINGCATS_NO_AUTO_RETRY") != "1" {
+		class := classifyRunError(runErr)
+		notify := func(label string) {
+			if opts.sink != nil {
+				opts.sink(StreamEvent{Type: "status", Label: label})
+			}
+		}
+		if class == errTransient {
+			for attempt := 1; attempt <= 2 && runErr != nil && !cancelled(); attempt++ {
+				notify(fmt.Sprintf("🔁 連線/服務暫時出問題，%s 後自動重試（第 %d 次）…", retryBackoff(attempt), attempt))
+				time.Sleep(retryBackoff(attempt))
+				a.mu.Lock()
+				t.Attempts++
+				a.mu.Unlock()
+				a.store.Audit("task.auto_retry", fmt.Sprintf("%s transient attempt %d", t.ID, attempt))
+				result, usage, _, runErr = a.runRuntimeStream(bot, objective, worktree, forceDemo, models[len(models)-1], opts.sink, opts.control)
+				record(models[len(models)-1], runErr)
+			}
+		}
+		if runErr != nil && !cancelled() && class == errPermanent {
+			if alt := a.alternateModel(models); alt != "" {
+				notify("🔀 原路徑失敗，改用替代模型「" + alt + "」再試一次…")
+				a.mu.Lock()
+				t.Attempts++
+				a.mu.Unlock()
+				a.store.Audit("task.alternate_path", t.ID+" model "+alt)
+				result, usage, _, runErr = a.runRuntimeStream(bot, objective, worktree, forceDemo, alt, opts.sink, opts.control)
+				record(alt, runErr)
+			}
+		}
+		if runErr != nil {
+			runErr = fmt.Errorf("%w\n💡 %s", runErr, diagnoseError(runErr))
+		}
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()

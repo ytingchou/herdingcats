@@ -186,19 +186,45 @@ type jobControl struct {
 	cancel    context.CancelFunc
 	cancelled atomic.Bool
 	steerCh   chan string
+	done      chan struct{}
 	mu        sync.Mutex
 	notes     []string
 }
 
-func newJobControl() *jobControl { return &jobControl{steerCh: make(chan string, 8)} }
+func newJobControl() *jobControl {
+	return &jobControl{steerCh: make(chan string, 8), done: make(chan struct{})}
+}
+
+// registerCancel attaches the runtime context cancel func race-safely:
+// if Cancel already happened, it fires immediately.
+func (c *jobControl) registerCancel(f context.CancelFunc) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	c.cancel = f
+	already := c.cancelled.Load()
+	c.mu.Unlock()
+	if already && f != nil {
+		f()
+	}
+}
 
 func (c *jobControl) Cancel() {
 	if c == nil {
 		return
 	}
-	c.cancelled.Store(true)
-	if c.cancel != nil {
-		c.cancel()
+	if c.cancelled.Swap(true) {
+		return // idempotent
+	}
+	c.mu.Lock()
+	f := c.cancel
+	if c.done != nil {
+		close(c.done)
+	}
+	c.mu.Unlock()
+	if f != nil {
+		f()
 	}
 }
 
@@ -336,6 +362,7 @@ type PiResult struct {
 	Usage      *Usage
 	ExitErr    error
 	ToolCalls  int  // tool start events observed
+	ToolErrors int  // tool error/end-with-error events observed
 	Turns      int  // agent_end/turn_end count
 	FollowUps  int  // follow-through prompts sent
 	Incomplete bool // ended plan-only/echo-only despite follow-ups
@@ -370,12 +397,11 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	if opts.Control != nil {
-		opts.Control.cancel = cancel
-		if opts.Control.cancelled.Load() {
-			cancel()
-		}
+		opts.Control.registerCancel(cancel)
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.WaitDelay = 2 * time.Second // never hang on pipes held by children
+	setProcessGroup(cmd)
 	if opts.WorkDir != "" {
 		cmd.Dir = opts.WorkDir
 	}
@@ -449,9 +475,30 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 	}
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	// Scanner in goroutine + select: a child process (e.g. sleep/tool)
+	// holding stdout open must not block cancel/timeout for its lifetime.
+	lineCh := make(chan string, 64)
+	go func() {
+		for scanner.Scan() {
+			lineCh <- scanner.Text()
+		}
+		close(lineCh)
+	}()
 	done := false
-	for !done && scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
+	for !done {
+		var rawLine string
+		select {
+		case <-ctx.Done():
+			done = true
+			continue
+		case l, ok := <-lineCh:
+			if !ok {
+				done = true
+				continue
+			}
+			rawLine = l
+		}
+		line := strings.TrimSpace(rawLine)
 		if line == "" {
 			continue
 		}
@@ -470,6 +517,10 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 		if tool, phase, ok := extractToolEvent(ev); ok {
 			if phase == "start" {
 				res.ToolCalls++
+			}
+			if phase == "end" && toolEventIsError(ev) {
+				res.ToolErrors++
+				emit(StreamEvent{Type: "status", Label: "⚠️ 工具「" + tool + "」失敗，Bot 應換方法繼續…"})
 			}
 			emit(StreamEvent{Type: "tool", Tool: tool, Phase: phase, Label: toolLabelZh(tool)})
 		}
@@ -513,8 +564,11 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 				sawAgentEnd = true
 				// Run-to-completion follow-through.
 				segment := text.String()[segmentStart:]
+				evidenceGap := opts.FollowThrough && res.ExitErr == nil &&
+					!needsFollowThrough(opts.Objective, segment, text.String(), res.ToolCalls) &&
+					!completionEvidenceOK(opts.Objective, segment, res.ToolCalls)
 				if opts.FollowThrough && res.ExitErr == nil &&
-					needsFollowThrough(opts.Objective, segment, text.String(), res.ToolCalls) {
+					(needsFollowThrough(opts.Objective, segment, text.String(), res.ToolCalls) || evidenceGap) {
 					if res.FollowUps < maxFollowUps {
 						res.FollowUps++
 						emit(StreamEvent{Type: "status",
@@ -529,12 +583,19 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 						// agent_end Pi treats it as the next user turn
 						// in the same session (live-unverified shape,
 						// same as prompt/steer).
-						send(map[string]any{"id": promptID, "type": "follow_up",
-							"message": followThroughPrompt(opts.Objective, res.FollowUps)})
+						msg := followThroughPrompt(opts.Objective, res.FollowUps)
+						if evidenceGap {
+							msg = evidenceFollowUpPrompt(opts.Objective)
+						}
+						send(map[string]any{"id": promptID, "type": "follow_up", "message": msg})
 						continue
 					}
 					res.Incomplete = true
-					res.ExitErr = fmt.Errorf("Bot 只回覆了計畫/重述任務，未實際執行（已追問 %d 次、工具呼叫 %d 次）；任務未完成，可重跑或換 Bot", res.FollowUps, res.ToolCalls)
+					if evidenceGap {
+						res.ExitErr = fmt.Errorf("Bot 宣稱完成但沒有可驗證證據（已追問 %d 次、工具呼叫 %d 次、工具失敗 %d 次）；不標記完成，可重跑或換 Bot", res.FollowUps, res.ToolCalls, res.ToolErrors)
+					} else {
+						res.ExitErr = fmt.Errorf("Bot 只回覆了計畫/重述任務，未實際執行（已追問 %d 次、工具呼叫 %d 次）；任務未完成，可重跑或換 Bot", res.FollowUps, res.ToolCalls)
+					}
 				}
 				done = true
 			}
@@ -546,6 +607,10 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 		}
 	}
 	scanErr := scanner.Err()
+	if ctx.Err() != nil {
+		scanErr = nil // cancel/timeout handled below, not a stream error
+		killProcessGroup(cmd)
+	}
 	if !sawDelta && text.Len() > 0 {
 		emit(StreamEvent{Type: "text", Text: text.String()})
 	}
@@ -960,4 +1025,30 @@ func EnsureWorktree(repo, branch, dir string) error {
 		}
 	}
 	return nil
+}
+
+// toolEventIsError: defensive tool-result error shapes.
+func toolEventIsError(ev map[string]any) bool {
+	for _, k := range []string{"isError", "is_error", "error"} {
+		switch v := ev[k].(type) {
+		case bool:
+			if v {
+				return true
+			}
+		case string:
+			if v != "" {
+				return true
+			}
+		case map[string]any:
+			if len(v) > 0 {
+				return true
+			}
+		}
+	}
+	if r, ok := ev["result"].(map[string]any); ok {
+		if v, _ := r["isError"].(bool); v {
+			return true
+		}
+	}
+	return false
 }

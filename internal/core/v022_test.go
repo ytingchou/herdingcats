@@ -48,7 +48,7 @@ func TestBuiltinACPBridgeFakePi(t *testing.T) {
 	bridgeIn, clientOut := io.Pipe()
 	go bridge.ServeACP(bridgeIn, bridgeOut)
 	defer clientOut.Close()
-	text, err := a.runACPConn(context.Background(), "assistant", t.TempDir(), "hi", clientOut, clientIn, nil)
+	text, err := a.runACPConn(context.Background(), "assistant", t.TempDir(), "hi", clientOut, clientIn, nil, nil)
 	if err != nil || !strings.Contains(text, "hello bridge") {
 		t.Fatalf("text=%q err=%v", text, err)
 	}

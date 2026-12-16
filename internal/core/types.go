@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.22.0"
+const Version = "0.23.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`

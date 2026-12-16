@@ -156,6 +156,7 @@ type jobRuntime struct {
 	notified    map[string]bool // stuck levels already noticed this episode
 	lastSave    time.Time
 	nowFn       func() time.Time // fake clock for tests
+	coalescer   *deltaCoalescer
 }
 
 func (rt *jobRuntime) now() time.Time {
@@ -358,9 +359,10 @@ func (a *app) launchJob(bot *Bot, t *Task, objective, groupID, label string, opt
 		done: make(chan struct{}), lastEventAt: now, notified: map[string]bool{}}
 	a.registerJobRT(rt)
 	opts.control = rt.control
-	opts.sink = func(se StreamEvent) {
+	coalescer := newDeltaCoalescer(func(se StreamEvent) {
 		a.emit(rt, JobEvent{Type: se.Type, Text: se.Text, Label: se.Label, Tool: se.Tool, Phase: se.Phase})
-	}
+	})
+	opts.sink = coalescer.sink
 	progress := "🤔 " + bot.Name + " 思考中…"
 	if t.ProjectName != "" {
 		progress = "📁 在專案「" + t.ProjectName + "」工作 · " + progress
@@ -371,6 +373,7 @@ func (a *app) launchJob(bot *Bot, t *Task, objective, groupID, label string, opt
 	job.LastProgress = progress
 	a.mu.Unlock()
 	a.emit(rt, JobEvent{Type: "status", Status: "running", Label: progress})
+	rt.coalescer = coalescer
 	if !a.spawn(func() { a.runJob(rt, bot, t, opts) }) {
 		// Shutting down: never leave a phantom "running" job or an
 		// unclosed done channel (watchJob/SSE would wait forever).
@@ -392,6 +395,9 @@ func (a *app) launchJob(bot *Bot, t *Task, objective, groupID, label string, opt
 func (a *app) runJob(rt *jobRuntime, bot *Bot, t *Task, opts execOptions) {
 	defer close(rt.done)
 	runErr := a.runTaskOpts(bot, t, opts)
+	if rt.coalescer != nil {
+		rt.coalescer.flush() // buffered deltas land before done/error event
+	}
 	mentions := 0
 	if runErr == nil {
 		mentions = len(a.processResultMentions(bot, t, opts.forceDemo).Created)

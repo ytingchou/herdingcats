@@ -153,15 +153,36 @@ func (a *app) runACPOnce(ctx context.Context, botID, cwd, prompt string) (string
 		return "", err
 	}
 	defer func() { stdin.Close(); cmd.Wait() }()
-	return a.runACPConn(ctx, botID, cwd, prompt, stdin, stdout, nil)
+	return a.runACPConn(ctx, botID, cwd, prompt, stdin, stdout, nil, nil)
 }
 
 // runACPConn is the ACP client over any stdio-like connection
 // (external command or the built-in bridge loopback).
-func (a *app) runACPConn(ctx context.Context, botID, cwd, prompt string, stdin io.WriteCloser, stdout io.Reader, sink func(StreamEvent)) (string, error) {
+func (a *app) runACPConn(ctx context.Context, botID, cwd, prompt string, stdin io.WriteCloser, stdout io.Reader, sink func(StreamEvent), ctrl *jobControl) (string, error) {
 	c := &acpClient{stdin: stdin, app: a, botID: botID}
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	// Interruptible reads: cancel must not wait for the agent to speak.
+	lineCh := make(chan []byte, 64)
+	go func() {
+		for sc.Scan() {
+			lineCh <- append([]byte{}, sc.Bytes()...)
+		}
+		close(lineCh)
+	}()
+	var ctrlDone chan struct{}
+	if ctrl != nil {
+		ctrlDone = ctrl.done
+	}
+	sessionIDForCancel := ""
+	// Job cancel -> ACP session/cancel notification (bridge aborts Pi).
+	if ctrlDone != nil {
+		go func() {
+			<-ctrlDone
+			pb, _ := json.Marshal(map[string]any{"sessionId": sessionIDForCancel})
+			c.send(acpMsg{Method: "session/cancel", Params: pb})
+		}()
+	}
 
 	call := func(method string, params any) (json.RawMessage, error) {
 		c.next++
@@ -170,9 +191,21 @@ func (a *app) runACPConn(ctx context.Context, botID, cwd, prompt string, stdin i
 		if err := c.send(acpMsg{ID: &id, Method: method, Params: pb}); err != nil {
 			return nil, err
 		}
-		for sc.Scan() {
+		for {
+			var raw []byte
+			select {
+			case <-ctrlDone:
+				return nil, errCancelled
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case l, ok := <-lineCh:
+				if !ok {
+					return nil, fmt.Errorf("ACP agent closed during %s", method)
+				}
+				raw = l
+			}
 			var m acpMsg
-			if json.Unmarshal(sc.Bytes(), &m) != nil {
+			if json.Unmarshal(raw, &m) != nil {
 				continue
 			}
 			if m.Method == "session/update" {
@@ -201,7 +234,6 @@ func (a *app) runACPConn(ctx context.Context, botID, cwd, prompt string, stdin i
 				return m.Result, nil
 			}
 		}
-		return nil, fmt.Errorf("ACP agent closed during %s", method)
 	}
 
 	if _, err := call("initialize", map[string]any{
@@ -219,6 +251,7 @@ func (a *app) runACPConn(ctx context.Context, botID, cwd, prompt string, stdin i
 		SessionID string `json:"sessionId"`
 	}
 	json.Unmarshal(res, &sess)
+	sessionIDForCancel = sess.SessionID
 	var text strings.Builder
 	c.OnUpdate = func(raw json.RawMessage) {
 		var u struct {

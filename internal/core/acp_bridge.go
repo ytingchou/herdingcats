@@ -166,12 +166,16 @@ func (b *acpBridge) runPrompt(id *int, sessionID, cwd, prompt string) {
 	go func() {
 		<-ctx.Done()
 		if b.clientCancelled {
-			ctrl.cancelled.Store(true)
-			if ctrl.cancel != nil {
-				ctrl.cancel()
-			}
+			ctrl.Cancel()
 		}
 	}()
+	if ctrl.done != nil {
+		go func() {
+			<-ctrl.done
+			b.clientCancelled = true
+			cancel()
+		}()
+	}
 	run := b.runPi
 	if run == nil {
 		run = RunPiRPC
@@ -250,7 +254,7 @@ func (a *app) runBuiltinACP(ctx context.Context, botID, cwd, prompt, provider, m
 	bridge := &acpBridge{app: a, botID: botID, provider: provider, model: model, piBinary: piBinary, objective: objective, ctrl: ctrl}
 	go bridge.ServeACP(bridgeIn, bridgeOut)
 	defer clientOut.Close()
-	return a.runACPConn(ctx, botID, cwd, prompt, clientOut, clientIn, sink)
+	return a.runACPConn(ctx, botID, cwd, prompt, clientOut, clientIn, sink, ctrl)
 }
 
 // cmdACPServe runs the built-in ACP bridge as a stdio ACP server.
