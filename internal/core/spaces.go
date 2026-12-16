@@ -551,7 +551,14 @@ func (a *app) createSpaceFromTemplate(templateID, authorBot string) (SpaceManife
 
 // artifactToSpace: one click from 成果庫. HTML artifacts become the app;
 // anything else is wrapped as escaped readable content. Caller holds a.mu.
+// artifactToSpaceOpts: artifact HTML is Bot-generated content, so
+// action:chat is NOT auto-granted; only an explicit user opt-in
+// (allowChat) adds it. Default space can only use its own tables.
 func (a *app) artifactToSpace(artifactID, authorBot string) (SpaceManifest, []string) {
+	return a.artifactToSpaceOpts(artifactID, authorBot, false)
+}
+
+func (a *app) artifactToSpaceOpts(artifactID, authorBot string, allowChat bool) (SpaceManifest, []string) {
 	var art *Artifact
 	for _, x := range a.store.State.Artifacts {
 		if x.ID == artifactID {
@@ -583,9 +590,13 @@ func (a *app) artifactToSpace(artifactID, authorBot string) (SpaceManifest, []st
 	if bot == "" {
 		bot = art.BotID
 	}
+	perms := []string{}
+	if allowChat {
+		perms = []string{"action:chat"}
+	}
 	m := SpaceManifest{ID: id, Name: art.Title, Label: art.Title, Emoji: "📄",
 		Description: "由成果「" + art.Title + "」變成的空間", AuthorBot: bot,
-		Template: "artifact", Permissions: []string{"action:chat"},
+		Template: "artifact", Permissions: perms,
 		Tables: []SpaceTable{{Name: "notes", Label: "筆記", Columns: []string{"text"}}}}
 	return a.installSpace(m, doc, nil, "artifact")
 }
@@ -610,6 +621,17 @@ func checkSpaceColumns(m SpaceManifest, table string, row map[string]any) error 
 	return nil
 }
 
+// Space bridge rate limits, mirroring modCall: actions scarce,
+// writes bounded, reads bounded. A looping/hostile space iframe
+// cannot spam Bot jobs or hammer its own tables/kv.
+var (
+	spaceActionLimiter = newRateLimiter(10, time.Minute)
+	spaceWriteLimiter  = newRateLimiter(60, time.Minute)
+	spaceReadLimiter   = newRateLimiter(120, time.Minute)
+)
+
+const maxSpaceKVKeys = 200
+
 func (ws *webServer) spaceCall(id, method string, params map[string]any) (any, error) {
 	a := ws.app
 	str := func(k string) string { s, _ := params[k].(string); return s }
@@ -626,6 +648,17 @@ func (ws *webServer) spaceCall(id, method string, params map[string]any) (any, e
 	if perm, ok := needPerm[method]; ok && !m.hasPermission(perm) {
 		a.store.Audit("space.denied", id+" "+method+" needs "+perm)
 		return nil, fmt.Errorf("權限不足：空間 %s 沒有宣告 %s（%s），已擋下", id, perm, spacePermissions[perm])
+	}
+	limiter, class := spaceReadLimiter, "read"
+	switch method {
+	case "space.askBot":
+		limiter, class = spaceActionLimiter, "action"
+	case "space.insert", "space.update", "space.remove", "space.kvSet":
+		limiter, class = spaceWriteLimiter, "write"
+	}
+	if !limiter.allow(id + ":" + class) {
+		a.store.Audit("space.rate_limited", id+" "+method)
+		return nil, fmt.Errorf("空間 %s 呼叫太頻繁（%s 上限 %d/分鐘），稍後再試", id, class, limiter.limit)
 	}
 	saveData := func(note string) error {
 		a.mu.Lock()
@@ -735,6 +768,9 @@ func (ws *webServer) spaceCall(id, method string, params map[string]any) (any, e
 		if data.KV == nil {
 			data.KV = map[string]any{}
 		}
+		if _, exists := data.KV[key]; !exists && len(data.KV) >= maxSpaceKVKeys {
+			return nil, fmt.Errorf("空間 kv 已滿（%d 個 key 上限），先刪舊 key", maxSpaceKVKeys)
+		}
 		data.KV[key] = params["value"]
 		if err := saveData("kv set"); err != nil {
 			return nil, err
@@ -796,7 +832,16 @@ func (a *app) updateSpaceData(id, table string, rows []map[string]any, kv map[st
 		}
 		data.Tables[table] = rows
 	}
+	if data.KV == nil {
+		data.KV = map[string]any{}
+	}
 	for k, v := range kv {
+		if len(k) == 0 || len(k) > 128 {
+			return fmt.Errorf("kv key 長度要 1..128")
+		}
+		if _, exists := data.KV[k]; !exists && len(data.KV) >= maxSpaceKVKeys {
+			return fmt.Errorf("空間 kv 已滿（%d 個 key 上限）", maxSpaceKVKeys)
+		}
 		data.KV[k] = v
 	}
 	m.Version++
@@ -848,11 +893,12 @@ func (ws *webServer) spaceAPI(w http.ResponseWriter, r *http.Request, path strin
 		var body struct {
 			ArtifactID string `json:"artifact_id"`
 			Bot        string `json:"bot"`
+			AllowChat  bool   `json:"allow_chat"`
 		}
 		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		m, problems := a.artifactToSpace(body.ArtifactID, body.Bot)
+		m, problems := a.artifactToSpaceOpts(body.ArtifactID, body.Bot, body.AllowChat)
 		if problems != nil {
 			writeJSON(w, 400, map[string]any{"error": strings.Join(problems, "；")})
 			return
@@ -967,18 +1013,27 @@ func (ws *webServer) spaceAPI(w http.ResponseWriter, r *http.Request, path strin
 			return
 		}
 		delete(a.store.State.GalleryInstalled, "space:"+id)
-		a.store.Save()
+		if err := a.store.Save(); err != nil {
+			writeJSON(w, 500, map[string]any{"error": "儲存失敗：" + err.Error()})
+			return
+		}
 		a.store.Audit("space.delete", id)
 		writeJSON(w, 200, map[string]any{"ok": true, "spaces": a.spaceList(), "message": "🗑️ 已刪除空間 " + id})
 	case action == "export" && r.Method == "POST":
 		var body struct {
 			IncludeData bool `json:"include_data"`
+			Confirm     bool `json:"confirm"`
 		}
 		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		p, err := a.exportSpacePack(id, body.IncludeData)
+		p, err := a.exportSpacePackOpts(id, body.IncludeData, body.Confirm)
 		if err != nil {
+			if se, ok := err.(*packSecretError); ok {
+				writeJSON(w, 200, map[string]any{"needs_confirm": true,
+					"redactions": se.Redactions, "message": "⚠️ " + err.Error()})
+				return
+			}
 			writeJSON(w, 400, map[string]any{"error": err.Error()})
 			return
 		}
@@ -1001,6 +1056,10 @@ func spaceVersionSummaries(home, id string) []map[string]any {
 }
 
 func (a *app) exportSpacePack(id string, includeData bool) (packFile, error) {
+	return a.exportSpacePackOpts(id, includeData, false)
+}
+
+func (a *app) exportSpacePackOpts(id string, includeData, confirm bool) (packFile, error) {
 	m, htmlDoc, data, problems := loadSpace(a.store.Home, id)
 	if len(problems) > 0 {
 		return packFile{}, fmt.Errorf("%s", strings.Join(problems, "；"))
@@ -1014,6 +1073,11 @@ func (a *app) exportSpacePack(id string, includeData bool) (packFile, error) {
 		}
 		d := data
 		p.SpaceData = &d
+	}
+	// Share-scanner over manifest+HTML(+data): likely secrets block
+	// export until the user confirms after seeing the findings.
+	if findings := scanPackForSecrets(p); len(findings) > 0 && !confirm {
+		return packFile{}, &packSecretError{findings}
 	}
 	return p, nil
 }
@@ -1120,7 +1184,7 @@ func (a *app) cmdSpace(args []string) error {
 		if len(pos) < 2 {
 			return usageErr("space export <id> [--with-data]")
 		}
-		p, err := a.exportSpacePack(pos[1], flags["with-data"] == "true")
+		p, err := a.exportSpacePackOpts(pos[1], flags["with-data"] == "true", flags["yes"] == "true")
 		if err != nil {
 			return err
 		}
@@ -1152,7 +1216,7 @@ func (a *app) cmdSpace(args []string) error {
 		if len(pos) < 2 {
 			return usageErr("space from-artifact <artifact-id>")
 		}
-		m, problems := a.artifactToSpace(pos[1], flags["bot"])
+		m, problems := a.artifactToSpaceOpts(pos[1], flags["bot"], flags["allow-chat"] == "true")
 		if problems != nil {
 			return fmt.Errorf("%s", strings.Join(problems, "；"))
 		}

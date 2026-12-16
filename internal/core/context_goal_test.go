@@ -110,7 +110,7 @@ func TestContextCompactAndLayeredMemory(t *testing.T) {
 func TestGoalLifecycleEvidenceReport(t *testing.T) {
 	a, _ := testApp(t)
 	t.Setenv("HERDINGCATS_DEMO", "1")
-	g := a.createGoal("建立登入功能並完成測試", "assistant", "", "", 0, 0, "登入功能完成;測試通過", "true")
+	g, _ := a.createGoal("建立登入功能並完成測試", "assistant", "", "", 0, 0, "登入功能完成;測試通過", "true")
 	if len(g.Criteria) != 2 || len(g.Subtasks) != 4 {
 		t.Fatalf("draft wrong: %+v", g)
 	}
@@ -133,7 +133,7 @@ func TestGoalLifecycleEvidenceReport(t *testing.T) {
 func TestGoalManualConfirmAndBudget(t *testing.T) {
 	a, _ := testApp(t)
 	t.Setenv("HERDINGCATS_DEMO", "1")
-	g := a.createGoal("建立登入功能", "assistant", "", "", 0, 0, "", "")
+	g, _ := a.createGoal("建立登入功能", "assistant", "", "", 0, 0, "", "")
 	if err := a.runGoal(g, true); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestGoalManualConfirmAndBudget(t *testing.T) {
 		t.Fatalf("after confirm status=%s\n%s", g.Status, g.Report)
 	}
 	// budget gate
-	g2 := a.createGoal("大目標", "assistant", "", "", 1, 0, "完成", "")
+	g2, _ := a.createGoal("大目標", "assistant", "", "", 1, 0, "完成", "")
 	g2.TokensUsed = 10
 	if err := a.runGoal(g2, true); err != nil {
 		t.Fatal(err)
@@ -160,7 +160,7 @@ func TestGoalManualConfirmAndBudget(t *testing.T) {
 		t.Fatalf("over-budget should pause needs-you, got %s", g2.Status)
 	}
 	// pause/resume + interrupted recovery
-	g3 := a.createGoal("續跑目標", "assistant", "", "", 0, 0, "完成", "")
+	g3, _ := a.createGoal("續跑目標", "assistant", "", "", 0, 0, "完成", "")
 	g3.Status = "running"
 	a.markInterruptedGoals()
 	if g3.Status != "paused" {

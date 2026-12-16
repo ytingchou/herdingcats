@@ -179,6 +179,14 @@ func (a *app) cmdOpen(args []string) error {
 	// briefing refresh and async jobs, and wait for them to finish
 	// writing state before returning.
 	a.shutdownBackground()
+	// Final save: in-memory changes whose Save failed earlier (lock
+	// contention) or landed after the last handler must reach disk.
+	a.mu.Lock()
+	saveErr := a.store.Save()
+	a.mu.Unlock()
+	if err == nil && saveErr != nil {
+		err = fmt.Errorf("關閉時最後儲存失敗: %w", saveErr)
+	}
 	return err
 }
 
@@ -469,7 +477,12 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		}
 		text := req.Text
 		if len(req.Attachments) > 0 {
-			text += attachmentNote(req.Attachments)
+			atts, verr := validateAttachments(a.store.Home, req.Attachments)
+			if verr != nil {
+				writeJSON(w, 400, map[string]any{"error": verr.Error()})
+				return
+			}
+			text += attachmentNote(atts)
 		}
 		var bot *Bot
 		var groupID, label string

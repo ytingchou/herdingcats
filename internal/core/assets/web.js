@@ -1295,7 +1295,7 @@ function renderPalette(){var q=document.getElementById('paletteInput').value.tri
  palItems=palActions().filter(function(a){return !q||fuzzy(q,a.label)||a.label.indexOf(q)>=0}).slice(0,14);
  if(palSel>=palItems.length)palSel=0;
  document.getElementById('paletteList').innerHTML=palItems.map(function(a,i){
-  return '<button class="palItem'+(i===palSel?' sel':'')+'" data-pal="'+i+'"><span>'+a.icon+'</span><span>'+esc(a.label)+'</span><small>'+esc(a.hint)+'</small></button>'}).join('')
+  return '<button class="palItem'+(i===palSel?' sel':'')+'" data-pal="'+i+'"><span>'+esc(a.icon)+'</span><span>'+esc(a.label)+'</span><small>'+esc(a.hint)+'</small></button>'}).join('')
   ||'<div class="hint" style="padding:16px">找不到符合的項目，換個關鍵字試試。</div>';
  Array.prototype.forEach.call(document.querySelectorAll('.palItem'),function(el){
   el.onclick=function(){runPalette(parseInt(el.getAttribute('data-pal'),10))}})}
@@ -1553,7 +1553,7 @@ function saveTheme(){var name=prompt('幫這個主題取個名字：',(curTheme&
 function exportTheme(){api('theme/export',{method:'POST',body:'{}'}).then(function(r){
  if(r.error){toast('❌ '+r.error);return}
  openModal('<h2>📦 主題 mod 包</h2><div class="hint">複製下面整段給同事，他在預設畫廊按「匯入 mod 包」貼上，就能用同一套版面。</div>'+
-  '<textarea id="themePackOut" style="min-height:220px">'+esc(r.pack)+'</textarea>'+
+  '<textarea id="themePackOut" style="min-height:220px">'+esc(r.content||r.pack||'')+'</textarea>'+
   '<div class="row"><button class="green" onclick="copyThemePack()">📋 複製</button>'+
   '<button class="secondary" onclick="closeModal()">完成</button></div>')})}
 function copyThemePack(){var el=document.getElementById('themePackOut');el.select();
@@ -2696,8 +2696,9 @@ function spaceRestore(id,v){
  api('spaces/'+encodeURIComponent(id)+'/restore',{method:'POST',body:JSON.stringify({version:v})}).then(function(r){
   toast(r.error?'❌ '+r.error:(r.message||'已還原'));
   loadSpaces().then(function(){openSpace(id)})})}
-function spaceExport(id,withData){
- api('spaces/'+encodeURIComponent(id)+'/export',{method:'POST',body:JSON.stringify({include_data:!!withData})}).then(function(r){
+function spaceExport(id,withData,confirmIt){
+ api('spaces/'+encodeURIComponent(id)+'/export',{method:'POST',body:JSON.stringify({include_data:!!withData,confirm:!!confirmIt})}).then(function(r){
+  if(r.needs_confirm){if(confirm((r.message||'匯出掃描發現疑似機密')+'\n\n確認仍要匯出？'))spaceExport(id,withData,true);return}
   if(r.error){toast('❌ '+r.error);return}
   openModal('<h2>📦 空間 pack（私有分享）</h2><div class="hint">存成 .json 放 private GitLab/Azure，同事在 Gallery 私有匯入區貼網址或選檔案。'+(withData?'含資料，已通過機密掃描。':'不含資料。')+'</div>'+
   '<textarea style="min-height:220px">'+esc(r.pack)+'</textarea>'+
@@ -2807,8 +2808,9 @@ function modRemove(name){
  if(!confirm('移除 mod「'+name+'」？它的 storage 資料也會刪掉。'))return;
  api('mods/'+name+'/remove',{method:'POST',body:'{}'}).then(function(r){
   toast(r.message||'已移除');loadGallery()})}
-function modExport(name){
- api('gallery/export',{method:'POST',body:JSON.stringify({kind:'mod',name:name})}).then(function(r){
+function modExport(name,confirmIt){
+ api('gallery/export',{method:'POST',body:JSON.stringify({kind:'mod',name:name,confirm:!!confirmIt})}).then(function(r){
+  if(r.needs_confirm){if(confirm((r.message||'匯出掃描發現疑似機密')+'\n\n確認仍要匯出？'))modExport(name,true);return}
   if(r.error){toast('❌ '+r.error);return}
   var blob=new Blob([r.content],{type:'application/json'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=r.filename;a.click();
@@ -2980,7 +2982,19 @@ function wallAdd(){api('friction/wall',{method:'POST',body:JSON.stringify({
  title:document.getElementById('wallTitle').value,author:document.getElementById('wallAuthor').value,
  source:document.getElementById('wallSource').value,pack:document.getElementById('wallPack').value,kind:'bot'})})
  .then(function(r){document.getElementById('wallMsg').textContent=r.error||'✅ 已貼上分享牆';loadWall()})}
-function wallImport(id){if(!confirm('匯入這個 pack？會先審查，信任等級重置為 supervised。'))return;
- api('friction/wall/import',{method:'POST',body:JSON.stringify({id:id})}).then(function(r){
-  if(r.error){showFriendlyError(r.error);return}toast(r.message||'✅ 已匯入');loadWall();loadBots()})}
+function wallImport(id,confirmIt,allowHost){
+ api('friction/wall/import',{method:'POST',body:JSON.stringify({id:id,confirm:!!confirmIt,allow_private_host:allowHost||''})}).then(function(r){
+  if(r.needs_private_confirm){
+   if(confirm('⚠️ 私有主機確認\n'+(r.message||'')+'\n\n只有你信任這個公司私有主機（'+r.host+'）時才確認；確認後只允許這一個主機。'))wallImport(id,true,r.host);
+   return}
+  if(r.error){showFriendlyError(r.error);return}
+  if(r.needs_confirm){
+   var a=r.audit||{},lines=['審查結果：'+(a.kind||'')+'「'+(a.label||a.name||'')+'」'];
+   (a.permission_labels||[]).forEach(function(p){lines.push('🔐 要求權限：'+p.label+'（'+p.id+'）')});
+   (a.permissions||[]).forEach(function(p){if(!a.permission_labels)lines.push('🔐 要求權限：'+p)});
+   (r.warnings||a.warnings||[]).forEach(function(w){lines.push('⚠️ '+w)});
+   lines.push('','確認來源可信才匯入；信任等級重置為 supervised。');
+   if(confirm(lines.join('\n')))wallImport(id,true,allowHost||'');
+   return}
+  toast(r.message||'✅ 已匯入');loadWall();loadBots()})}
 function wallRate(id,n){api('friction/wall/rate',{method:'POST',body:JSON.stringify({id:id,rating:n})}).then(loadWall)}

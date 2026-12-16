@@ -28,9 +28,10 @@ import (
 //     held, released only by its owner token). Contention past the wait
 //     budget fails clearly instead of proceeding best-effort.
 //   - Long-running processes (web/watch) release that lock
-//     after load; every Save then takes the lock briefly, and if the
-//     state file changed on disk since load (e.g. a CLI `patience`
-//     while the web UI is running) Save three-way merges
+//     after load; every Save then re-acquires it with a bounded retry
+//     and FAILS (no unlocked write) if it cannot, re-reading/merging
+//     the on-disk state under the lock before rename. If the state
+//     file changed on disk since load Save three-way merges
 //     base/mine/theirs instead of clobbering the external change.
 //   - Writes use a unique temp file + fsync + rename, keeping the
 //     previous good state as state.json.bak (also written atomically).
@@ -40,14 +41,13 @@ type Store struct {
 	Home  string
 	State *State
 
-	mu         sync.Mutex // serializes Save/Refresh within this process
-	baseHash   string     // sha256 of state.json as loaded/last saved ("" = no file)
-	baseVal    any        // parsed generic form of that on-disk state (merge base)
-	recovered  bool       // state came from .bak; first Save must not overwrite .bak
-	heldLock   *fileLock  // cross-process lock held for a whole command, if any
-	lockFailAt time.Time  // last failed short-lock attempt (avoid taxing every Save)
-	lastStat   os.FileInfo
-	errLog     io.Writer // Save failure log (default os.Stderr)
+	mu        sync.Mutex // serializes Save/Refresh within this process
+	baseHash  string     // sha256 of state.json as loaded/last saved ("" = no file)
+	baseVal   any        // parsed generic form of that on-disk state (merge base)
+	recovered bool       // state came from .bak; first Save must not overwrite .bak
+	heldLock  *fileLock  // cross-process lock held for a whole command, if any
+	lastStat  os.FileInfo
+	errLog    io.Writer // Save failure log (default os.Stderr)
 }
 
 func HomeDir() string {
@@ -242,24 +242,20 @@ func (s *Store) save() error {
 	if s.State.SchemaVersion == 0 {
 		s.State.SchemaVersion = stateSchemaVersion
 	}
-	compactState(s.State)
-	s.recordDeletionsLocked()
-	// Brief cross-process lock around check+merge+write, unless the
-	// whole command already holds it. If another process holds it for
-	// a long command we do NOT block the UI: proceed unlocked but
-	// re-verify the file hash right before rename and redo the merge
-	// if it moved (see loop below).
-	locked := s.heldLock != nil
-	var short *fileLock
-	if !locked && time.Since(s.lockFailAt) > 2*time.Second {
-		l, err := acquireFileLock(s.Home, 300*time.Millisecond)
-		if err == nil {
-			short, locked = l, true
-			defer short.release()
-		} else {
-			s.lockFailAt = time.Now()
+	// Cross-process lock around check+merge+write, unless the whole
+	// command already holds it. Bounded retry, then FAIL: writing
+	// unlocked raced another process's rename and lost updates
+	// (the old 300ms-then-proceed path). The on-disk re-read/merge
+	// below happens under this lock, so no TOCTOU window remains.
+	if s.heldLock == nil {
+		l, err := acquireFileLock(s.Home, saveLockWait())
+		if err != nil {
+			return fmt.Errorf("無法取得跨程序鎖，已取消儲存（不做無鎖寫入，避免覆寫其他程序的更新）: %w", err)
 		}
+		defer l.release()
 	}
+	s.compactStateAudited()
+	s.recordDeletionsLocked()
 	path := filepath.Join(s.Home, "state.json")
 	for attempt := 0; attempt < 4; attempt++ {
 		disk, derr := os.ReadFile(path)
@@ -313,19 +309,6 @@ func (s *Store) save() error {
 		tmp, err := writeTempSync(s.Home, data)
 		if err != nil {
 			return err
-		}
-		if !locked {
-			// Unlocked path: if the file moved while we merged/wrote,
-			// discard and redo against the new on-disk state.
-			cur, cerr := os.ReadFile(path)
-			curHash := ""
-			if cerr == nil {
-				curHash = hashBytes(cur)
-			}
-			if curHash != diskHash {
-				os.Remove(tmp)
-				continue
-			}
 		}
 		if err := os.Rename(tmp, path); err != nil {
 			os.Remove(tmp)
@@ -873,6 +856,16 @@ func lockWaitBudget() time.Duration {
 		}
 	}
 	return 10 * time.Second
+}
+
+// saveLockWait bounds Save's lock retry: long enough to ride out a
+// concurrent CLI command's critical section, short enough to surface
+// a stuck holder. HERDINGCATS_LOCK_TIMEOUT_MS overrides (tests).
+func saveLockWait() time.Duration {
+	if os.Getenv("HERDINGCATS_LOCK_TIMEOUT_MS") != "" {
+		return lockWaitBudget()
+	}
+	return 5 * time.Second
 }
 
 func readLockInfo(path string) (lockInfo, os.FileInfo, bool) {

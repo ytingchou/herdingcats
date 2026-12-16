@@ -230,6 +230,18 @@ func (a *app) applySmartRouting() ([]string, error) {
 	return changed, nil
 }
 
+// csvSafe neutralizes spreadsheet formula injection: a cell starting
+// with = + - @ (or tab/CR before them) is prefixed with a quote so
+// Excel/Sheets treat it as text, never a formula. Bot/model/project
+// keys are user/Bot-controlled strings.
+func csvSafe(s string) string {
+	t := strings.TrimLeft(s, " \t\r\n")
+	if t != "" && strings.ContainsRune("=+@-", rune(t[0])) {
+		return "'" + s
+	}
+	return s
+}
+
 func (a *app) cmdCost(args []string) error {
 	if len(args) > 0 && args[0] == "budget" {
 		return a.cmdCostBudget(args[1:])
@@ -283,9 +295,9 @@ func (a *app) cmdCost(args []string) error {
 				if r.USD != nil {
 					usd = strconv.FormatFloat(*r.USD, 'f', 4, 64)
 				}
-				w.Write([]string{dim, r.Key, strconv.Itoa(r.Tasks),
+				w.Write([]string{csvSafe(dim), csvSafe(r.Key), strconv.Itoa(r.Tasks),
 					strconv.FormatInt(r.MeasuredTokens, 10), strconv.FormatInt(r.EstimateTokens, 10),
-					strconv.FormatInt(r.TotalTokens, 10), strconv.FormatFloat(r.SharePct, 'f', 1, 64), usd, r.USDSource})
+					strconv.FormatInt(r.TotalTokens, 10), strconv.FormatFloat(r.SharePct, 'f', 1, 64), usd, csvSafe(r.USDSource)})
 			}
 		}
 		write("bot", rep.ByBot)

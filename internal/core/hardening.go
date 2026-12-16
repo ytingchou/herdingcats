@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -100,7 +101,31 @@ func (ws *webServer) pprofAPI(w http.ResponseWriter, r *http.Request, path strin
 // stay flat over months of use. Only finished/old records are trimmed;
 // running work and user content (tasks/messages/memories) are kept
 // with generous caps.
-func compactState(st *State) {
+// compactStateAudited trims and audit-logs what was dropped, so
+// history loss is never silent. Called from Store.save (lock held).
+func (s *Store) compactStateAudited() {
+	dropped := compactState(s.State)
+	if len(dropped) > 0 {
+		parts := []string{}
+		for _, k := range sortedCountKeys(dropped) {
+			parts = append(parts, fmt.Sprintf("%s=%d", k, dropped[k]))
+		}
+		s.Audit("state.compacted", strings.Join(parts, " "))
+	}
+}
+
+func sortedCountKeys(m map[string]int) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// compactState returns per-collection dropped counts.
+func compactState(st *State) map[string]int {
+	dropped := map[string]int{}
 	const (
 		maxExecutions  = 2000
 		maxRuns        = 500
@@ -108,18 +133,23 @@ func compactState(st *State) {
 		maxMessages    = 10000
 	)
 	if len(st.Executions) > maxExecutions {
+		dropped["executions"] = len(st.Executions) - maxExecutions
 		st.Executions = st.Executions[len(st.Executions)-maxExecutions:]
 	}
 	if len(st.TriggerRuns) > maxRuns {
+		dropped["trigger_runs"] = len(st.TriggerRuns) - maxRuns
 		st.TriggerRuns = st.TriggerRuns[len(st.TriggerRuns)-maxRuns:]
 	}
 	if len(st.PatrolRuns) > maxRuns {
+		dropped["patrol_runs"] = len(st.PatrolRuns) - maxRuns
 		st.PatrolRuns = st.PatrolRuns[len(st.PatrolRuns)-maxRuns:]
 	}
 	if len(st.EvalRuns) > maxRuns {
+		dropped["eval_runs"] = len(st.EvalRuns) - maxRuns
 		st.EvalRuns = st.EvalRuns[len(st.EvalRuns)-maxRuns:]
 	}
 	if len(st.Messages) > maxMessages {
+		dropped["messages"] = len(st.Messages) - maxMessages
 		st.Messages = st.Messages[len(st.Messages)-maxMessages:]
 	}
 	finished := 0
@@ -130,6 +160,7 @@ func compactState(st *State) {
 	}
 	if finished > maxFinishedJob {
 		drop := finished - maxFinishedJob
+		dropped["finished_jobs"] = drop
 		kept := st.Jobs[:0]
 		for _, j := range st.Jobs {
 			if drop > 0 && j.Status != "running" {
@@ -140,23 +171,30 @@ func compactState(st *State) {
 		}
 		st.Jobs = kept
 	}
-	// Mod storage: cap per-mod keys/value size (sandboxed but unbounded).
-	for name, kv := range st.ModStorage {
+	// Mod storage: cap per-mod keys/value size (sandboxed but
+	// unbounded). Eviction is deterministic: keys sorted, the
+	// lexicographically-last keys beyond the cap are dropped
+	// (map iteration order must not decide what survives).
+	for _, kv := range st.ModStorage {
 		if len(kv) > 200 {
-			n := 0
+			keys := make([]string, 0, len(kv))
 			for k := range kv {
-				if n++; n > 200 {
-					delete(kv, k)
-				}
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys[200:] {
+				delete(kv, k)
+				dropped["mod_storage_keys"]++
 			}
 		}
 		for k, v := range kv {
 			if len(v) > 64<<10 {
 				kv[k] = v[:64<<10]
+				dropped["mod_storage_truncated"]++
 			}
 		}
-		_ = name
 	}
+	return dropped
 }
 
 // capPartialText keeps streaming text bounded (tail is what matters).

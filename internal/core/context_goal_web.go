@@ -10,6 +10,16 @@ import (
 	"time"
 )
 
+// saveOr500 persists and reports failure instead of claiming success
+// for state that never reached disk (e.g. lock contention).
+func saveOr500(w http.ResponseWriter, a *app) bool {
+	if err := a.store.Save(); err != nil {
+		writeJSON(w, 500, map[string]any{"error": "儲存失敗，變更未寫入磁碟：" + err.Error()})
+		return false
+	}
+	return true
+}
+
 func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path string) {
 	a := ws.app
 	parts := strings.Split(strings.Trim(path, "/"), "/")
@@ -43,7 +53,11 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 				g.Status = "paused"
 				g.Note = "程式正在關閉，目標未開始；重新開啟後可續跑"
 				g.UpdatedAt = time.Now()
-				a.store.Save()
+				if err := a.store.Save(); err != nil {
+					a.mu.Unlock()
+					writeJSON(w, 500, map[string]any{"error": "儲存失敗：" + err.Error()})
+					return
+				}
 			}
 			a.mu.Unlock()
 			writeJSON(w, 503, map[string]any{"error": "程式正在關閉，目標未開始"})
@@ -81,13 +95,17 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 		switch parts[2] {
 		case "compact":
 			s, cp := a.compactSession(bot, body.Project)
-			a.store.Save()
+			if !saveOr500(w, a) {
+				return
+			}
 			writeJSON(w, 200, map[string]any{"ok": true, "status": a.contextStatus(bot, body.Project),
 				"summary": cp.Summary, "message": s.LastNotice})
 		case "rotate":
 			s := a.ensureSession(bot, body.Project)
 			ns := a.rotateSession(bot, s, "manual")
-			a.store.Save()
+			if !saveOr500(w, a) {
+				return
+			}
 			writeJSON(w, 200, map[string]any{"ok": true, "status": a.contextStatus(bot, body.Project),
 				"summary": ns.HandoffSummary, "message": ns.LastNotice})
 		case "temporary":
@@ -100,7 +118,9 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 			} else {
 				s.LastNotice = "暫時對話關閉：恢復正常記憶。"
 			}
-			a.store.Save()
+			if !saveOr500(w, a) {
+				return
+			}
 			writeJSON(w, 200, map[string]any{"ok": true, "temporary": s.Temporary, "message": s.LastNotice})
 		case "handoff":
 			s := a.activeSession(bot.ID, body.Project)
@@ -148,8 +168,12 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 				body.Project = p.ID
 			}
 		}
-		g := a.createGoal(body.Outcome, body.Bot, body.Group, body.Project,
+		g, err := a.createGoal(body.Outcome, body.Bot, body.Group, body.Project,
 			body.BudgetTokens, body.TimeLimitMin, body.Criteria, body.EvidenceCmd)
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
 		writeJSON(w, 200, map[string]any{"ok": true, "goal": deepCopy(g),
 			"message": "🎯 目標草稿好了，確認驗收條件後按開始"})
 	case len(parts) == 2 && parts[0] == "goals" && r.Method == "GET":
@@ -202,7 +226,9 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 			writeJSON(w, 404, map[string]any{"error": "未知操作"})
 			return
 		}
-		a.store.Save()
+		if !saveOr500(w, a) {
+			return
+		}
 		writeJSON(w, 200, map[string]any{"ok": true, "goal": deepCopy(g), "report": goalReport(g)})
 	case len(parts) == 4 && parts[0] == "goals" && parts[2] == "confirm" && r.Method == "POST":
 		g := a.findGoal(parts[1])
@@ -216,7 +242,9 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 				g.Criteria[i].Evidence = "使用者親自確認通過"
 			}
 		}
-		a.store.Save()
+		if !saveOr500(w, a) {
+			return
+		}
 		// verifyGoal locks a.mu itself — release first via goroutine-free path:
 		// we already hold the lock, so inline the completion check.
 		needs := false
@@ -236,7 +264,9 @@ func (ws *webServer) contextGoalAPI(w http.ResponseWriter, r *http.Request, path
 			g.Status = "failed"
 		}
 		g.Report = goalReport(g)
-		a.store.Save()
+		if !saveOr500(w, a) {
+			return
+		}
 		writeJSON(w, 200, map[string]any{"ok": true, "goal": deepCopy(g), "report": g.Report})
 	default:
 		writeJSON(w, 404, map[string]any{"error": "未知路徑"})

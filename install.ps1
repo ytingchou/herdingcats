@@ -4,6 +4,7 @@
 #       .\install.ps1 -NoOpen    只安裝，不開啟
 #       .\install.ps1 -Autostart 安裝並設定開機自動啟動（可與 -NoOpen 併用）
 # 注意：本檔必須是 UTF-8 BOM，Windows PowerShell 5.1 才不會把中文讀成亂碼。
+[CmdletBinding()]
 param([switch]$NoOpen, [switch]$Autostart)
 $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
@@ -11,6 +12,20 @@ $Dest = if ($env:HERDINGCATS_INSTALL_DIR) { $env:HERDINGCATS_INSTALL_DIR } else 
 New-Item -ItemType Directory -Force -Path $Dest | Out-Null
 $Exe = Join-Path $Dest "herdingcats.exe"
 Write-Host "🐱 HerdingCats 安裝/升級中，請稍等…"
+# 原始碼宣告的版本（types.go 是唯一真相）— 先解析，升級訊息才印得出目標版本
+$Expected = ""
+if (Test-Path .\internal\core\types.go) {
+    $m = Select-String -Path .\internal\core\types.go -Pattern 'const Version = "([^"]+)"' | Select-Object -First 1
+    if ($m) { $Expected = $m.Matches[0].Groups[1].Value }
+}
+# server.json 的 pid 可能是舊檔、pid 已被別的程式重用：停止前先驗證
+# 該程序真的是 herdingcats（ProcessName / Path），不是就忽略。
+function Test-IsHerdingCats($Proc) {
+    if (-not $Proc) { return $false }
+    if ($Proc.ProcessName -match 'herdingcats') { return $true }
+    try { if ($Proc.Path -and $Proc.Path -match 'herdingcats') { return $true } } catch {}
+    return $false
+}
 # 升級偵測：正在跑的實例先優雅停止，升級後自動重啟+驗證
 $ServerInfo = Join-Path $env:USERPROFILE ".herdingcats\server.json"
 $WasRunning = $false
@@ -18,12 +33,18 @@ if (Test-Path $ServerInfo) {
     try {
         $info = Get-Content $ServerInfo -Raw | ConvertFrom-Json
         $proc = Get-Process -Id $info.pid -ErrorAction SilentlyContinue
-        if ($proc) {
+        if ($proc -and (Test-IsHerdingCats $proc)) {
             $WasRunning = $true
             Write-Host "偵測到正在執行的 HerdingCats (pid $($info.pid), v$($info.version))，升級前先停止…"
             Stop-Process -Id $info.pid -ErrorAction SilentlyContinue
             $proc.WaitForExit(10000) | Out-Null
-            if (-not $proc.HasExited) { Stop-Process -Id $info.pid -Force -ErrorAction SilentlyContinue }
+            if (-not $proc.HasExited) {
+                # 強制結束前再驗證一次身分（pid 可能已被重用）
+                $again = Get-Process -Id $info.pid -ErrorAction SilentlyContinue
+                if ($again -and (Test-IsHerdingCats $again)) { Stop-Process -Id $info.pid -Force -ErrorAction SilentlyContinue }
+            }
+        } elseif ($proc) {
+            Write-Host "server.json 是舊紀錄（pid $($info.pid) 不是 HerdingCats），忽略不處理。"
         }
     } catch {}
 }
@@ -36,12 +57,6 @@ $Arch = switch -Regex ($ArchRaw) { "^ARM64$" { "arm64" } "^AMD64$" { "amd64" } d
 $Prebuilt = ".\herdingcats-windows-$Arch.exe"
 Write-Host "這台電腦架構：$ArchRaw（需要 herdingcats-windows-$Arch.exe）"
 
-# 原始碼宣告的版本（types.go 是唯一真相）
-$Expected = ""
-if (Test-Path .\internal\core\types.go) {
-    $m = Select-String -Path .\internal\core\types.go -Pattern 'const Version = "([^"]+)"' | Select-Object -First 1
-    if ($m) { $Expected = $m.Matches[0].Groups[1].Value }
-}
 function Get-BinaryVersion($Path) {
     try {
         $out = & $Path version 2>$null | Select-Object -First 1

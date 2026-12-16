@@ -731,9 +731,29 @@ func (a *app) updateBotAppearance(botID, emoji, color, tone string) (*Bot, error
 	return FindBot(a.store.Home, botID)
 }
 
+// sanitizeEmoji keeps an avatar plain-text and short: HTML/script
+// metacharacters and controls are stripped, length capped. Imported
+// Bot emoji is attacker-controlled (share packs) and rendered in the
+// web UI, so it must never carry markup.
+func sanitizeEmoji(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || strings.ContainsRune("<>&\"'`\\/=", r) {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(s))
+	runes := []rune(strings.TrimSpace(s))
+	if len(runes) > 8 {
+		runes = runes[:8]
+	}
+	return string(runes)
+}
+
 func botEmojiFor(b *Bot) string {
 	if b != nil && b.Emoji != "" {
-		return b.Emoji
+		if e := sanitizeEmoji(b.Emoji); e != "" {
+			return e
+		}
 	}
 	if b != nil {
 		return botEmoji(b.ID)

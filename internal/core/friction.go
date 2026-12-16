@@ -174,14 +174,20 @@ func (a *app) cmdHotkey(args []string) error {
 		a.mu.Lock()
 		a.ensureFriction().Hotkey = strings.ToLower(pos[1])
 		a.ensureFriction().HotkeyOn = true
-		a.store.Save()
+		err := a.store.Save()
 		a.mu.Unlock()
+		if err != nil {
+			return err
+		}
 		a.printf("✅ 熱鍵設為 %s，下次開啟介面時生效。%s", pos[1], hotkeyInstructions(pos[1]))
 	case pos[0] == "off":
 		a.mu.Lock()
 		a.ensureFriction().HotkeyOn = false
-		a.store.Save()
+		err := a.store.Save()
 		a.mu.Unlock()
+		if err != nil {
+			return err
+		}
 		a.printf("已停用全域熱鍵（網頁內 Ctrl+Shift+D 不受影響）")
 	default:
 		return usageErr("用法：herdingcats hotkey [show|set ctrl+shift+h|off]")
@@ -201,7 +207,7 @@ type friendlyFix struct {
 }
 
 var errorRules = []struct {
-code, title, explain, fix, fixText string
+	code, title, explain, fix, fixText string
 }{
 	{"port-busy", "連接埠被占用了", "可能已經有一個 HerdingCats 在跑，或其他程式用了同一個 port。這不是你的錯。", "free-port", "自動換一個空的 port 重新開啟"},
 	{"pi-missing", "還沒安裝 Pi（Bot 的大腦）", "Bot 需要 Pi 才能真的做事；沒裝之前是練習模式（DEMO）。", "setup", "開啟 AI 連線設定"},
@@ -257,16 +263,16 @@ func (a *app) applyFix(code string) (string, error) {
 // ---------- 10. Bot growth weekly report ----------
 
 type weeklyBot struct {
-	BotID        string   `json:"bot_id"`
-	Name         string   `json:"name"`
-	Emoji        string   `json:"emoji"`
-	TasksDone    int      `json:"tasks_done"`
-	TasksFailed  int      `json:"tasks_failed"`
-	SkillsUsed   int      `json:"skills_used"`
-	NewSkills    []string `json:"new_skills,omitempty"`
-	NewMemories  int      `json:"new_memories"`
-	FeedbackUp   int      `json:"feedback_up"`
-	EstSavedMin  int      `json:"est_saved_min"`
+	BotID       string   `json:"bot_id"`
+	Name        string   `json:"name"`
+	Emoji       string   `json:"emoji"`
+	TasksDone   int      `json:"tasks_done"`
+	TasksFailed int      `json:"tasks_failed"`
+	SkillsUsed  int      `json:"skills_used"`
+	NewSkills   []string `json:"new_skills,omitempty"`
+	NewMemories int      `json:"new_memories"`
+	FeedbackUp  int      `json:"feedback_up"`
+	EstSavedMin int      `json:"est_saved_min"`
 }
 
 type weeklyReport struct {
@@ -402,7 +408,10 @@ func (a *app) wallAdd(e *WallEntry) (*WallEntry, error) {
 		e.Kind = "bot"
 	}
 	if e.Pack == "" && e.Source == "" {
-		return nil, fmt.Errorf("需要分享碼/pack 內容，或私有 GitLab/Azure 連結/檔案路徑")
+		return nil, fmt.Errorf("需要分享碼/pack 內容，或私有 GitLab/Azure 連結")
+	}
+	if e.Source != "" && !strings.HasPrefix(e.Source, "http://") && !strings.HasPrefix(e.Source, "https://") {
+		return nil, fmt.Errorf("分享牆來源只接受私有 GitLab/Azure 網址，不接受本機路徑（避免同事貼的路徑讓你的電腦讀任意檔案）")
 	}
 	if len(e.Pack) > maxShareBytes*2 {
 		return nil, fmt.Errorf("pack 太大了（上限約 2MB）")
@@ -426,63 +435,163 @@ func (a *app) wallAdd(e *WallEntry) (*WallEntry, error) {
 	if len(f.Wall) > 200 {
 		f.Wall = f.Wall[len(f.Wall)-200:]
 	}
-	a.store.Save()
+	if err := a.store.Save(); err != nil {
+		return nil, err
+	}
 	return e, nil
 }
 
+// wallImportOptions carries the user's explicit consent, mirroring
+// gallery/import: Confirm = saw the audit (warnings + permissions)
+// and agreed; AllowPrivateHost = the exact private host the user
+// confirmed allowlisting. Neither is ever derived from the wall
+// entry itself — an entry is colleague-supplied data, so trusting
+// its own host/source would be SSRF + privilege escalation by paste.
+type wallImportOptions struct {
+	Confirm          bool
+	AllowPrivateHost string
+}
+
+type wallImportResult struct {
+	Message             string         `json:"message,omitempty"`
+	NeedsConfirm        bool           `json:"needs_confirm,omitempty"`
+	NeedsPrivateConfirm bool           `json:"needs_private_confirm,omitempty"`
+	Host                string         `json:"host,omitempty"`
+	Audit               map[string]any `json:"audit,omitempty"`
+	Warnings            []string       `json:"warnings,omitempty"`
+}
+
+// wallImport is the no-consent entry: it audits and reports what
+// confirmation is needed instead of installing anything risky.
 func (a *app) wallImport(id string) (string, error) {
+	res, err := a.wallImportOpts(id, wallImportOptions{})
+	if err != nil {
+		return "", err
+	}
+	if res.NeedsPrivateConfirm {
+		return "", fmt.Errorf("私有主機 %s 需要你明確確認並加入 allowlist 後才能匯入（wall import <id> --yes --allow-private-host %s）", res.Host, res.Host)
+	}
+	if res.NeedsConfirm {
+		return "", fmt.Errorf("審查有提醒，確認後加 --yes 再匯入：%s", strings.Join(res.Warnings, "；"))
+	}
+	return res.Message, nil
+}
+
+func (a *app) wallImportOpts(id string, opts wallImportOptions) (*wallImportResult, error) {
 	a.mu.Lock()
 	var entry *WallEntry
 	for _, e := range a.ensureFriction().Wall {
 		if e.ID == id {
-			entry = e
+			cp := *e
+			entry = &cp
 		}
 	}
 	a.mu.Unlock()
 	if entry == nil {
-		return "", fmt.Errorf("找不到分享牆條目 %s", id)
+		return nil, fmt.Errorf("找不到分享牆條目 %s", id)
+	}
+	bump := func() error {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		for _, e := range a.ensureFriction().Wall {
+			if e.ID == id {
+				e.Imports++
+			}
+		}
+		return a.store.Save()
 	}
 	if entry.Pack != "" {
-		pack, _, err := parseShareInput(a, entry.Pack)
-		if err == nil {
-			res, err := a.applyImport(pack, "")
-			if err != nil {
-				return "", err
+		if pack, redactions, err := parseShareInput(a, entry.Pack); err == nil {
+			// Bot/skill share pack: same preview->confirm flow as
+			// bot import. Create mode only (never silently update
+			// an existing Bot from a wall paste).
+			prev := a.previewImport(pack, redactions)
+			warnings := append([]string{}, prev.Warnings...)
+			var perms []string
+			for _, b := range pack.Bots {
+				keys := make([]string, 0, len(b.Permissions))
+				for k := range b.Permissions {
+					keys = append(keys, k)
+				}
+				sort.Strings(keys)
+				for _, k := range keys {
+					perms = append(perms, fmt.Sprintf("%s: %s=%s", b.ID, k, b.Permissions[k]))
+				}
 			}
-			a.mu.Lock()
-			entry.Imports++
-			a.store.Save()
-			a.mu.Unlock()
-			return fmt.Sprintf("✅ 已匯入「%s」：%v（信任等級已重置為 supervised）", entry.Title, res), nil
+			for _, r := range redactions {
+				warnings = append(warnings, fmt.Sprintf("去敏：%s %s ×%d", r.Field, r.Kind, r.Count))
+			}
+			audit := map[string]any{"kind": pack.Kind, "name": entry.Title,
+				"source": "wall", "warnings": warnings, "permissions": perms,
+				"preview": prev}
+			if !opts.Confirm {
+				return &wallImportResult{NeedsConfirm: true, Audit: audit, Warnings: warnings,
+					Message: "⚠️ 先看審查結果（Bot/權限/提醒），確認來源可信後再匯入；信任等級會重置為 supervised"}, nil
+			}
+			res, err := a.applyImport(pack, "create")
+			if err != nil {
+				return nil, err
+			}
+			if err := bump(); err != nil {
+				return nil, err
+			}
+			return &wallImportResult{Audit: audit, Warnings: warnings,
+				Message: fmt.Sprintf("✅ 已匯入「%s」：建立 %d 個 Bot（信任等級已重置為 supervised）", entry.Title, len(res.Created))}, nil
 		}
-		// Gallery pack JSON: write temp and import via pack path.
-		tmp := filepath.Join(a.store.Home, "wall-import.json")
-		os.WriteFile(tmp, []byte(entry.Pack), 0o600)
-		defer os.Remove(tmp)
-		if err := a.importPack(tmp, true, ""); err != nil {
-			return "", err
+		// Gallery pack JSON (mod/layout/theme/space): audit exactly
+		// like gallery/import — warnings/permissions need consent.
+		p, err := parsePackBytes([]byte(entry.Pack), "wall")
+		if err != nil {
+			return nil, fmt.Errorf("分享牆 pack 看不懂：%v", err)
 		}
-	} else {
-		// Private GitLab/Azure URL or local file: explicit user click
-		// is the confirmation; host allowlist still enforced inside.
-		host := ""
-		if strings.HasPrefix(entry.Source, "http") {
-			parts := strings.SplitN(strings.TrimPrefix(strings.TrimPrefix(entry.Source, "https://"), "http://"), "/", 2)
-			host = parts[0]
+		return a.installAuditedWallPack(p, "wall", entry.Title, opts.Confirm, bump)
+	}
+	// Source entries: private GitLab/Azure URL only. A local path in
+	// a colleague-supplied entry must never make us read/install
+	// arbitrary local files.
+	src := strings.TrimSpace(entry.Source)
+	if !strings.HasPrefix(src, "http://") && !strings.HasPrefix(src, "https://") {
+		return nil, fmt.Errorf("分享牆來源只接受私有 GitLab/Azure 網址，拒絕本機路徑來源（%s）；本機 pack 請改用 gallery import 並親自確認", src)
+	}
+	var allow []string
+	if opts.AllowPrivateHost != "" {
+		allow = []string{opts.AllowPrivateHost}
+	}
+	p, srcKind, err := fetchPackSourceOpts(src, allow, opts.Confirm)
+	if err != nil {
+		if blocked, ok := err.(*ssrfBlockedError); ok && blocked.Private {
+			return &wallImportResult{NeedsPrivateConfirm: true, Host: blocked.Host,
+				Message: "⚠️ " + err.Error()}, nil
 		}
-		var allow []string
-		if host != "" {
-			allow = []string{host}
-		}
-		if err := a.importPackOpts(entry.Source, true, "", allow); err != nil {
-			return "", err
-		}
+		return nil, err
+	}
+	return a.installAuditedWallPack(p, srcKind, entry.Title, opts.Confirm, bump)
+}
+
+// installAuditedWallPack is the gallery/import consent gate shared by
+// wall packs: blocking problems refuse, warnings (incl. declared
+// permissions) require explicit confirmation before install.
+func (a *app) installAuditedWallPack(p packFile, srcKind, title string, confirm bool, bump func() error) (*wallImportResult, error) {
+	problems, warnings := auditPack(p)
+	if len(problems) > 0 {
+		return nil, fmt.Errorf("pack 審查未通過：%s", strings.Join(problems, "；"))
+	}
+	audit := packAudit(p, srcKind, warnings)
+	if len(warnings) > 0 && !confirm {
+		return &wallImportResult{NeedsConfirm: true, Audit: audit, Warnings: warnings,
+			Message: "⚠️ 審查有提醒，確認來源可信與要求權限後再按一次匯入"}, nil
 	}
 	a.mu.Lock()
-	entry.Imports++
-	a.store.Save()
+	msg, probs := a.installPack(p, srcKind)
 	a.mu.Unlock()
-	return "✅ 已匯入「" + entry.Title + "」", nil
+	if probs != nil {
+		return nil, fmt.Errorf("安裝失敗：%s", strings.Join(probs, "；"))
+	}
+	if err := bump(); err != nil {
+		return nil, err
+	}
+	return &wallImportResult{Audit: audit, Warnings: warnings,
+		Message: "✅ 已匯入「" + title + "」：" + msg}, nil
 }
 
 func (a *app) cmdWall(args []string) error {
@@ -523,13 +632,34 @@ func (a *app) cmdWall(args []string) error {
 		return nil
 	case "import":
 		if len(pos) < 2 {
-			return usageErr("用法：herdingcats wall import <id>")
+			return usageErr("用法：herdingcats wall import <id> [--yes] [--allow-private-host <host>]")
 		}
-		msg, err := a.wallImport(pos[1])
+		res, err := a.wallImportOpts(pos[1], wallImportOptions{
+			Confirm: flags["yes"] == "true", AllowPrivateHost: flags["allow-private-host"]})
 		if err != nil {
 			return err
 		}
-		a.printf("%s", msg)
+		if res.NeedsPrivateConfirm {
+			a.printf("⚠️ %s", res.Message)
+			return fmt.Errorf("私有主機需明確確認：確認信任 %s 後執行 wall import %s --yes --allow-private-host %s", res.Host, pos[1], res.Host)
+		}
+		if res.NeedsConfirm {
+			if perms, ok := res.Audit["permissions"].([]string); ok {
+				for _, perm := range perms {
+					a.printf("   🔐 要求權限：%s", perm)
+				}
+			}
+			if labels, ok := res.Audit["permission_labels"].([]map[string]any); ok {
+				for _, l := range labels {
+					a.printf("   🔐 要求權限：%v（%v）", l["label"], l["id"])
+				}
+			}
+			for _, w := range res.Warnings {
+				a.printf("   ⚠️ 審查提醒：%s", w)
+			}
+			return fmt.Errorf("確認來源可信後加 --yes 再匯入（私有主機另加 --allow-private-host <host>）")
+		}
+		a.printf("%s", res.Message)
 		return nil
 	case "rate":
 		if len(pos) < 3 {
@@ -542,12 +672,39 @@ func (a *app) cmdWall(args []string) error {
 		}
 		a.mu.Lock()
 		a.ensureFriction().WallRatings[pos[1]] = n
-		a.store.Save()
+		err := a.store.Save()
 		a.mu.Unlock()
+		if err != nil {
+			return err
+		}
 		a.printf("⭐ 已評 %d 分（只存在這台電腦）", n)
 		return nil
 	}
 	return usageErr("用法：herdingcats wall [list|add|import <id>|rate <id> <1-5>]")
+}
+
+// validateAttachments confines attachment paths to
+// ~/.herdingcats/attachments AFTER symlink resolution: a symlink
+// inside the dir pointing outside (or a symlinked dir component)
+// must not let a Bot be handed arbitrary local files.
+func validateAttachments(home string, paths []string) ([]string, error) {
+	dir := filepath.Join(home, "attachments")
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, fmt.Errorf("附件目錄不存在")
+	}
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		real, err := filepath.EvalSymlinks(filepath.Clean(p))
+		if err != nil {
+			return nil, fmt.Errorf("附件不存在：%s", filepath.Base(p))
+		}
+		if real != realDir && !strings.HasPrefix(real, realDir+string(os.PathSeparator)) {
+			return nil, fmt.Errorf("附件路徑不合法（不在附件目錄內，或 symlink 指向外面）：%s", filepath.Base(p))
+		}
+		out = append(out, real)
+	}
+	return out, nil
 }
 
 // ---------- Web API ----------
@@ -581,7 +738,11 @@ func (ws *webServer) frictionAPI(w http.ResponseWriter, r *http.Request, path st
 			f.Hotkey = strings.ToLower(req.Combo)
 		}
 		f.HotkeyOn = req.On
-		a.store.Save()
+		if err := a.store.Save(); err != nil {
+			a.mu.Unlock()
+			writeJSON(w, 500, map[string]any{"error": "儲存失敗：" + err.Error()})
+			return
+		}
 		out := map[string]any{"combo": f.Hotkey, "on": f.HotkeyOn, "instructions": hotkeyInstructions(f.Hotkey),
 			"note": "下次開啟介面時生效（Windows 自動註冊；Linux/macOS 照說明綁桌面快速鍵）"}
 		a.mu.Unlock()
@@ -599,20 +760,10 @@ func (ws *webServer) frictionAPI(w http.ResponseWriter, r *http.Request, path st
 			writeJSON(w, 400, map[string]any{"error": "沒有收到檔案"})
 			return
 		}
-		// Attachments must be inside our attachments dir.
-		dir := filepath.Join(a.store.Home, "attachments")
-		var names []string
-		for _, p := range req.Attachments {
-			clean := filepath.Clean(p)
-			if !strings.HasPrefix(clean, filepath.Clean(dir)+string(os.PathSeparator)) {
-				writeJSON(w, 400, map[string]any{"error": "附件路徑不合法"})
-				return
-			}
-			if _, err := os.Stat(clean); err != nil {
-				writeJSON(w, 400, map[string]any{"error": "附件不存在：" + filepath.Base(clean)})
-				return
-			}
-			names = append(names, clean)
+		names, verr := validateAttachments(a.store.Home, req.Attachments)
+		if verr != nil {
+			writeJSON(w, 400, map[string]any{"error": verr.Error()})
+			return
 		}
 		bot, err := FindBot(a.store.Home, req.Bot)
 		if err != nil {
@@ -669,15 +820,22 @@ func (ws *webServer) frictionAPI(w http.ResponseWriter, r *http.Request, path st
 		writeJSON(w, 200, map[string]any{"ok": true, "id": added.ID})
 	case path == "friction/wall/import" && r.Method == "POST":
 		var req struct {
-			ID string `json:"id"`
+			ID               string `json:"id"`
+			Confirm          bool   `json:"confirm"`
+			AllowPrivateHost string `json:"allow_private_host"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		msg, err := a.wallImport(req.ID)
+		res, err := a.wallImportOpts(req.ID, wallImportOptions{
+			Confirm: req.Confirm, AllowPrivateHost: req.AllowPrivateHost})
 		if err != nil {
 			writeJSON(w, 400, map[string]any{"error": err.Error(), "friendly": translateError(err.Error())})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"ok": true, "message": msg})
+		out := map[string]any{"ok": !res.NeedsConfirm && !res.NeedsPrivateConfirm,
+			"message": res.Message, "needs_confirm": res.NeedsConfirm,
+			"needs_private_confirm": res.NeedsPrivateConfirm, "host": res.Host,
+			"audit": res.Audit, "warnings": res.Warnings}
+		writeJSON(w, 200, out)
 	case path == "friction/wall/rate" && r.Method == "POST":
 		var req struct {
 			ID     string `json:"id"`
@@ -690,8 +848,12 @@ func (ws *webServer) frictionAPI(w http.ResponseWriter, r *http.Request, path st
 		}
 		a.mu.Lock()
 		a.ensureFriction().WallRatings[req.ID] = req.Rating
-		a.store.Save()
+		err := a.store.Save()
 		a.mu.Unlock()
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": "儲存失敗：" + err.Error()})
+			return
+		}
 		writeJSON(w, 200, map[string]any{"ok": true})
 	default:
 		writeJSON(w, 404, map[string]any{"error": "unknown friction route"})

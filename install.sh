@@ -5,13 +5,34 @@
 #       sh install.sh --no-open  只安裝，不開啟
 #       sh install.sh --autostart  安裝並設定開機自動啟動（可與 --no-open 併用）
 set -eu
-cd "$(dirname "$0")"
-chmod +x ./start.sh ./install.sh 2>/dev/null || true
 NO_OPEN=0; AUTOSTART=0
 for arg in "$@"; do
-  [ "$arg" = "--no-open" ] && NO_OPEN=1
-  [ "$arg" = "--autostart" ] && AUTOSTART=1
+  case "$arg" in
+    --no-open) NO_OPEN=1 ;;
+    --autostart) AUTOSTART=1 ;;
+    --help|-h) echo "用法：sh install.sh [--no-open] [--autostart]"; exit 0 ;;
+    *) echo "不認識的參數：$arg（用法：sh install.sh [--no-open] [--autostart]）" >&2; exit 2 ;;
+  esac
 done
+cd "$(dirname "$0")"
+chmod +x ./start.sh ./install.sh 2>/dev/null || true
+# 原始碼宣告的版本（types.go 是唯一真相）— 先解析，升級訊息才印得出目標版本
+EXPECTED=""
+if [ -f internal/core/types.go ]; then
+  EXPECTED=$(sed -n 's/.*const Version = "\([^"]*\)".*/\1/p' internal/core/types.go | head -n 1)
+fi
+# server.json 的 pid 可能是舊檔、pid 已被別的程式重用：殺之前先驗證
+# 該程序真的是 herdingcats（/proc cmdline/exe 或 ps），不是就忽略。
+pid_is_herdingcats() {
+  _pid="$1"
+  if [ -r "/proc/$_pid/cmdline" ]; then
+    if tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null | grep -qi herdingcats; then return 0; fi
+    _exe=$(readlink "/proc/$_pid/exe" 2>/dev/null || true)
+    case "$_exe" in *herdingcats*) return 0 ;; esac
+    return 1
+  fi
+  ps -p "$_pid" -o command= 2>/dev/null | grep -qi herdingcats
+}
 DEST="${HERDINGCATS_INSTALL_DIR:-$HOME/.local/bin}"
 mkdir -p "$DEST"
 echo "🐱 HerdingCats 安裝/升級中，請稍等…"
@@ -23,12 +44,16 @@ fi
 RUNNING_PID=""
 if [ -f "$HOME/.herdingcats/server.json" ]; then
   RUNNING_PID=$(sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$HOME/.herdingcats/server.json" | head -n 1)
-  if [ -n "$RUNNING_PID" ] && kill -0 "$RUNNING_PID" 2>/dev/null; then
+  if [ -n "$RUNNING_PID" ] && kill -0 "$RUNNING_PID" 2>/dev/null && pid_is_herdingcats "$RUNNING_PID"; then
     echo "偵測到正在執行的 HerdingCats（pid $RUNNING_PID），升級前先優雅停止…"
     kill "$RUNNING_PID" 2>/dev/null || true
     i=0; while kill -0 "$RUNNING_PID" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done
-    kill -9 "$RUNNING_PID" 2>/dev/null || true
+    # 強制結束前再驗證一次身分（pid 可能已被重用）
+    if kill -0 "$RUNNING_PID" 2>/dev/null && pid_is_herdingcats "$RUNNING_PID"; then
+      kill -9 "$RUNNING_PID" 2>/dev/null || true
+    fi
   else
+    if [ -n "$RUNNING_PID" ]; then echo "server.json 是舊紀錄（pid $RUNNING_PID 不是 HerdingCats 或已結束），忽略不處理。"; fi
     RUNNING_PID=""
   fi
 fi
@@ -44,11 +69,6 @@ case "$(uname -s)" in
   *) OS=linux ;;
 esac
 PREBUILT="./herdingcats-$OS-$ARCH"
-# 原始碼宣告的版本（types.go 是唯一真相）
-EXPECTED=""
-if [ -f internal/core/types.go ]; then
-  EXPECTED=$(sed -n 's/.*const Version = "\([^"]*\)".*/\1/p' internal/core/types.go | head -n 1)
-fi
 binary_version() {
   [ -x "$1" ] || return 0
   "$1" version 2>/dev/null | sed -n 's/^herdingcats \([^ ]*\) (\([^)]*\),.*/\1 \2/p'

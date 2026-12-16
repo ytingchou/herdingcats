@@ -234,7 +234,10 @@ var (
 	reAuthHeader = regexp.MustCompile(`(?im)^(\s*(?:Authorization|Proxy-Authorization|X-Api-Key|Api-Key)\s*:\s*)\S.*$`)
 	reAssign     = regexp.MustCompile("(?i)\\b(api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|id[_-]?token|password|passwd|pwd|secret|client[_-]?secret|private[_-]?key|credential|token)\\b(\\s*[:=]\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,;]+)")
 	reURLCred    = regexp.MustCompile(`(?i)\b(https?://)[^/\s:@]+:[^/\s@]+@`)
-	reURLQuery   = regexp.MustCompile(`(?i)([?&](?:api[_-]?key|access[_-]?token|auth[_-]?token|token|key|secret|password)=)[^&\s"'<>]+`)
+	reURLQuery   = regexp.MustCompile(`(?i)([?&](?:api[_-]?key|access[_-]?token|auth[_-]?token|token|key|secret|password|sig|signature|x-amz-signature|x-goog-signature|auth|credential|session|jwt)=)[^&\s"'<>]+`)
+	reAssignIntl = regexp.MustCompile(`(密碼|密鑰|金鑰|私鑰|權杖|憑證|パスワード|비밀번호)(\s*[:=：]\s*)("[^"]*"|'[^']*'|[^\s,;，；]+)`)
+	reDBConn     = regexp.MustCompile(`(?i)\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|amqp|mssql|sqlserver|oracle)://[^\s"'<>]+`)
+	reHexKey     = regexp.MustCompile(`\b(?:0x[0-9a-fA-F]{64}|[0-9a-fA-F]{64,})\b`)
 	reEmail      = regexp.MustCompile(`\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b`)
 	reHomeUnix   = regexp.MustCompile(`(/(?:home|Users)/)[^/\s:'"\[]+`)
 	reHomeWin    = regexp.MustCompile(`(?i)([A-Za-z]:\\Users\\)[^\\\s:'"\[]+`)
@@ -280,6 +283,9 @@ func (s *sanitizer) clean(field, text string) string {
 		})
 		s.add(field, "帳號密碼/金鑰設定", "key=value 形式的機密", n)
 	}
+	apply(reDBConn, "資料庫連線字串", "DB connection string（含帳密）", "${1}://"+redactedMark)
+	apply(reAssignIntl, "帳號密碼/金鑰設定", "中文/日文/韓文標籤的機密（密碼：…）", "${1}${2}"+redactedMark)
+	apply(reHexKey, "疑似機密字串", "64+ 位 hex（疑似私鑰/金鑰）", redactedMark)
 	apply(reURLCred, "網址內帳密", "URL 中的使用者名稱/密碼", "${1}"+redactedMark+"@")
 	apply(reURLQuery, "網址內金鑰", "URL 參數中的金鑰/權杖", "${1}"+redactedMark)
 	apply(reEmail, "電子郵件", "個人 email", redactedMark)
@@ -564,7 +570,7 @@ func (a *app) buildSharePackOpts(botIDs []string, groupID, author string, includ
 			Evals: sharedEvals, LastEval: lastEval,
 			ID: b.ID, Name: s.clean(b.ID+".name", b.Name),
 			Version: s.clean(b.ID+".version", b.Version), Description: s.clean(b.ID+".description", b.Description),
-			Role: s.clean(b.ID+".role", b.Role), Emoji: s.clean(b.ID+".emoji", b.Emoji),
+			Role: s.clean(b.ID+".role", b.Role), Emoji: sanitizeEmoji(s.clean(b.ID+".emoji", b.Emoji)),
 			Color: sanitizeCSSColor(b.Color, ""), Tone: s.clean(b.ID+".tone", b.Tone), Tags: s.cleanSlice(b.ID+".tags", b.Tags),
 			Model:              SharedModel{Provider: provider, Model: model, Models: models, Thinking: thinking},
 			Skills:             s.cleanSlice(b.ID+".skills", b.Skills),
@@ -860,7 +866,7 @@ func parseShareInput(a *app, content string) (*BotSharePack, []Redaction, error)
 			b.Memory = nil
 		}
 		b.Version = s.clean(b.ID+".version", b.Version)
-		b.Emoji = s.clean(b.ID+".emoji", b.Emoji)
+		b.Emoji = sanitizeEmoji(s.clean(b.ID+".emoji", b.Emoji))
 		b.Tone = s.clean(b.ID+".tone", b.Tone)
 		if b.Color != "" && !validCSSColor(b.Color) {
 			s.add(b.ID, "未匯入欄位", "color 不是合法色碼，已移除", 1)

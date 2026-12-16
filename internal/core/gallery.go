@@ -365,7 +365,6 @@ function load(force){hc.call('litellm.usage',{force:!!force}).then(function(r){
  document.getElementById('refresh').onclick=function(){load(true)};
 }).catch(fail)}
 load(false);setInterval(function(){load(false)},60000);`),
-
 	}
 }
 
@@ -435,7 +434,7 @@ func gallerySpaces() []GalleryEntry {
 			Label: t.Label, Emoji: t.Emoji, Description: t.Desc + "（Bot 空間：資料持久化，人和 Bot 都能更新）",
 			Category: "空間", Colors: []string{"#f3e5cf", "#d96c2c", "#7fb069"},
 			Sketch: []string{t.Emoji + " " + t.Label, "自己的資料表", "Bot 可更新"},
-			Space: &m, SpaceHTML: t.HTML, SpaceSeed: t.Seed})
+			Space:  &m, SpaceHTML: t.HTML, SpaceSeed: t.Seed})
 	}
 	return out
 }
@@ -452,7 +451,7 @@ func galleryCatalog() []GalleryEntry {
 			out = append(out, GalleryEntry{ID: "theme-" + preset.ID, Kind: "theme",
 				Name: preset.ID, Label: preset.Name, Emoji: preset.Emoji,
 				Description: preset.Desc + "（prompt：「" + preset.Prompt + "」）",
-				Category: "主題", Colors: paletteSwatches(t), Theme: &t})
+				Category:    "主題", Colors: paletteSwatches(t), Theme: &t})
 		}
 	}
 	return out
@@ -636,8 +635,8 @@ func (a *app) uninstallGalleryEntry(e GalleryEntry) (string, error) {
 // packFile is the herdingcats-pack JSON: one mod/layout/theme, committable
 // to a private repo and importable by URL, local path, or paste.
 type packFile struct {
-	Format   string            `json:"format"` // herdingcats-pack
-	Kind      string            `json:"kind"` // mod|layout|theme|space
+	Format    string            `json:"format"` // herdingcats-pack
+	Kind      string            `json:"kind"`   // mod|layout|theme|space
 	Name      string            `json:"name"`
 	Manifest  *ModManifest      `json:"manifest,omitempty"`
 	Files     map[string]string `json:"files,omitempty"` // mod: main.js, space: index.html
@@ -647,7 +646,37 @@ type packFile struct {
 	SpaceData *SpaceData        `json:"space_data,omitempty"` // only when exporter opted in
 }
 
+// packSecretError: export scan found likely secrets; caller may
+// re-run with explicit confirmation after showing the findings
+// (kinds/counts only, never the values).
+type packSecretError struct{ Redactions []Redaction }
+
+func (e *packSecretError) Error() string {
+	parts := []string{}
+	for _, r := range e.Redactions {
+		parts = append(parts, fmt.Sprintf("%s（%s）×%d", r.Kind, r.Detail, r.Count))
+	}
+	return "pack 匯出掃描發現疑似機密，已擋下：" + strings.Join(parts, "；") +
+		"。清理後再匯出，或確認可分享後加 --yes / confirm"
+}
+
+// scanPackForSecrets runs the share-pack secret scanner over the
+// whole pack JSON (mod JS, space HTML, layout/theme text, data).
+func scanPackForSecrets(p packFile) []Redaction {
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return nil
+	}
+	s := newSanitizer(nil)
+	s.clean("pack", string(raw))
+	return s.list()
+}
+
 func (a *app) exportPack(kind, name string) (packFile, error) {
+	return a.exportPackOpts(kind, name, false)
+}
+
+func (a *app) exportPackOpts(kind, name string, confirm bool) (packFile, error) {
 	// Name becomes a filesystem path (mod/layout) or lookup key: it must
 	// be a plain identifier, never a traversal payload. Theme names are
 	// display names, so they only need to be non-empty/plain text.
@@ -656,7 +685,7 @@ func (a *app) exportPack(kind, name string) (packFile, error) {
 		if !layoutNameRe.MatchString(name) {
 			return packFile{}, fmt.Errorf("名稱 %q 不合法", name)
 		}
-		return a.exportSpacePack(name, false)
+		return a.exportSpacePackOpts(name, false, confirm)
 	case "mod", "layout":
 		if !layoutNameRe.MatchString(name) {
 			return packFile{}, fmt.Errorf("名稱 %q 不合法：只能小寫英數開頭，含 - _，最長 41 字", name)
@@ -677,8 +706,12 @@ func (a *app) exportPack(kind, name string) (packFile, error) {
 		if len(problems) > 0 {
 			return packFile{}, fmt.Errorf("mod %s 有問題，修好再匯出：%s", name, strings.Join(problems, "；"))
 		}
-		return packFile{Format: "herdingcats-pack", Kind: "mod", Name: name,
-			Manifest: &m, Files: map[string]string{"main.js": js}}, nil
+		p := packFile{Format: "herdingcats-pack", Kind: "mod", Name: name,
+			Manifest: &m, Files: map[string]string{"main.js": js}}
+		if findings := scanPackForSecrets(p); len(findings) > 0 && !confirm {
+			return packFile{}, &packSecretError{findings}
+		}
+		return p, nil
 	case "layout":
 		layoutPath, cerr := containedJoin(layoutsDir(a.store.Home), name+".json")
 		if cerr != nil {
@@ -692,16 +725,28 @@ func (a *app) exportPack(kind, name string) (packFile, error) {
 		if len(problems) > 0 {
 			return packFile{}, fmt.Errorf("版面 %s 有問題：%s", name, strings.Join(problems, "；"))
 		}
-		return packFile{Format: "herdingcats-pack", Kind: "layout", Name: name, Layout: &l}, nil
+		p := packFile{Format: "herdingcats-pack", Kind: "layout", Name: name, Layout: &l}
+		if findings := scanPackForSecrets(p); len(findings) > 0 && !confirm {
+			return packFile{}, &packSecretError{findings}
+		}
+		return p, nil
 	case "theme":
 		for _, t := range a.store.State.SavedThemes {
 			if t.Name == name {
-				return packFile{Format: "herdingcats-pack", Kind: "theme", Name: name, Theme: t}, nil
+				p := packFile{Format: "herdingcats-pack", Kind: "theme", Name: name, Theme: t}
+				if findings := scanPackForSecrets(p); len(findings) > 0 && !confirm {
+					return packFile{}, &packSecretError{findings}
+				}
+				return p, nil
 			}
 		}
 		if a.currentTheme().Name == name {
 			t := a.currentTheme()
-			return packFile{Format: "herdingcats-pack", Kind: "theme", Name: name, Theme: &t}, nil
+			p := packFile{Format: "herdingcats-pack", Kind: "theme", Name: name, Theme: &t}
+			if findings := scanPackForSecrets(p); len(findings) > 0 && !confirm {
+				return packFile{}, &packSecretError{findings}
+			}
+			return p, nil
 		}
 		return packFile{}, fmt.Errorf("找不到主題 %s（先存主題再匯出）", name)
 	}
@@ -782,7 +827,9 @@ func (a *app) installPack(p packFile, source string) (string, []string) {
 			a.store.State.GalleryInstalled = map[string]string{}
 		}
 		a.store.State.GalleryInstalled["layout:"+l.Name] = source
-		a.store.Save()
+		if err := a.store.Save(); err != nil {
+			return "", []string{"儲存失敗：" + err.Error()}
+		}
 		if _, problems := a.switchLayoutLocked(l.Name); problems != nil {
 			return "", problems
 		}
@@ -816,7 +863,9 @@ func (a *app) installPack(p packFile, source string) (string, []string) {
 			a.store.State.GalleryInstalled = map[string]string{}
 		}
 		a.store.State.GalleryInstalled["space:"+installed.ID] = source
-		a.store.Save()
+		if err := a.store.Save(); err != nil {
+			return "", []string{"儲存失敗：" + err.Error()}
+		}
 		return "🪟 已安裝空間「" + installed.Label + "」[" + installed.ID + "]（來源：" + source + "）", nil
 	}
 	return "", []string{"kind 只能 mod/layout/theme/space"}
@@ -985,6 +1034,32 @@ func parsePackZip(raw []byte) (packFile, error) {
 	return packFile{}, fmt.Errorf("zip 裡要有 pack.json，或 mod.json+main.js")
 }
 
+// packAudit is the consent-screen payload shared by gallery/import
+// and wall import: kind/name/source, warnings, declared permissions.
+func packAudit(p packFile, srcKind string, warnings []string) map[string]any {
+	audit := map[string]any{"kind": p.Kind, "name": p.Name, "source": srcKind,
+		"warnings": warnings}
+	if p.Manifest != nil {
+		audit["permissions"] = p.Manifest.Permissions
+		labels := []map[string]any{}
+		for _, perm := range p.Manifest.Permissions {
+			labels = append(labels, map[string]any{"id": perm, "label": modPermissions[perm]})
+		}
+		audit["permission_labels"] = labels
+		audit["label"] = p.Manifest.Label
+	}
+	if p.Space != nil {
+		audit["permissions"] = p.Space.Permissions
+		labels := []map[string]any{}
+		for _, perm := range p.Space.Permissions {
+			labels = append(labels, map[string]any{"id": perm, "label": spacePermissions[perm]})
+		}
+		audit["permission_labels"] = labels
+		audit["label"] = p.Space.Label
+	}
+	return audit
+}
+
 // importPack is the CLI path: audit first, confirm when risky.
 func (a *app) importPack(source string, yes bool, wantKind string) error {
 	return a.importPackOpts(source, yes, wantKind, nil)
@@ -1110,17 +1185,7 @@ func (ws *webServer) galleryAPI(w http.ResponseWriter, r *http.Request, path str
 				"problems": problems, "warnings": warnings})
 			return
 		}
-		audit := map[string]any{"kind": p.Kind, "name": p.Name, "source": srcKind,
-			"warnings": warnings}
-		if p.Manifest != nil {
-			audit["permissions"] = p.Manifest.Permissions
-			labels := []map[string]any{}
-			for _, perm := range p.Manifest.Permissions {
-				labels = append(labels, map[string]any{"id": perm, "label": modPermissions[perm]})
-			}
-			audit["permission_labels"] = labels
-			audit["label"] = p.Manifest.Label
-		}
+		audit := packAudit(p, srcKind, warnings)
 		if len(warnings) > 0 && !body.Confirm {
 			writeJSON(w, 200, map[string]any{"needs_confirm": true, "audit": audit,
 				"message": "⚠️ 審查有提醒，確認來源可信後再按一次安裝"})
@@ -1137,14 +1202,20 @@ func (ws *webServer) galleryAPI(w http.ResponseWriter, r *http.Request, path str
 			"mods": a.modList(), "theme": a.currentTheme(), "layout": a.layoutPayload()})
 	case path == "gallery/export" && r.Method == "POST":
 		var body struct {
-			Kind string `json:"kind"`
-			Name string `json:"name"`
+			Kind    string `json:"kind"`
+			Name    string `json:"name"`
+			Confirm bool   `json:"confirm"`
 		}
 		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		p, err := a.exportPack(body.Kind, body.Name)
+		p, err := a.exportPackOpts(body.Kind, body.Name, body.Confirm)
 		if err != nil {
+			if se, ok := err.(*packSecretError); ok {
+				writeJSON(w, 200, map[string]any{"needs_confirm": true,
+					"redactions": se.Redactions, "message": "⚠️ " + err.Error()})
+				return
+			}
 			writeJSON(w, 400, map[string]any{"error": err.Error()})
 			return
 		}
@@ -1220,7 +1291,7 @@ func (a *app) cmdGallery(args []string) error {
 		if len(pos) < 3 {
 			return usageErr("gallery export <mod|layout|theme|space> <name>")
 		}
-		p, err := a.exportPack(pos[1], pos[2])
+		p, err := a.exportPackOpts(pos[1], pos[2], flags["yes"] == "true")
 		if err != nil {
 			return err
 		}

@@ -223,8 +223,19 @@ func (a *app) buildHome() *HomeData {
 	}
 	sort.SliceStable(h.Waiting, func(i, j int) bool { return h.Waiting[i].UpdatedAt.After(h.Waiting[j].UpdatedAt) })
 
-	// 🗓️ 已規劃： schedules + triggers + patrols (enabled first, by next run).
+	// 🗓️ 已規劃： schedules + triggers + patrols (enabled first, by
+	// next run). Legacy schedules/patrols already migrated to a
+	// trigger (sched-<id>/patrol-<id>) are skipped — migration
+	// disables the legacy copy, and listing both double-counts one
+	// automation. Unmigrated legacy entries still show.
+	migrated := map[string]bool{}
+	for _, tr := range a.store.State.Triggers {
+		migrated[tr.ID] = true
+	}
 	for _, s := range a.store.State.Schedules {
+		if migrated["sched-"+s.ID] {
+			continue
+		}
 		h.Planned = append(h.Planned, card(HomeCard{
 			Kind: "schedule", ID: s.ID, Title: s.Name, Body: truncateRunes(s.Prompt, 80),
 			BotID: s.BotID, Status: s.Cron, Enabled: s.Enabled,
@@ -242,6 +253,9 @@ func (a *app) buildHome() *HomeData {
 		}))
 	}
 	for _, p := range a.store.State.Patrols {
+		if migrated["patrol-"+p.ID] {
+			continue
+		}
 		h.Planned = append(h.Planned, card(HomeCard{
 			Kind: "patrol", ID: p.ID, Title: p.Name, Body: "巡邏：" + p.Check,
 			BotID: p.BotID, Status: p.Check, Enabled: p.Enabled,

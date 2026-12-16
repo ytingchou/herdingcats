@@ -89,7 +89,7 @@ func (a *app) draftGoalSubtasks(outcome, botID, groupID string) []GoalSubtask {
 	return out
 }
 
-func (a *app) createGoal(outcome, botID, groupID, projectID string, budgetTokens int64, timeLimitMin int, criteriaText, evidenceCmd string) *Goal {
+func (a *app) createGoal(outcome, botID, groupID, projectID string, budgetTokens int64, timeLimitMin int, criteriaText, evidenceCmd string) (*Goal, error) {
 	now := time.Now()
 	g := &Goal{
 		ID: a.store.NextID("goal"), Title: truncateRunes(outcome, 60),
@@ -125,8 +125,10 @@ func (a *app) createGoal(outcome, botID, groupID, projectID string, budgetTokens
 	g.Subtasks = a.draftGoalSubtasks(outcome, botID, groupID)
 	a.store.State.Goals = append(a.store.State.Goals, g)
 	a.store.Audit("goal.create", g.ID+" "+outcome)
-	a.store.Save()
-	return g
+	if err := a.store.Save(); err != nil {
+		return nil, fmt.Errorf("目標已建立但儲存失敗: %w", err)
+	}
+	return g, nil
 }
 
 func (a *app) findGoal(id string) *Goal {
@@ -454,7 +456,10 @@ func (a *app) cmdGoal(args []string) error {
 				projectID = p.ID
 			}
 		}
-		g := a.createGoal(strings.Join(pos[1:], " "), flags["bot"], flags["group"], projectID, budget, tlimit, flags["criteria"], flags["evidence-cmd"])
+		g, err := a.createGoal(strings.Join(pos[1:], " "), flags["bot"], flags["group"], projectID, budget, tlimit, flags["criteria"], flags["evidence-cmd"])
+		if err != nil {
+			return err
+		}
 		if a.json && flags["run"] != "true" {
 			a.printJSON(g)
 			return nil

@@ -869,7 +869,6 @@ func (a *app) cmdWatch(args []string) error {
 		}
 	}
 	a.mu.Unlock()
-	defer a.shutdownBackground() // wait for jobs spawned by triggers
 	sig, stopSig := interruptChan()
 	defer stopSig()
 	a.printf("👀 觸發器監看中（%d 個啟用，每 %s 檢查一次，Ctrl+C 停止）", enabled, interval)
@@ -886,12 +885,12 @@ func (a *app) cmdWatch(args []string) error {
 			a.printf("⚡ [%s] %s — %s %s", r.Status, name, r.Reason, r.Detail)
 		}
 		if flags["once"] == "true" {
-			return nil
+			return a.shutdownAndSave()
 		}
 		select {
 		case <-sig:
 			a.printf("收到停止訊號，等待進行中的工作結束…")
-			return nil
+			return a.shutdownAndSave()
 		case <-time.After(interval):
 		}
 	}

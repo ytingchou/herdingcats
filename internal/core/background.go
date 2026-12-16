@@ -11,6 +11,7 @@ package core
 // "TempDir RemoveAll cleanup: directory not empty".
 
 import (
+	"fmt"
 	"os"
 	"os/signal"
 	"sync"
@@ -87,6 +88,18 @@ func (a *app) bgStopChan() <-chan struct{} {
 		}
 	}
 	return a.bg.stopCh
+}
+
+// shutdownAndSave stops background work, then does a final Save so
+// no in-memory change is lost on shutdown.
+func (a *app) shutdownAndSave() error {
+	a.shutdownBackground()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if err := a.store.Save(); err != nil {
+		return fmt.Errorf("關閉時最後儲存失敗: %w", err)
+	}
+	return nil
 }
 
 // shutdownBackground stops new background work, signals loops to exit,

@@ -60,7 +60,7 @@ var boolFlags = map[string]bool{
 	"code": true, "all-custom": true, "create": true, "update": true, "stream": true, "no-stream": true,
 	"no-worktree": true, "no-project": true, "enable": true, "current": true, "pin": true, "include-memory": true,
 	"suffix": true, "automation": true, "plan": true, "async": true, "confirm-budget": true, "temporary": true, "run": true,
-	"chief": true, "no-chief": true, "verify": true, "no-secret": true, "no-unauthorized-write": true, "csv": true, "apply-routing": true,
+	"chief": true, "no-chief": true, "verify": true, "no-secret": true, "no-unauthorized-write": true, "csv": true, "apply-routing": true, "allow-chat": true, "with-data": true,
 }
 
 func parseArgs(args []string) (pos []string, flags map[string]string) {
@@ -116,7 +116,7 @@ Bots:
   quick ["一句話"]                              ⚡ 快速派工（全域熱鍵/桌面快速鍵指向這個指令）
   hotkey [show|set ctrl+shift+h|off]         ⌨️ 全域熱鍵設定（Windows 自動註冊；Linux/macOS 照說明綁）
   weekly                                      🏆 Bot 成長週報（學會什麼/用了幾次/估省時間）
-  wall [list|add|import <id>|rate <id> 1-5]   🧱 私有分享牆（同事 Bot/技能/空間，評分只存本機）
+  wall [list|add|import <id> [--yes] [--allow-private-host <host>]|rate <id> 1-5]   🧱 私有分享牆（同事 Bot/技能/空間，評分只存本機）
   tray                                        🐱 小工具狀態（需要你件數/快速派工視窗）
   autostart on|off|status                     開機自動啟動 HerdingCats
   look | briefing                             今日建議（主動巡視，只看不動）
@@ -135,7 +135,7 @@ Bots:
   space list|create "幫我做一個 sprint 看板" [--bot <id>]|template <id>|show <id>  Bot 空間（互動小 app）
   space data <id>|update-data <id> --table t --rows-json '[...]'|export <id> [--with-data]|restore <id> <v>|delete <id>|from-artifact <id>
   gallery import <資料夾|.zip|.json|私有GitLab/Azure網址> [--yes] [--allow-private-host <host>]  審查後安裝 pack（私有主機需 --yes 確認＋allowlist）
-  gallery export <mod|layout|theme|space> <name>  匯出 pack JSON（commit 到私有 Git 分享）
+  gallery export <mod|layout|theme|space> <name> [--yes]  匯出 pack JSON（疑似機密先擋，--yes 確認）（commit 到私有 Git 分享）
   mod list|check [name]|enable|disable|remove <name>  沙箱 mod 面板（權限橋，不能連網/讀檔）
   mod install <資料夾|.zip|.json|私有網址> [--yes] [--allow-private-host <host>]
   mcp list|add <name> --command <cmd>|--url <url>|remove|enable|disable <name>
@@ -228,8 +228,37 @@ func commandLockClass(args []string) (readOnly, longRunning bool) {
 	return false, false
 }
 
+// isHelpArg reports a help request in subcommand position:
+// `<cmd> --help|-h|help`, plus `<group> <sub> --help|-h` for
+// container commands. Intercepted before lock/store/dispatch so
+// e.g. `open --help` never starts a server.
+func isHelpArg(args []string) bool {
+	if len(args) < 2 {
+		return false
+	}
+	if args[1] == "--help" || args[1] == "-h" || args[1] == "help" {
+		return true
+	}
+	if len(args) >= 3 && (args[2] == "--help" || args[2] == "-h") {
+		switch args[0] {
+		case "bot", "group", "team", "meeting", "task", "inbox", "trust",
+			"patrol", "preset", "onboarding", "gallery", "space", "mod",
+			"mcp", "goal", "artifact", "skill", "context", "project",
+			"trigger", "schedule", "memory", "report", "herdr", "pi",
+			"config", "wall", "cost", "worker", "worktree", "message",
+			"automation", "offwork", "hotkey", "autostart":
+			return true
+		}
+	}
+	return false
+}
+
 func Main(args []string, in io.Reader, out, errw io.Writer) int {
 	if len(args) > 0 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h") {
+		fmt.Fprint(out, usageText)
+		return 0
+	}
+	if isHelpArg(args) {
 		fmt.Fprint(out, usageText)
 		return 0
 	}

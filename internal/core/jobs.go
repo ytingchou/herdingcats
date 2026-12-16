@@ -825,7 +825,12 @@ func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string
 			}
 		}
 		if len(req.Attachments) > 0 {
-			text += attachmentNote(req.Attachments)
+			atts, verr := validateAttachments(a.store.Home, req.Attachments)
+			if verr != nil {
+				writeJSON(w, 400, map[string]any{"error": verr.Error()})
+				return
+			}
+			text += attachmentNote(atts)
 		}
 		kind := "ask"
 		if req.Group != "" {
