@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.14.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.15.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -33,6 +33,7 @@
 
 ![HerdingCats Web 主頁（深色，示範資料）](docs/screenshots/home-dark.svg)
 
+- **晨報/下班交接（v0.15）**：每天第一次打開自動顯示晨報（昨日/夜間成果、需要你、排程結果、今日建議一頁看完）；下班一鍵交接夜間佇列，Bot 繼續跑（電腦需開著，睡眠/關機停佇列下次續跑）；小工具視窗快速派工、開機自動啟動。詳見 [docs/daily-habit.zh-TW.md](docs/daily-habit.zh-TW.md)
 - **需要你**：所有要你核准/回答的事集中分診，鍵盤 j/k 選、a 核准、r 拒絕
 - **對話**：串流回覆、白話工具進度、附件拖放、注音組字不誤送
 - **Bot 自主會議** — 給一個議題，Bot 自己開會：主席議程 → 提案 → 批判 → 修訂 → 投票 → 決策，會議室即時觀看（發言高亮、提案卡、票數），辦公室場景圍會議桌；隨時插話/停止/否決，低風險行動自動建任務執行、高風險（刪除/花費/對外）先進「需要你」核准，會議紀錄存成果庫（版本化）。Bot 也能提議開會進你的收件匣等核准，詳見 [docs/meetings.zh-TW.md](docs/meetings.zh-TW.md)

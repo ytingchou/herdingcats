@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.15.0 — daily habit: morning briefing, off-work handoff, widget
+
+- Morning briefing page/card: yesterday + night results, needs-you,
+  trigger/schedule results, today suggestions, running; auto-shows on
+  first open of the day; CLI `morning`
+- Off-work handoff: one-click 我下班了, night queue dispatched as async
+  jobs while web/supervisor runs, reconciled into next morning;
+  honest sleep/shutdown partial (queue resumes on next start);
+  CLI `offwork add|start|status|end`
+- Tray fallback widget (/widget): needs-you count + quick dispatch;
+  autostart on/off/status (Windows Startup / XDG / LaunchAgent),
+  install --autostart / -Autostart
+
 ## v0.14.0 — hardening, auto-healing, auto-upgrade
 
 - Panic recovery (HTTP + background), crash-reports.log bounded/redacted

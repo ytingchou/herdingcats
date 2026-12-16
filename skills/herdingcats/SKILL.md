@@ -428,3 +428,9 @@ Web UI uses an Apple-grade design system: 8pt spacing, neutral color ramp, hairl
 - Auto-upgrade on double-click: rebuild, verify, keep .prev, rollback on failure; docs/updating.zh-TW.md
 - GET /api/version (uptime/goroutines/memory/crashes), GET /api/debug/pprof/ (token, loopback)
 - Bounded state compaction, audit/crash log rotation, job runtime eviction
+
+## v0.15 daily habit
+
+- Morning briefing: Web 🌅 晨報 (auto-shows first open of day), CLI `herdingcats morning [--json]`, API `GET /api/daily/morning` + `POST /api/daily/morning/seen`. Aggregates yesterday/night results, needs-you, trigger runs, suggestions, running.
+- Off-work handoff: Web 🌙 下班交接, CLI `offwork add "<task>" [--bot X]|start|status|end`, API `daily/offwork*`, `daily/night`. Night queue dispatches as async jobs only while web/supervisor runs and machine is awake; sleep/shutdown leaves tasks queued, resumed next start — never claim overnight completion if machine slept.
+- Tray fallback widget: `/widget?token=...` needs-you count + quick dispatch (`POST /api/daily/dispatch`, `GET /api/daily/tray`); no native tray (stdlib). Autostart: `herdingcats autostart on|off|status`, install `--autostart`/`-Autostart`.
