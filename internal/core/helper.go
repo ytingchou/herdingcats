@@ -59,6 +59,8 @@ var helperFAQ = []faqEntry{
 		"好用的快捷鍵喵：\n• ⌘K / Ctrl+K：命令面板，搜尋 Bot、專案、技能、任務\n• ?：快捷鍵說明\n• Esc：關閉面板\n• g 再按 h/c/i/t：跳首頁/對話/需要你/團隊\n• 需要你頁面：j/k 上下選、a 核准、r 拒絕\n• Enter 送出（注音選字時不會誤送）、Shift+Enter 換行"},
 	{[]string{"建立技能", "存成技能", "技能工坊", "錄製技能", "萃取技能", "教技能", "skill"},
 		"建立技能有三種方式喵，技能藏在連續對話裡，不用只靠一句回覆：\n1. 🎓 技能工坊（左側邊欄）：載入對話時間軸，勾選多輪對話（Shift+點選連續選一段），按「萃取成技能草稿」，檢查步驟/陷阱/範例，試跑滿意再存\n2. ⏺️ 錄製技能：聊天時按「開始錄製技能」，自然地跟 Bot 做完一件事（糾正會自動變成陷阱提醒），按停止就整理成草稿\n3. 💡 系統發現你重複問同類問題 3 次以上，會在首頁建議一鍵存成技能\n用技能：在對話打 /skill 技能名稱 輸入，或點技能 chips；也可以分享給同事喵。"},
+	{[]string{"acp", "transport", "herdr2", "h2", "bridge"},
+		"不用裝 Herdr2 喵 🔌 預設 transport 是 HerdingCats 自己的 ACP bridge 包 Pi RPC：權限請求走 ACP 政策/需要你，唯讀自動放行。原版 Herdr TUI 只是可選的 pane 宿主。設定頁看得到目前 transport 和原因；指令 herdingcats setup transport 可查看/切換 preset。"},
 	{[]string{"核准", "approve", "需要你", "收件匣", "inbox"},
 		"「需要你」是所有要你決定的事的收件匣喵：核准、拒絕或打字回答都可以。\n點核准會立刻反應，Bot 在背景繼續執行，不用等它跑完。\n鍵盤更快：j/k 選一件、a 核准、r 拒絕。\n為什麼要核准？因為這隻 Bot 的信任等級是 supervised，重要動作先問你；信任它之後可以在 Bot 設定調高信任等級喵。"},
 	{[]string{"版面檔案", "layout", "切換版面", "layouts", "office-first", "chat-focus", "retro98", "抽屜版面"},

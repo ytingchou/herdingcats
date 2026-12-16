@@ -675,7 +675,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			"pi_configured_path": st.ConfiguredPath, "pi_env_path": st.EnvPath,
 			"pi_searched_paths": st.SearchedPaths,
 			"demo":              st.Demo, "demo_reason_code": st.ReasonCode, "demo_reason": st.Reason,
-			"source": a.aiSource(), "ai_configured": a.aiConfigured(),
+			"source": a.aiSource(), "ai_configured": a.aiConfigured(), "transport": a.transport(),
 			"existing": det}
 		if a.store.State.ExistingPi != nil {
 			out["existing_selection"] = deepCopy(a.store.State.ExistingPi)
@@ -694,6 +694,7 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			UsePiDefault  bool   `json:"use_pi_default"`
 			Path          string `json:"path"`
 			Clear         bool   `json:"clear"`
+			Preset        string `json:"preset"`
 		}
 		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
 		action := strings.TrimPrefix(path, "setup/")
@@ -716,6 +717,14 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			key = a.resolveSetupKey(body.Key, targetURL)
 		}
 		switch action {
+		case "acp-preset":
+			if !validACPPreset(body.Preset) {
+				writeJSON(w, 400, map[string]any{"ok": false, "error": "preset 必須是 pi/claude/codex/opencode"})
+				return
+			}
+			a.store.State.ACPPreset = body.Preset
+			a.store.Save()
+			writeJSON(w, 200, map[string]any{"ok": true, "transport": a.transport()})
 		case "pi-path":
 			target := body.Path
 			if body.Clear {

@@ -475,6 +475,7 @@
 <button class="green" onclick="savePiPath('setupPiPath','setupPiResult')">💾 儲存 Pi 路徑</button>
 </div>
 <div id="setupPiResult" class="hint" style="margin-top:6px"></div></div>
+<div class="item" id="transportCard"><b>🔌 Agent transport</b><div id="transportInfo" class="hint">偵測中…</div><div class="row" style="margin-top:10px"><label>ACP preset（內建 bridge 目前包 Pi）</label><select id="acpPreset" onchange="saveACPPreset()" style="font-size:16px;padding:10px;border-radius:12px"><option value="pi">pi</option><option value="claude">claude</option><option value="codex">codex</option><option value="opencode">opencode</option></select></div></div>
 <div class="item"><b>🤖 Bot 開關</b><div class="hint">預設只啟用通用助理、週報 Bot、貓咪小幫手。其他 Bot 保留但隱藏，需要時在這裡重新啟用。</div><div id="botToggles">載入中…</div></div>
 <div id="setupSummary" class="item">載入中…</div>
 <div class="wiz"><div class="step" id="existingCard">

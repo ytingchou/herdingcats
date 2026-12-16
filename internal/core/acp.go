@@ -134,9 +134,9 @@ func (c *acpClient) send(m acpMsg) error {
 	return err
 }
 
-// runACPOnce runs one prompt turn over ACP. Returns collected agent text.
+// runACPOnce runs one prompt turn over an external ACP command.
 func (a *app) runACPOnce(ctx context.Context, botID, cwd, prompt string) (string, error) {
-	name, args, ok := acpCommand()
+	name, args, ok := acpCommandFor(a.transport())
 	if !ok {
 		return "", fmt.Errorf("ACP not configured (HERDINGCATS_ACP_CMD unset); using Pi RPC")
 	}
@@ -153,7 +153,13 @@ func (a *app) runACPOnce(ctx context.Context, botID, cwd, prompt string) (string
 		return "", err
 	}
 	defer func() { stdin.Close(); cmd.Wait() }()
-	c := &acpClient{cmd: cmd, stdin: stdin, app: a, botID: botID}
+	return a.runACPConn(ctx, botID, cwd, prompt, stdin, stdout, nil)
+}
+
+// runACPConn is the ACP client over any stdio-like connection
+// (external command or the built-in bridge loopback).
+func (a *app) runACPConn(ctx context.Context, botID, cwd, prompt string, stdin io.WriteCloser, stdout io.Reader, sink func(StreamEvent)) (string, error) {
+	c := &acpClient{stdin: stdin, app: a, botID: botID}
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 
@@ -226,13 +232,28 @@ func (a *app) runACPOnce(ctx context.Context, botID, cwd, prompt string) (string
 		}
 		if json.Unmarshal(raw, &u) == nil && u.Update.SessionUpdate == "agent_message_chunk" {
 			text.WriteString(u.Update.Content.Text)
+			if sink != nil && u.Update.Content.Text != "" {
+				sink(StreamEvent{Type: "text", Text: u.Update.Content.Text})
+			}
 		}
 	}
-	if _, err := call("session/prompt", map[string]any{
+	res, err = call("session/prompt", map[string]any{
 		"sessionId": sess.SessionID,
 		"prompt":    []map[string]any{{"type": "text", "text": prompt}},
-	}); err != nil {
+	})
+	if err != nil {
 		return text.String(), err
+	}
+	var stop struct {
+		StopReason string `json:"stopReason"`
+		Error      string `json:"error"`
+	}
+	json.Unmarshal(res, &stop)
+	if stop.StopReason == "error" {
+		if stop.Error == "" {
+			stop.Error = "ACP agent error"
+		}
+		return text.String(), fmt.Errorf("%s", stop.Error)
 	}
 	if c.PendingHuman {
 		return text.String(), fmt.Errorf("ACP permission needs human decision (see needs-you); agent was told reject for now")

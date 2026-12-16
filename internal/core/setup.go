@@ -527,6 +527,29 @@ func (a *app) cmdSetup(args []string) error {
 		sub = pos[0]
 	}
 	switch sub {
+	case "transport":
+		// setup transport [preset] — show detected transport or set preset.
+		if len(pos) >= 2 {
+			if !validACPPreset(pos[1]) {
+				return fmt.Errorf("preset 必須是 pi/claude/codex/opencode")
+			}
+			a.store.State.ACPPreset = pos[1]
+			if err := a.store.Save(); err != nil {
+				return err
+			}
+		}
+		info := a.transport()
+		if a.json {
+			a.printJSON(info)
+			return nil
+		}
+		a.printf("Transport：%s（%s）preset=%s", info.Label, info.Kind, info.Preset)
+		if info.Binary != "" {
+			a.printf("執行檔：%s", info.Binary)
+		}
+		a.printf("%s", info.Reason)
+		a.printf("切換 preset：herdingcats setup transport pi|claude|codex|opencode")
+		return nil
 	case "pi-path":
 		// setup pi-path [path|clear] — explicit Pi location when PATH
 		// lookup fails (npm/scoop/choco installs, GUI PATH capture).

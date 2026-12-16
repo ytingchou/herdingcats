@@ -877,7 +877,8 @@ document.getElementById('setupInsecure').addEventListener('change',function(e){
 function pickThinking(btn){setupThinking=btn.getAttribute('data-th');
  Array.prototype.forEach.call(document.getElementById('thinkingChips').children,function(b){b.style.borderColor=''});
  btn.style.borderColor='#e8762d'}
-function loadSetup(){api('setup').then(function(s){setupConfigured=s.configured;renderDemoBanner(s);
+function saveACPPreset(){api('setup/acp-preset',{method:'POST',body:JSON.stringify({preset:document.getElementById('acpPreset').value})}).then(function(){loadSetup()})}
+function loadSetup(){api('setup').then(function(s){setupConfigured=s.configured;renderDemoBanner(s);var tr=s.transport||{};var ti=document.getElementById('transportInfo');if(ti){ti.innerHTML='目前：<b>'+esc(tr.label||tr.kind||'')+'</b>'+(tr.binary?'（'+esc(tr.binary)+'）':'')+'<br>'+esc(tr.reason||'')}var ps=document.getElementById('acpPreset');if(ps&&tr.preset)ps.value=tr.preset;
  var el=document.getElementById('setupSummary');
  var ex=s.existing||{};
  existingModels=ex.models||[];

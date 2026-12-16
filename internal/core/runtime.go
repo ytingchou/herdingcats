@@ -322,6 +322,10 @@ type PiOptions struct {
 	// same RPC session telling it to actually execute, up to
 	// MaxFollowUps times. Still plan-only after that = honest failure,
 	// never a fake Completed.
+	// ExtensionUI, when set, answers Pi extension_ui_request events
+	// (ACP bridge maps them to session/request_permission). Return the
+	// extension_ui_response fields (without type/id) or nil to cancel.
+	ExtensionUI   func(ev map[string]any) map[string]any
 	FollowThrough bool
 	MaxFollowUps  int // default 2 when FollowThrough
 }
@@ -475,7 +479,15 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 		switch ev["type"] {
 		case "extension_ui_request":
 			if id, ok := ev["id"].(string); ok {
-				send(map[string]any{"type": "extension_ui_response", "id": id, "cancelled": true})
+				resp := map[string]any{"type": "extension_ui_response", "id": id, "cancelled": true}
+				if opts.ExtensionUI != nil {
+					if r := opts.ExtensionUI(ev); r != nil {
+						resp = r
+						resp["type"] = "extension_ui_response"
+						resp["id"] = id
+					}
+				}
+				send(resp)
 			}
 		case "agent_end", "turn_end", "message_end":
 			// Final-message text may arrive here instead of (or in

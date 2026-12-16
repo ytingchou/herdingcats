@@ -3,6 +3,7 @@ package core
 import (
 	"archive/zip"
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -97,6 +98,8 @@ Getting started:
   setup                    AI 連線精靈：沿用現有 Pi 設定，或設定公司 LiteLLM
   setup --use-existing-pi [--provider X --model Y] | setup show | setup remove --yes
   setup pi-path [<path>|clear]     指定 Pi 路徑（不在 PATH 時；或設 HERDINGCATS_PI_PATH）
+  setup transport [preset]         顯示偵測到的 transport（內建 ACP bridge/Pi RPC）或切換 preset
+  acp-serve [--bot <id>]           以 ACP server 身分包 Pi RPC（stdio，供外部 ACP client）
   doctor                   Check Git, Herdr, Pi capabilities (never fakes success)
   version                  Print version
   home                     首頁四區：需要你決定/進行中/等待中/已規劃（--json 亦可）
@@ -394,6 +397,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdDoctor(args)
 	case "setup":
 		return a.cmdSetup(args)
+	case "acp-serve":
+		return a.cmdACPServe(args)
 	case "status":
 		return a.cmdStatus()
 	case "bot":
@@ -577,6 +582,25 @@ func (a *app) runRuntimeModel(bot *Bot, objective, workDir string, forceDemo boo
 
 func (a *app) runRuntimeStream(bot *Bot, objective, workDir string, forceDemo bool, model string, sink func(StreamEvent), ctrl *jobControl) (result string, usage *Usage, mode string, runErr error) {
 	status := a.piStatus(nil)
+	if !forceDemo {
+		if info := a.transport(); info.Kind != "pi-rpc" {
+			prompt := BotInstructions(bot) + "\n\n" + executionContract + "\n\n## Task\n\n" + objective
+			ctx := context.Background()
+			var text string
+			var err error
+			if info.Kind == "builtin-acp-bridge" {
+				provider, piModel := a.piProviderModel(model)
+				text, err = a.runBuiltinACP(ctx, bot.ID, workDir, prompt, provider, piModel, status.Path, taskObjectiveOnly(objective), sink, ctrl)
+			} else {
+				text, err = a.runACPOnce(ctx, bot.ID, workDir, prompt)
+			}
+			if sink != nil && text != "" && info.Kind != "builtin-acp-bridge" {
+				sink(StreamEvent{Type: "delta", Text: text})
+			}
+			a.recordPiRPCResult(err)
+			return text, &Usage{Source: "unavailable"}, info.Kind, err
+		}
+	}
 	usePi := status.Installed && !status.Demo && !forceDemo
 	if usePi {
 		provider, piModel := a.piProviderModel(model)

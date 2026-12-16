@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.21.0"
+const Version = "0.22.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -244,6 +244,7 @@ type State struct {
 	AISource               string                       `json:"ai_source,omitempty"`         // existing-pi|litellm
 	ExistingPi             *ExistingPiSelection         `json:"existing_pi,omitempty"`       // selection only, no credentials
 	PiDetection            *PiDetection                 `json:"pi_detection,omitempty"`      // credential-free cache
+	ACPPreset              string                       `json:"acp_preset,omitempty"`        // pi|claude|codex|opencode (Herdr2 ACP preset)
 	PiPath                 string                       `json:"pi_path,omitempty"`           // explicit pi binary/dir (setup pi-path); env HERDINGCATS_PI_PATH wins
 	LastPiRPCError         string                       `json:"last_pi_rpc_error,omitempty"` // last real Pi failure for banner; cleared on success
 	LastPiRPCErrorAt       time.Time                    `json:"last_pi_rpc_error_at,omitempty"`
