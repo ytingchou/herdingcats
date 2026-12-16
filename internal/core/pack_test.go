@@ -286,7 +286,7 @@ func TestPackWebAPI(t *testing.T) {
 		t.Fatalf("eval list code=%d body=%s", rec.Code, rec.Body)
 	}
 	// page contains new tabs
-	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
+	rec = webReq(h, "GET", "/?ui=old&token="+testWebToken, "", "")
 	for _, want := range []string{"成果庫", "成本中心", "交給統籌分派", "在本機驗證"} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("page missing %q", want)

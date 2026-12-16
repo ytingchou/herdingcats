@@ -43,7 +43,7 @@ func TestWebWelcomeAndPreset(t *testing.T) {
 		t.Fatal("welcome still shows after dismiss")
 	}
 	// page contains welcome card + IME guard
-	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
+	rec = webReq(h, "GET", "/?ui=old&token="+testWebToken, "", "")
 	for _, s := range []string{"歡迎來到貓咪團隊", "練習模式", "isComposing", "presetChips"} {
 		if !strings.Contains(rec.Body.String(), s) {
 			t.Fatalf("page missing %q", s)

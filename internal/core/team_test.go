@@ -268,7 +268,7 @@ func TestTeamWebAPIAndSSE(t *testing.T) {
 		t.Fatalf("sse replay code=%d body=%.200s", rec.Code, rec.Body)
 	}
 	// page contains team tab
-	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
+	rec = webReq(h, "GET", "/?ui=old&token="+testWebToken, "", "")
 	if !strings.Contains(rec.Body.String(), "團隊協作") || !strings.Contains(rec.Body.String(), "共享任務板") {
 		t.Fatal("team UI missing from page")
 	}

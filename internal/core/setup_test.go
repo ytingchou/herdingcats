@@ -228,7 +228,7 @@ func TestSetupWebAPI(t *testing.T) {
 		t.Fatalf("test-message code=%d body=%s", code, body)
 	}
 	// page contains wizard + IME guard
-	code, body = call("GET", "/?token="+testWebToken, "", "")
+	code, body = call("GET", "/?ui=old&token="+testWebToken, "", "")
 	if code != 200 || !strings.Contains(body, "設定公司 AI 連線") ||
 		!strings.Contains(body, "isComposing") || !strings.Contains(body, "setupKey") {
 		t.Fatalf("page missing wizard/IME guard code=%d", code)

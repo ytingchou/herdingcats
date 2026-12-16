@@ -115,7 +115,7 @@ func TestSpacesWebAPIAndUIWiring(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "templates") {
 		t.Fatalf("list code=%d", rec.Code)
 	}
-	page := webReq(h, "GET", "/", "", testWebToken).Body.String()
+	page := webReq(h, "GET", "/?ui=old", "", testWebToken).Body.String()
 	for _, needle := range []string{
 		`id="view-spaces"`, `id="tab-spaces"`, `id="sideSpaces"`,
 		"function loadSpaces", "function mountSpace", "hc-space-call",

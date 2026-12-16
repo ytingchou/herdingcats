@@ -277,7 +277,7 @@ func TestGalleryWebAPIAndUIWiring(t *testing.T) {
 		t.Fatalf("mod code code=%d", rec.Code)
 	}
 	// UI wiring: gallery view, sandboxed iframe, CSP, bridge validation.
-	page := webReq(h, "GET", "/", "", testWebToken).Body.String()
+	page := webReq(h, "GET", "/?ui=old", "", testWebToken).Body.String()
 	for _, needle := range []string{
 		`id="view-gallery"`, `id="tab-gallery"`, "function loadGallery",
 		`sandbox','allow-scripts'`, "connect-src", "data-mod-host",

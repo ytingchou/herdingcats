@@ -48,7 +48,7 @@ func TestWebTokenRequiredAndBotsList(t *testing.T) {
 		t.Fatalf("bots=%d err=%v", len(bots), err)
 	}
 	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "通用助理") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "assets/chat.js") {
 		t.Fatalf("page code=%d", rec.Code)
 	}
 }

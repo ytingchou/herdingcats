@@ -214,7 +214,7 @@ func securityHeaders(next http.Handler) http.Handler {
 			h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 		} else {
 			h.Set("Content-Security-Policy",
-				"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "+
+				"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "+
 					"img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; "+
 					"frame-src 'self' blob:; object-src 'none'; base-uri 'none'; "+
 					"form-action 'self'; frame-ancestors 'none'")
@@ -240,16 +240,35 @@ func (ws *webServer) page(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, widgetHTML)
 		return
 	}
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
 	if !ws.authorized(r) {
 		http.Error(w, "需要 token：請用 herdingcats open 印出的完整連結開啟。", http.StatusUnauthorized)
 		return
 	}
+	// Prebuilt assistant-ui chat bundle assets (v0.27), token-gated
+	// like the page; no CDN, no npm at install/runtime.
+	if r.URL.Path == "/assets/chat.js" {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		io.WriteString(w, chatBundleJS)
+		return
+	}
+	if r.URL.Path == "/assets/chat.css" {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		io.WriteString(w, chatCSS)
+		return
+	}
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	io.WriteString(w, webHTML)
+	// New assistant-ui chat is the default; ?ui=old (or
+	// HERDINGCATS_OLD_UI=1) falls back to the classic UI, which
+	// still hosts weekly/artifacts/spaces/needs-you/settings.
+	if r.URL.Query().Get("ui") == "old" || os.Getenv("HERDINGCATS_OLD_UI") == "1" {
+		io.WriteString(w, webHTML)
+		return
+	}
+	io.WriteString(w, strings.ReplaceAll(chatHTML, "__HC_TOKEN__", ws.token))
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

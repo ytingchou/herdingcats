@@ -383,7 +383,7 @@ func TestWebBotShareImportAPI(t *testing.T) {
 		t.Fatalf("import apply code=%d body=%s", rec.Code, rec.Body)
 	}
 	// page contains share/import UI
-	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
+	rec = webReq(h, "GET", "/?ui=old&token="+testWebToken, "", "")
 	for _, want := range []string{"匯入 Bot", "分享勾選的 Bot", "HC-BOT-1:", "建立新的 Bot", "更新現有 Bot", "使用這個 Bot"} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("web UI missing %q", want)
