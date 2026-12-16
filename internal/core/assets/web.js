@@ -781,11 +781,23 @@ var onboardingCache=null;
 function renderOnboarding(o){onboardingCache=o;
  if(o.demo_done){var b=document.getElementById('demoFirstBtn');if(b)b.textContent='🎉 第一個成果已完成（DEMO）— 再看一次';
   document.getElementById('demoFirstResult').innerHTML='<div class="okbox">✅ 成果已在成果庫：<button class="secondary" onclick="show(\'artifacts\');setTimeout(function(){openArtifact('+jsa(o.demo_artifact_id||'')+')},300)">看我的第一個成果</button></div>'}
+ renderWeeklyDash(o.weekly_dashboard||{});
  document.getElementById('rolePackCards').innerHTML=(o.packs||[]).map(function(pv){var p=pv.pack;
   return '<div class="card"><div class="emoji">'+esc(p.emoji)+'</div><div class="name">'+esc(p.name_zh)+(pv.applied?' ✅ 已套用':'')+'</div>'+
   '<div class="job">'+esc(p.desc_zh)+'</div><div class="hint" style="margin:8px 0">'+(pv.bots||[]).map(function(b){return esc(b.Emoji)+' '+esc(b.Name)}).join('、')+'</div>'+
   '<button class="secondary" onclick="previewRolePack('+jsa(p.id)+')">👀 預覽</button> '+
   (pv.applied?'<button class="secondary" onclick="undoRolePack()">↩️ 復原</button>':'<button class="green" onclick="applyRolePack('+jsa(p.id)+')">一鍵套用</button>')+'</div>'}).join('')}
+function renderWeeklyDash(wd){var el=document.getElementById('weeklyDash');if(!el)return;
+ if(wd.enabled){el.innerHTML='<div class="okbox">📊 週報 dashboard 已建立（本週 '+esc(wd.current_label||'')+'，近四週）：<button class="green" onclick="show(\'spaces\')">看週報空間</button> <span class="hint">每週日自動更新，只讀本機 Pi session log 並去敏。</span></div>';return}
+ if(wd.asked){el.innerHTML='<div class="hint">📊 週報 dashboard 未啟用。想開隨時執行 herdingcats onboarding weekly-dashboard。</div>';return}
+ el.innerHTML='<div class="okbox"><b>📊 週報 Bot 問你</b><div>'+esc(wd.question||'')+'</div>'
+ +'<div class="hint">偵測到 '+esc(wd.sessions_found||0)+' 個 Pi session（'+esc(wd.sessions_dir||'')+'）</div>'
+ +'<button class="green" onclick="answerWeeklyDash(true)">好，建立週報 dashboard</button> '
+ +'<button class="secondary" onclick="answerWeeklyDash(false)">先不用</button></div>'}
+function answerWeeklyDash(yes){api('onboarding/weekly-dashboard',{method:'POST',body:JSON.stringify({enable:yes})}).then(function(r){
+ if(r.error){alert(r.error);return}
+ document.getElementById('weeklyDash').innerHTML='<div class="okbox">'+esc(r.note||r.message||'完成')
+ +(yes?' <button class="green" onclick="show(\'spaces\')">看週報空間</button>':'')+'</div>'})}
 function runDemoFirst(){var b=document.getElementById('demoFirstBtn');b.disabled=true;b.textContent='整理中…（DEMO）';
  api('onboarding/demo',{method:'POST',body:'{}'}).then(function(r){b.disabled=false;
   if(r.error){document.getElementById('demoFirstResult').innerHTML='<div class="errbox">❌ '+esc(r.error)+'</div>';return}

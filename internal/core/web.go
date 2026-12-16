@@ -646,6 +646,17 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, out)
+	case path == "onboarding/weekly-dashboard" && r.Method == "POST":
+		var body struct {
+			Enable bool `json:"enable"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+		out, err := a.answerWeeklyDashboard(body.Enable, time.Now())
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
+			return
+		}
+		writeJSON(w, 200, out)
 	case path == "onboarding/undo" && r.Method == "POST":
 		out, err := a.undoRolePack()
 		if err != nil {

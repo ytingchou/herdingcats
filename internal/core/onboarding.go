@@ -23,14 +23,18 @@ import (
 // ---------- state ----------
 
 type OnboardingState struct {
-	DemoArtifactID    string    `json:"demo_artifact_id,omitempty"`
-	DemoTaskID        string    `json:"demo_task_id,omitempty"`
-	DemoDoneAt        time.Time `json:"demo_done_at,omitempty"`
-	RolePack          string    `json:"role_pack,omitempty"`
-	PrevLayout        string    `json:"prev_layout,omitempty"`
-	PrevPreset        string    `json:"prev_preset,omitempty"`
-	CreatedScheduleID string    `json:"created_schedule_id,omitempty"`
-	AppliedAt         time.Time `json:"applied_at,omitempty"`
+	DemoArtifactID         string    `json:"demo_artifact_id,omitempty"`
+	DemoTaskID             string    `json:"demo_task_id,omitempty"`
+	DemoDoneAt             time.Time `json:"demo_done_at,omitempty"`
+	RolePack               string    `json:"role_pack,omitempty"`
+	PrevLayout             string    `json:"prev_layout,omitempty"`
+	PrevPreset             string    `json:"prev_preset,omitempty"`
+	CreatedScheduleID      string    `json:"created_schedule_id,omitempty"`
+	AppliedAt              time.Time `json:"applied_at,omitempty"`
+	WeeklyDashboardAsked   bool      `json:"weekly_dashboard_asked,omitempty"`
+	WeeklyDashboardEnabled bool      `json:"weekly_dashboard_enabled,omitempty"`
+	WeeklySpaceID          string    `json:"weekly_space_id,omitempty"`
+	WeeklyUpdatedAt        time.Time `json:"weekly_updated_at,omitempty"`
 }
 
 func (a *app) onboardingState() *OnboardingState {
@@ -265,7 +269,8 @@ func (a *app) onboardingPayload() map[string]any {
 	return map[string]any{
 		"demo_done": st.DemoArtifactID != "", "demo_artifact_id": st.DemoArtifactID,
 		"role_pack": st.RolePack, "packs": packs,
-		"ai_configured": a.aiConfigured(), "ai_source": a.aiSource(),
+		"weekly_dashboard": a.weeklyDashboardPayload(),
+		"ai_configured":    a.aiConfigured(), "ai_source": a.aiSource(),
 	}
 }
 
@@ -410,6 +415,28 @@ func (a *app) cmdOnboarding(args []string) error {
 		a.printf("🎉 第一個成果完成（DEMO，本機規則整理，未連 AI）：%s", out["title"])
 		a.printf("   成果庫 ID：%s（herdingcats artifact show %s）", out["artifact_id"], out["artifact_id"])
 		a.printf("👉 下一步：連上 AI（herdingcats setup），再選職務範本包（herdingcats onboarding packs）")
+		return nil
+	case "weekly-dashboard":
+		enable := !(len(args) > 1 && args[1] == "--no")
+		out, err := a.answerWeeklyDashboard(enable, time.Now())
+		if err != nil {
+			return err
+		}
+		if a.json {
+			a.printJSON(out)
+			return nil
+		}
+		if enable {
+			a.printf("📊 %s", out["note"])
+			if weeks, ok := out["weeks"].([]weekReport); ok {
+				for _, w := range weeks {
+					a.printf("  %s（%s）%d session · %d 專案 · %d 任務", w.Label, w.Range, w.Sessions, len(w.Projects), len(w.Tasks))
+				}
+			}
+			a.printf("空間：%s（左側「空間」開啟）", out["space_id"])
+		} else {
+			a.printf("%s", out["message"])
+		}
 		return nil
 	case "packs", "list":
 		a.ensureDefaults()

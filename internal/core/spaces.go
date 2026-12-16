@@ -286,6 +286,7 @@ func (a *app) snapshotSpace(id, note, actor string) {
 }
 
 func (a *app) spaceList() []map[string]any {
+	a.maybeRefreshWeeklyDashboard(time.Now())
 	out := []map[string]any{}
 	entries, _ := os.ReadDir(spacesDir(a.store.Home))
 	for _, e := range entries {

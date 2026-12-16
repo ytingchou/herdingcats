@@ -81,6 +81,8 @@ var helperFAQ = []faqEntry{
 		"快速派工喵 ⚡：網頁內按 Ctrl+Shift+D 打一句話就派工。Windows 可設全域熱鍵：herdingcats hotkey set ctrl+shift+h，開啟介面後在任何程式按它跳小視窗；Linux/macOS 把桌面自訂快速鍵綁 herdingcats quick 喵。"},
 	{[]string{"拖放", "拖檔案", "拖到bot"},
 		"拖放派工喵 📎：把檔案拖到 Bot 卡片或首頁 Bot 名單上，先預覽確認才上傳派工，不會直接執行喵。"},
+	{[]string{"週報 dashboard", "週報空間", "W651", "session log 週報", "每週週報"},
+		"週報 dashboard 喵 📊：新手引導時週報 Bot 會問要不要根據 Pi session log 自動建每週週報空間。週日為一週開始、W651 格式（W＋年份個位數＋週次）、預設近四週、每週日自動更新，只讀本機並去敏。指令：herdingcats onboarding weekly-dashboard 喵。"},
 	{[]string{"週報", "成長", "省了多少", "戰績"},
 		"Bot 週報喵 🏆：左側進階「🏆 Bot 週報」看每位 Bot 本週完成、新技能、新記憶與估省時間（保守估算、不是實測）。指令：herdingcats weekly 喵。"},
 	{[]string{"分享牆", "同事的bot", "抄作業", "wall"},
