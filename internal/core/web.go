@@ -120,7 +120,7 @@ func (a *app) cmdOpen(args []string) error {
 	a.markInterruptedJobs()
 	a.markInterruptedGoals()
 	a.markInterruptedSessions()
-	a.startTriggerLoop() // triggers run while web UI is open
+	a.startTriggerLoop()     // triggers run while web UI is open
 	a.startNightDispatcher() // night queue resumes while web UI is open
 	// server.json lets install.sh/ps1 detect a running instance to
 	// stop/upgrade/restart it and verify the new version came up.
@@ -544,8 +544,9 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(),
 			"existing_pi": map[string]any{"configured": det.Configured, "summary": det.summaryZh(),
 				"default_provider": det.DefaultProvider, "default_model": det.DefaultModel},
-			"demo":    !(PiCapability().Installed && a.aiConfigured()),
-			"presets": rows,
+			"demo":       !(PiCapability().Installed && a.aiConfigured()),
+			"presets":    rows,
+			"onboarding": a.onboardingPayload(),
 		})
 	case path == "welcome/dismiss" && r.Method == "POST":
 		a.dismissWelcome()
@@ -567,6 +568,34 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]any{"ok": true, "preset": body.Name, "message": strings.TrimSpace(buf.String())})
+	case path == "onboarding" && r.Method == "GET":
+		a.ensureDefaults()
+		writeJSON(w, 200, a.onboardingPayload())
+	case path == "onboarding/demo" && r.Method == "POST":
+		out, err := a.runDemoFirstResult(false)
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
+			return
+		}
+		writeJSON(w, 200, out)
+	case path == "onboarding/apply" && r.Method == "POST":
+		var body struct {
+			Pack string `json:"pack"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+		out, err := a.applyRolePack(body.Pack)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": friendlyError(err)})
+			return
+		}
+		writeJSON(w, 200, out)
+	case path == "onboarding/undo" && r.Method == "POST":
+		out, err := a.undoRolePack()
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
+			return
+		}
+		writeJSON(w, 200, out)
 	case path == "setup" && r.Method == "GET":
 		cfg, key, keySet := a.effectiveLiteLLM()
 		det := preDet

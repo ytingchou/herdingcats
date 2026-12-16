@@ -71,8 +71,15 @@
 <div id="layoutRoot" style="display:none" aria-label="版面區"></div>
 <main id="mainScroll">
 <div id="welcome" style="display:none">
-<h2>👋 歡迎來到貓咪團隊！先連上公司 AI</h2>
-<div id="setupLead"><b>第一步：連上 AI</b>
+<h2>👋 歡迎來到貓咪團隊！30 秒先看第一個成果</h2>
+<div id="demoFirst"><b>🎉 第一步：不用任何設定，先拿一個成果</b>
+<div class="hint">點下去，貓咪小幫手會用內建範例會議記錄整理出一份重點＋待辦清單（DEMO 本機示範，不連 AI、不花 token、不動你的檔案）。</div>
+<button class="green" id="demoFirstBtn" onclick="runDemoFirst()" style="margin:10px 0">🎉 30 秒拿第一個成果（DEMO）</button>
+<div id="demoFirstResult"></div></div>
+<div><b>🧰 第二步：選你的職務範本包</b> <span class="hint">團隊＋版面＋範例任務一鍵設定，先預覽、可復原</span></div>
+<div id="rolePackCards" class="cards" style="margin:12px 0"></div>
+<div id="rolePackDetail"></div>
+<div id="setupLead"><b>🔌 第三步：連上公司 AI（約一分鐘）</b>
 <div id="existingOption" style="display:none;background:#e7f6ef;border-radius:14px;padding:16px;margin:12px 0">
 <div style="font-size:21px"><b>✅ 這台電腦已經設定好 Pi 了</b></div>
 <div id="existingSummary"></div>
@@ -80,10 +87,8 @@
 <div class="hint">不用填金鑰，也不會修改你的 Pi 設定。</div></div>
 <div id="litellmOption"><button onclick="show('settings')" style="margin:10px 0">🔌 設定公司 AI 連線（LiteLLM）</button>
 <div class="hint">填公司 LiteLLM 網址和金鑰、選模型，約一分鐘。網址和金鑰通常由公司 IT 提供；金鑰只存在這台電腦，不會上傳或分享。</div></div></div>
-<div>1️⃣ 先點你的工作，團隊會自動設定好（不用管 Bot）</div>
-<div class="chips" id="presetChips"></div>
-<div>2️⃣ 點一個範例，或在下面用中文打你想請 Bot 幫忙的事</div>
-<div>3️⃣ 需要你核准時，會出現在「🔔 需要你」，點按鈕就好</div>
+<div class="chips" id="presetChips" style="display:none"></div>
+<div>✍️ 連好 AI 後，在下面用中文打你想請 Bot 幫忙的事；需要你核准時會出現在「🔔 需要你」，點按鈕就好。</div>
 <div id="piBanner" style="display:none">ℹ️ 目前是<b>練習模式（DEMO）</b>：Bot 會示範流程，但還不會真的改你的檔案。想啟用真的 Bot，請同事幫你安裝 Pi 並設定好，或完成上面的 AI 連線設定，裝好後重新雙擊開啟就好，不用打任何指令。</div>
 <button class="secondary" onclick="dismissWelcome()">知道了，開始用</button>
 </div>

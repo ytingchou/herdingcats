@@ -170,6 +170,9 @@ Easy mode (no Bot management needed):
   herdingcats                              Friendly home screen (auto-init)
   ask "<anything>" [--stream]              Auto-route to the right Bot/Group
   preset list|use <name>                   One-command setup by job
+  onboarding demo                          30 秒第一個成果（DEMO，不用設定）
+  onboarding packs|preview <id>            職務範本包 PM/工程師/QA/主管預覽
+  onboarding apply <id>|undo               一鍵套用職務範本包／復原
   health                                   One-screen plain-language status
   share [dest] | import-pack <path>        Team pack for colleagues
   quickstart [--no-open]                   Colleague 3-step start (opens web UI)
@@ -379,6 +382,8 @@ func (a *app) dispatch(cmd string, args []string) error {
 		return a.cmdAsk(args)
 	case "preset":
 		return a.cmdPreset(args)
+	case "onboarding":
+		return a.cmdOnboarding(args)
 	case "health":
 		return a.cmdHealth(args)
 	case "project":

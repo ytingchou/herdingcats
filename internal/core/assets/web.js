@@ -398,7 +398,43 @@ function loadWelcome(){api('welcome').then(function(w){
   document.getElementById('existingOption').style.display='block';
   document.getElementById('existingSummary').textContent='偵測到：'+(w.existing_pi.summary||'已設定');}
  document.getElementById('presetChips').innerHTML=(w.presets||[]).map(function(p){
-  return '<button class="chip" onclick="usePreset('+jsa(p.Name)+',this)">'+esc(p.Label)+'</button>'}).join('')})}
+  return '<button class="chip" onclick="usePreset('+jsa(p.Name)+',this)">'+esc(p.Label)+'</button>'}).join('');
+ renderOnboarding(w.onboarding||{})})}
+var onboardingCache=null;
+function renderOnboarding(o){onboardingCache=o;
+ if(o.demo_done){var b=document.getElementById('demoFirstBtn');if(b)b.textContent='🎉 第一個成果已完成（DEMO）— 再看一次';
+  document.getElementById('demoFirstResult').innerHTML='<div class="okbox">✅ 成果已在成果庫：<button class="secondary" onclick="show(\'artifacts\');setTimeout(function(){openArtifact('+jsa(o.demo_artifact_id||'')+')},300)">看我的第一個成果</button></div>'}
+ document.getElementById('rolePackCards').innerHTML=(o.packs||[]).map(function(pv){var p=pv.pack;
+  return '<div class="card"><div class="emoji">'+esc(p.emoji)+'</div><div class="name">'+esc(p.name_zh)+(pv.applied?' ✅ 已套用':'')+'</div>'+
+  '<div class="job">'+esc(p.desc_zh)+'</div><div class="hint" style="margin:8px 0">'+(pv.bots||[]).map(function(b){return esc(b.Emoji)+' '+esc(b.Name)}).join('、')+'<br>版面：'+esc(p.layout_label)+'</div>'+
+  '<button class="secondary" onclick="previewRolePack('+jsa(p.id)+')">👀 預覽</button> '+
+  (pv.applied?'<button class="secondary" onclick="undoRolePack()">↩️ 復原</button>':'<button class="green" onclick="applyRolePack('+jsa(p.id)+')">一鍵套用</button>')+'</div>'}).join('')}
+function runDemoFirst(){var b=document.getElementById('demoFirstBtn');b.disabled=true;b.textContent='整理中…（DEMO）';
+ api('onboarding/demo',{method:'POST',body:'{}'}).then(function(r){b.disabled=false;
+  if(r.error){document.getElementById('demoFirstResult').innerHTML='<div class="errbox">❌ '+esc(r.error)+'</div>';return}
+  b.textContent='🎉 第一個成果完成（DEMO）';
+  document.getElementById('demoFirstResult').innerHTML='<div class="okbox">🎉 完成！<b>'+esc(r.title)+'</b> 已存進成果庫（DEMO 示範，未連 AI）。<br>'+
+  '<button class="green" onclick="show(\'artifacts\');setTimeout(function(){openArtifact('+jsa(r.artifact_id)+')},300)">看成果</button> '+
+  '<span class="hint">下一步：選職務範本包，再連上公司 AI，就能處理你的真實文件。</span></div>';
+  loadHealth()}).catch(function(){b.disabled=false})}
+function previewRolePack(id){var pv=null;(onboardingCache&&onboardingCache.packs||[]).forEach(function(x){if(x.pack.id===id)pv=x});
+ if(!pv)return;var p=pv.pack;
+ document.getElementById('rolePackDetail').innerHTML='<div class="okbox"><b>'+esc(p.emoji)+' '+esc(p.name_zh)+' 預覽</b>（還沒套用）<ul>'+
+ (pv.changes||[]).map(function(c){return '<li>'+esc(c)+'</li>'}).join('')+'</ul><b>範例任務</b>（點了填入下方輸入框，不會自動執行）：<div class="chips">'+
+ (p.examples||[]).map(function(e){return '<button class="chip" onclick="fillExample('+jsa(e.prompt)+')">'+esc(e.title)+'</button>'}).join('')+'</div>'+
+ (pv.applied?'<button class="secondary" onclick="undoRolePack()">↩️ 復原這個範本包</button>':'<button class="green" onclick="applyRolePack('+jsa(p.id)+')">✅ 確認套用</button>')+'</div>'}
+function fillExample(text){var t=document.getElementById('askText');if(t){t.value=text;t.focus();t.scrollIntoView({behavior:'smooth',block:'center'})}}
+function applyRolePack(id){api('onboarding/apply',{method:'POST',body:JSON.stringify({pack:id})}).then(function(r){
+ if(r.error){alert(r.error);return}
+ document.getElementById('rolePackDetail').innerHTML='<div class="okbox">'+esc(r.message)+'<div class="chips">'+
+ (r.pack.examples||[]).map(function(e){return '<button class="chip" onclick="fillExample('+jsa(e.prompt)+')">'+esc(e.title)+'</button>'}).join('')+'</div></div>';
+ api('onboarding').then(renderOnboarding);loadBots();loadHealth();
+ if(window.loadLayout)loadLayout()})}
+function undoRolePack(){api('onboarding/undo',{method:'POST',body:'{}'}).then(function(r){
+ if(r.error){alert(r.error);return}
+ document.getElementById('rolePackDetail').innerHTML='<div class="okbox">'+esc(r.message)+'</div>';
+ api('onboarding').then(renderOnboarding);loadBots();loadHealth();
+ if(window.loadLayout)loadLayout()})}
 function usePreset(name,btn){btn.textContent='設定中…';
  api('preset',{method:'POST',body:JSON.stringify({name:name})}).then(function(r){
   btn.textContent=r.ok?'✅ 設定好了！往下打字開始':'出錯了，再點一次';
@@ -1473,7 +1509,10 @@ function themeMsg(m){var el=document.getElementById('themeMsg');if(el)el.textCon
 function loadTheme(){api('theme').then(function(r){if(!r||r.error)return;
  themePresetsCache=r.presets||[];savedThemesCache=r.saved||[];
  applyThemeVars(r.theme);
- if(!r.onboarded)setTimeout(function(){openThemeGuide(true)},900)}).catch(function(){})}
+ // Onboarding first: never stack the theme guide modal over the
+ // welcome card (30-second first result + role packs come first).
+ if(!r.onboarded)setTimeout(function(){var w=document.getElementById('welcome');
+  if(!w||w.style.display==='none')openThemeGuide(true)},900)}).catch(function(){})}
 function themeChip(p){document.getElementById('themePrompt').value=p;applyThemePrompt()}
 function applyThemePrompt(){var el=document.getElementById('themePrompt');var p=el.value.trim();
  if(!p){toast('打一句話，例如「深海夜晚、辦公室場景」');el.focus();return}
