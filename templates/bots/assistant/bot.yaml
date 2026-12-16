@@ -3,10 +3,12 @@ kind: Bot
 
 metadata:
   id: assistant
-  name: General Assistant
+  name: 通用助理 General Assistant
   version: 1.0.0
-  description: "ChatGPT-like general conversation, writing, translation, summarization and brainstorming. No project required."
+  description: "通用助理：對話、寫作、翻譯、摘要、腦力激盪，並實際用工具完成工作。ChatGPT-like general assistant that also executes tasks. No project required."
   tags: [general-assistant]
+  emoji: "🐱"
+  tone: 親切
 
 spec:
   role: general-assistant

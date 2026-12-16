@@ -44,6 +44,8 @@ type app struct {
 func (a *app) refreshExternal() {
 	a.mu.Lock()
 	_, err := a.store.Refresh()
+	a.configuredPiPath()
+	setLastPiRPCError(a.store.State.LastPiRPCError, a.store.State.LastPiRPCErrorAt)
 	a.mu.Unlock()
 	if err != nil && a.errw != nil {
 		fmt.Fprintln(a.errw, "注意：讀取外部狀態變更失敗，保留目前狀態：", err)
@@ -94,6 +96,7 @@ Getting started:
   init                     Initialize ~/.herdingcats and install 17 Bots + 6 Groups
   setup                    AI 連線精靈：沿用現有 Pi 設定，或設定公司 LiteLLM
   setup --use-existing-pi [--provider X --model Y] | setup show | setup remove --yes
+  setup pi-path [<path>|clear]     指定 Pi 路徑（不在 PATH 時；或設 HERDINGCATS_PI_PATH）
   doctor                   Check Git, Herdr, Pi capabilities (never fakes success)
   version                  Print version
   home                     首頁四區：需要你決定/進行中/等待中/已規劃（--json 亦可）
@@ -197,7 +200,8 @@ Automation & memory:
   herdr doctor|status      pi doctor | pi models [--refresh]
   config show
 
-Environment: HERDINGCATS_HOME (default ~/.herdingcats), HERDINGCATS_DEMO=1 forces demo runtime,
+Environment: HERDINGCATS_HOME (default ~/.herdingcats), HERDINGCATS_PI_PATH=<pi path or dir>,
+HERDINGCATS_DEMO=1 forces demo runtime,
 HERDINGCATS_BELL=1 rings the terminal bell on new inbox items.
 HERDINGCATS_DEMO_TOKENS=<n> simulates labeled demo token usage for budget tests. @<bot-id> mentions in
 group chat, messages, and Bot replies hand off a delegated task to that Bot.
@@ -302,6 +306,8 @@ func Main(args []string, in io.Reader, out, errw io.Writer) int {
 		return 1
 	}
 	a := &app{store: store, in: in, out: out, errw: errw}
+	a.configuredPiPath()
+	setLastPiRPCError(store.State.LastPiRPCError, store.State.LastPiRPCErrorAt)
 	a.ensureLayoutFiles() // built-in layouts + agent guide, never overwrites edits
 	if longRunning {
 		// Web/watch run indefinitely: holding the lock would
@@ -567,12 +573,20 @@ func (a *app) runRuntimeModel(bot *Bot, objective, workDir string, forceDemo boo
 }
 
 func (a *app) runRuntimeStream(bot *Bot, objective, workDir string, forceDemo bool, model string, sink func(StreamEvent), ctrl *jobControl) (result string, usage *Usage, mode string, runErr error) {
-	pi := PiCapability()
-	usePi := pi.Installed && !forceDemo && os.Getenv("HERDINGCATS_DEMO") != "1"
+	status := a.piStatus(nil)
+	usePi := status.Installed && !status.Demo && !forceDemo
 	if usePi {
 		provider, piModel := a.piProviderModel(model)
-		res, err := RunPiRPC(BotInstructions(bot)+"\n\n## Task\n\n"+objective,
-			PiOptions{Provider: provider, Model: piModel, Name: "herdingcats-" + bot.ID, WorkDir: workDir, Sink: sink, Control: ctrl})
+		prompt := BotInstructions(bot) + "\n\n" + executionContract + "\n\n## Task\n\n" + objective
+		res, err := RunPiRPC(prompt,
+			PiOptions{Binary: status.Path, Provider: provider, Model: piModel,
+				Name: "herdingcats-" + bot.ID, WorkDir: workDir, Sink: sink, Control: ctrl,
+				Objective: taskObjectiveOnly(objective), FollowThrough: true})
+		if err != nil && err != errCancelled {
+			a.recordPiRPCResult(err)
+		} else if err == nil {
+			a.recordPiRPCResult(nil)
+		}
 		if res != nil {
 			return res.Text, res.Usage, "pi-rpc", err
 		}
@@ -585,9 +599,35 @@ func (a *app) runRuntimeStream(bot *Bot, objective, workDir string, forceDemo bo
 			}
 		}
 	}
-	demoText, demoErr := RunDemoStream(bot, objective, sink, ctrl)
+	reason := status.Reason
+	if forceDemo {
+		reason = "練習模式（DEMO）：本次任務被指定用 DEMO 執行，Bot 不會真的做事。"
+	}
+	if sink != nil && reason != "" {
+		sink(StreamEvent{Type: "status", Label: "🧪 " + reason})
+	}
+	demoText, demoErr := RunDemoStreamWithReason(bot, objective, reason, sink, ctrl)
 	return demoText, demoUsage(), "demo", demoErr
 }
+
+// taskObjectiveOnly strips injected context prefixes (conversation,
+// memory, project) so follow-through heuristics judge the user's task.
+func taskObjectiveOnly(objective string) string {
+	if i := strings.LastIndex(objective, "## 任務\n\n"); i >= 0 {
+		return strings.TrimSpace(objective[i+len("## 任務\n\n"):])
+	}
+	return objective
+}
+
+// executionContract is appended to every real Pi prompt: Bots must
+// actually do the work with tools, not restate/plan and stop.
+const executionContract = `## 執行方式（重要）
+你是在 HerdingCats 裡實際工作的 Bot，不是聊天示範。請直接完成任務：
+- 需要查檔案/改程式/跑指令時，立刻使用工具實際執行，不要只回覆計畫、步驟或重述任務內容就停下來。
+- 不要只說「我會…」「接下來我會…」；說了就要在同一輪做完。
+- 完成後回報：做了什麼、證據（改了哪些檔案、指令/測試結果）、還有什麼未完成或未驗證。
+- 如果被擋住（缺權限、缺資訊、工具失敗），明確說出卡在哪裡、需要使用者提供什麼；不要假裝完成，也不要只回覆任務內容。
+- 純問答/寫作任務直接給出完整答案就是完成，不需要為了用工具而用工具。`
 
 // prepareTask creates a Queued task (validating the repo first when a
 // worktree is requested, so an invalid repo fails before any task exists).
@@ -800,6 +840,9 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 	started := time.Now()
 	objective := t.Objective
 	if !t.Temporary {
+		if cp := a.conversationPrefix(bot.ID, t.ProjectID, t.ID); cp != "" {
+			objective = cp + "\n## 任務\n\n" + objective
+		}
 		if hp := a.handoffPrefix(bot.ID, t.ProjectID); hp != "" {
 			objective = hp + "\n## 任務\n\n" + objective
 		}
@@ -897,8 +940,9 @@ func (a *app) runTaskOpts(bot *Bot, t *Task, opts execOptions) error {
 }
 
 func (a *app) runtimeMode(forceDemo bool) (usePi bool, pi Capability, mode string, err error) {
-	pi = PiCapability()
-	usePi = pi.Installed && !forceDemo && os.Getenv("HERDINGCATS_DEMO") != "1"
+	pi = a.piCapability()
+	status := a.piStatus(nil)
+	usePi = status.Installed && !status.Demo && !forceDemo
 	mode = "demo"
 	if usePi {
 		mode = "pi-rpc"
@@ -972,10 +1016,10 @@ func (a *app) cmdChat(args []string) error {
 		return err
 	}
 	// interactive line chat (works in any terminal; /quit to exit)
-	pi := PiCapability()
-	mode := "DEMO runtime (Pi not detected)"
-	if pi.Installed && os.Getenv("HERDINGCATS_DEMO") != "1" {
-		mode = "Pi RPC"
+	status := a.piStatus(nil)
+	mode := status.Reason
+	if !status.Demo && status.Installed {
+		mode = "Pi RPC (" + status.Path + ")"
 	}
 	a.printf("Chatting with %s (%s). Type /quit to exit.", bot.Name, mode)
 	sc := bufio.NewScanner(a.in)

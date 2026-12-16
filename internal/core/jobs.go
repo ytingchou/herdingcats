@@ -388,29 +388,41 @@ func (a *app) runJob(rt *jobRuntime, bot *Bot, t *Task, opts execOptions) {
 	rt.job.FinishedAt = time.Now()
 	rt.job.UpdatedAt = rt.job.FinishedAt
 	switch {
-	case rt.control.cancelled.Load():
+	case rt.control.cancelled.Load() || t.Status == "Cancelled":
 		rt.job.Status = "cancelled"
 		rt.job.Error = errCancelled.Error()
+		rt.job.LastProgress = "🛑 已中止"
 	case runErr != nil:
 		rt.job.Status = "error"
 		rt.job.Error = friendlyError(runErr)
+		rt.job.LastProgress = "❌ 出錯了"
+	case t.Status == "Failed":
+		// applyResult records failure on the task but returns nil;
+		// the job must not claim ✅ 完成 for a failed task.
+		rt.job.Status = "error"
+		rt.job.Error = friendlyError(fmt.Errorf("%s", firstNonEmpty(t.Error, "任務失敗")))
+		rt.job.LastProgress = "❌ 任務失敗"
 	case t.Status == "WaitingForHuman":
 		rt.job.Status = "done"
 		rt.job.LastProgress = "🔔 需要你核准"
-	default:
+	case t.Status == "Completed":
 		rt.job.Status = "done"
 		rt.job.LastProgress = "✅ 完成"
+	default:
+		rt.job.Status = "done"
+		rt.job.LastProgress = "✅ 完成（任務狀態：" + t.Status + "）"
 	}
 	if t.Result != "" && rt.job.PartialText == "" {
 		rt.job.PartialText = t.Result
 	}
 	status, errText, lastProgress := rt.job.Status, rt.job.Error, rt.job.LastProgress
+	suggestions := followUpSuggestions(rt.job.Objective, firstNonEmpty(t.Result, rt.job.PartialText), status)
 	a.store.Save()
 	a.mu.Unlock()
 	if status == "error" {
-		a.emit(rt, JobEvent{Type: "error", Status: status, Text: errText, Label: "❌ 出錯了"})
+		a.emit(rt, JobEvent{Type: "error", Status: status, Text: errText, Label: lastProgress, FollowUpSuggestions: suggestions})
 	} else {
-		a.emit(rt, JobEvent{Type: "done", Status: status, Label: lastProgress})
+		a.emit(rt, JobEvent{Type: "done", Status: status, Label: lastProgress, FollowUpSuggestions: suggestions})
 	}
 }
 
@@ -492,7 +504,11 @@ func roundDur(d time.Duration) string {
 }
 
 // jobAction performs one stuck/running action. Returns the (possibly new)
-// job to follow. Actions: wait|steer|cancel|switch|cheap|retry.
+// job to follow. Actions: wait|steer|cancel|interrupt|switch|cheap|
+// retry|regenerate|follow-up. regenerate reruns the same objective
+// fresh (text, if given, replaces the objective — edited prompt);
+// follow-up starts a new job with text as the next user turn, relying
+// on conversation memory for context.
 func (a *app) jobAction(jobID, action, botID, text string) (*Job, error) {
 	a.mu.Lock()
 	job := a.findJob(jobID)
@@ -530,13 +546,45 @@ func (a *app) jobAction(jobID, action, botID, text string) (*Job, error) {
 		rt.control.Steer(msg)
 		a.emit(rt, JobEvent{Type: "notice", Level: "steer", Label: "👉 已輕推一下：" + msg})
 		return job, nil
-	case "cancel":
+	case "cancel", "interrupt":
 		if rt == nil || job.Status != "running" {
 			return nil, fmt.Errorf("這個工作已經結束了")
 		}
 		rt.control.Cancel()
 		a.emit(rt, JobEvent{Type: "notice", Level: "cancel", Label: "🛑 正在中止…"})
 		return job, nil
+	case "regenerate", "follow-up", "followup":
+		bot, err := FindBot(a.store.Home, job.BotID)
+		if err != nil {
+			if job.BotID == "assistant" {
+				bot, err = a.ensureAssistantBot()
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+		objective := job.Objective
+		label := bot.Name
+		if action == "regenerate" {
+			if strings.TrimSpace(text) != "" {
+				objective = strings.TrimSpace(text)
+			}
+			label = bot.Name + "（重新產生）"
+		} else {
+			if strings.TrimSpace(text) == "" {
+				return nil, fmt.Errorf("請輸入接續的問題或指示")
+			}
+			objective = strings.TrimSpace(text)
+		}
+		if rt != nil && job.Status == "running" {
+			rt.control.Cancel()
+		}
+		opts := execOptions{source: "web", route: "cheap-first", useCurrentProject: true}
+		if job.Model != "" {
+			opts.modelOverride = job.Model
+			opts.route = ""
+		}
+		return a.startJob(bot, objective, job.GroupID, label, opts, job.ID)
 	case "switch", "cheap", "retry":
 		// Carry context: original request + partial output + progress.
 		targetBotID := job.BotID
@@ -733,6 +781,9 @@ func (a *app) resolveAskTarget(path string, req askRequest) (bot *Bot, groupID, 
 	}
 	if req.Bot != "" {
 		bot, err = FindBot(a.store.Home, req.Bot)
+		if err != nil && req.Bot == "assistant" {
+			bot, err = a.ensureAssistantBot()
+		}
 		if bot != nil {
 			label = bot.Name
 		}
@@ -759,6 +810,9 @@ func (a *app) resolveAskTarget(path string, req askRequest) (bot *Bot, groupID, 
 	}
 	rule := routeAsk(req.Text)
 	bot, err = FindBot(a.store.Home, rule.bot)
+	if err != nil && rule.bot == "assistant" {
+		bot, err = a.ensureAssistantBot()
+	}
 	return bot, rule.group, pick(rule.labelZh, rule.labelEn), err
 }
 
@@ -773,8 +827,17 @@ func (a *app) jobView(j *Job) map[string]any {
 		"model": j.Model, "project_id": j.ProjectID, "project_name": j.ProjectName, "error": j.Error, "mentions": j.Mentions,
 		"next_seq": j.NextSeq, "events": append([]JobEvent{}, j.Events...),
 		"started_at": j.StartedAt, "updated_at": j.UpdatedAt, "finished_at": j.FinishedAt,
-		"elapsed_seconds": int(time.Since(j.StartedAt).Seconds()),
+		"elapsed_seconds":       int(time.Since(j.StartedAt).Seconds()),
+		"follow_up_suggestions": followUpSuggestions(j.Objective, j.PartialText, j.Status),
+		"actions":               jobActionsFor(j.Status),
 	}
+}
+
+func jobActionsFor(status string) []string {
+	if status == "running" {
+		return []string{"steer", "interrupt", "cancel", "wait", "switch", "cheap"}
+	}
+	return []string{"follow-up", "regenerate", "retry", "switch", "cheap"}
 }
 
 func (ws *webServer) jobsAPI(w http.ResponseWriter, r *http.Request, path string) {

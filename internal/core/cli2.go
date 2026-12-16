@@ -17,7 +17,7 @@ func (a *app) cmdDoctor(args []string) error {
 	if git.Installed {
 		git.Version = probeVersion(git.Path, "--version")
 	}
-	caps := []Capability{git, HerdrCapability(), PiCapability()}
+	caps := []Capability{git, HerdrCapability(), a.piCapability()}
 	cfg, liteKey, liteKeySet := a.effectiveLiteLLM()
 	liteReport := map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
 		"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
@@ -31,12 +31,12 @@ func (a *app) cmdDoctor(args []string) error {
 			liteReport["online_models"] = len(models)
 		}
 	}
-	det := detectPiFiles()
+	det := a.detectPiFiles()
 	report := map[string]any{
 		"herdingcats": Version, "os": runtime.GOOS, "arch": runtime.GOARCH,
 		"home": a.store.Home, "bots": len(bots), "groups": len(groups),
 		"capabilities": caps, "demo_mode": os.Getenv("HERDINGCATS_DEMO") == "1",
-		"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(),
+		"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(), "pi_status": a.piStatus(det),
 		"existing_pi": map[string]any{"installed": det.Installed, "configured": det.Configured,
 			"default_provider": det.DefaultProvider, "default_model": det.DefaultModel,
 			"providers": det.Providers, "auth_providers": det.AuthProviders, "env_keys": det.EnvKeys,
@@ -89,8 +89,12 @@ func (a *app) cmdDoctor(args []string) error {
 	} else if a.aiSource() == "" && !det.Configured {
 		a.printf("litellm  尚未設定 AI 連線：執行 herdingcats setup（沿用現有 Pi 或填公司 LiteLLM）")
 	}
-	if !PiCapability().Installed {
-		a.printf("Pi not detected: chat/run use the labeled DEMO runtime (no tokens). Install Pi to enable real execution.")
+	if st := a.piStatus(det); st.Demo || st.ReasonCode != "" {
+		a.printf("⚠️ %s", st.Reason)
+		if len(st.SearchedPaths) > 0 && !st.Installed {
+			a.printf("   已查：%s", strings.Join(st.SearchedPaths, ", "))
+		}
+		a.printf("   修復：herdingcats setup pi-path <pi 路徑>，或 herdingcats setup 設定 AI 連線")
 	}
 	if !HerdrCapability().Installed {
 		a.printf("Herdr not detected: interactive workers unavailable; headless/demo still work.")
@@ -144,7 +148,10 @@ func (a *app) cmdPi(args []string) error {
 			return nil
 		}
 		if !d.Installed {
-			a.printf("pi: NOT FOUND in PATH。安裝 Pi 後再跑 herdingcats pi models。")
+			st := a.piStatus(d)
+			a.printf("⚠️ %s", st.Reason)
+			a.printf("已查：%s", strings.Join(st.SearchedPaths, ", "))
+			a.printf("指定路徑：herdingcats setup pi-path <pi 路徑>")
 			return nil
 		}
 		a.printf("Pi 模型（來源：%s，偵測時間 %s%s）", map[bool]string{true: "快取，--refresh 重新偵測", false: "剛偵測"}[d.FromCache],
@@ -175,17 +182,26 @@ func (a *app) cmdPi(args []string) error {
 		a.printf("沿用：herdingcats setup --use-existing-pi --provider <provider> --model <model>")
 		return nil
 	case "doctor":
-		c := PiCapability()
-		d := detectPiFiles()
+		c := a.piCapability()
+		d := a.detectPiFiles()
+		st := a.piStatus(d)
 		if a.json {
-			a.printJSON(map[string]any{"capability": c, "existing": d, "source": a.aiSource()})
+			a.printJSON(map[string]any{"capability": c, "existing": d, "source": a.aiSource(), "pi_status": st})
 			return nil
 		}
 		if !c.Installed {
-			a.printf("pi: NOT FOUND in PATH. Headless Pi RPC unavailable; demo runtime will be used and labeled.")
+			a.printf("⚠️ %s", st.Reason)
+			a.printf("已查位置（searched_paths）：")
+			for _, p := range st.SearchedPaths {
+				a.printf("  - %s", p)
+			}
+			a.printf("指定路徑：herdingcats setup pi-path <pi 執行檔或資料夾>（或設 HERDINGCATS_PI_PATH）")
 			return nil
 		}
-		a.printf("pi: %s %s", c.Path, c.Version)
+		a.printf("pi: %s %s（來源：%s）", c.Path, c.Version, c.Source)
+		if st.Demo || st.ReasonCode != "" {
+			a.printf("⚠️ %s", st.Reason)
+		}
 		a.printf("Headless mode: pi --mode rpc (JSONL). Model/provider config is reused from Pi; HerdingCats stores no provider credentials.")
 		a.printf("現有 Pi 設定：%s（agent dir: %s）", d.summaryZh(), d.AgentDir)
 		if d.Configured && a.aiSource() == "" {

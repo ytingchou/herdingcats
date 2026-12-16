@@ -527,12 +527,57 @@ func (a *app) cmdSetup(args []string) error {
 		sub = pos[0]
 	}
 	switch sub {
+	case "pi-path":
+		// setup pi-path [path|clear] — explicit Pi location when PATH
+		// lookup fails (npm/scoop/choco installs, GUI PATH capture).
+		if len(pos) < 2 {
+			st := a.piStatus(nil)
+			if a.json {
+				a.printJSON(map[string]any{"pi_status": st, "configured_path": st.ConfiguredPath,
+					"env_path": st.EnvPath, "path": st.Path, "source": st.Source})
+				return nil
+			}
+			if st.Installed {
+				a.printf("Pi：%s（來源：%s）", st.Path, st.Source)
+			} else {
+				a.printf("⚠️ %s", st.Reason)
+				a.printf("已查位置：%s", strings.Join(st.SearchedPaths, ", "))
+			}
+			if st.ConfiguredPath != "" {
+				a.printf("已儲存的指定路徑：%s（清除：herdingcats setup pi-path clear）", st.ConfiguredPath)
+			}
+			if st.EnvPath != "" {
+				a.printf("環境變數 HERDINGCATS_PI_PATH=%s（優先於儲存設定）", st.EnvPath)
+			}
+			a.printf("指定：herdingcats setup pi-path <pi 執行檔或所在資料夾>")
+			return nil
+		}
+		target := strings.Join(pos[1:], " ")
+		st, err := a.setPiPath(target)
+		if err != nil {
+			return err
+		}
+		if a.json {
+			a.printJSON(map[string]any{"ok": true, "pi_status": st})
+			return nil
+		}
+		if target == "clear" {
+			a.printf("✅ 已清除指定 Pi 路徑，改回自動偵測（env > PATH > 常見安裝位置）。")
+		} else {
+			a.printf("✅ 已儲存 Pi 路徑：%s", st.Path)
+		}
+		if st.Demo || st.ReasonCode != "" {
+			a.printf("⚠️ %s", st.Reason)
+		} else {
+			a.printf("Pi 已就緒，Bot 會真的執行任務。")
+		}
+		return nil
 	case "show":
 		cfg, key, keySet := a.effectiveLiteLLM()
 		source := a.aiSource()
 		sel := a.store.State.ExistingPi
 		if a.json {
-			out := map[string]any{"source": source, "configured": a.aiConfigured(),
+			out := map[string]any{"source": source, "configured": a.aiConfigured(), "pi_status": a.piStatus(nil),
 				"litellm": map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
 					"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
 					"insecure_skip_verify": cfg.InsecureSkipVerify,
@@ -569,7 +614,11 @@ func (a *app) cmdSetup(args []string) error {
 			}
 			return nil
 		}
-		d := detectPiFiles()
+		d := a.detectPiFiles()
+		st := a.piStatus(d)
+		if st.Demo || st.ReasonCode != "" {
+			a.printf("⚠️ %s", st.Reason)
+		}
 		if d.Configured {
 			a.printf("尚未選擇 AI 連線來源。這台電腦已有 Pi 設定（%s），執行 herdingcats setup 一鍵沿用。", d.summaryZh())
 		} else {
@@ -598,7 +647,7 @@ func (a *app) cmdSetup(args []string) error {
 	case "":
 		return a.cmdSetupWizard(flags)
 	}
-	return usageErr("setup [--use-existing-pi] | setup show | setup remove --yes")
+	return usageErr("setup [--use-existing-pi] | setup show | setup pi-path [<path>|clear] | setup remove --yes")
 }
 
 func (a *app) cmdSetupWizard(flags map[string]string) error {

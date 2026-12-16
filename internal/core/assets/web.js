@@ -22,7 +22,49 @@ function setNeedsBadge(n){needsCount=n||0;
  if(tab)tab.textContent=needsCount>0?('🔔 需要你（'+needsCount+'）'):'🔔 需要你';
  var base=(typeof viewTitles!=='undefined'&&viewTitles[currentView])||'HerdingCats';
  document.title=(needsCount>0?'('+needsCount+') ':'')+base+' · HerdingCats'}
-function loadHealth(){if(healthPending)return;healthPending=true;api('health').then(function(h){var el=document.getElementById('health');
+/* DEMO / degraded banner: backend may report the reason under several
+   field names (health/setup); display whichever string it sends. */
+function demoReasonFrom(o){if(!o)return '';
+ var cands=[o.degraded_reason,o.demo_reason,o.pi_reason,o.setup_reason,o.reason,
+  o.degraded&&o.degraded.reason,o.setup&&o.setup.degraded_reason,
+  o.setup&&o.setup.reason,o.pi_status&&o.pi_status.reason,o.health&&o.health.degraded_reason];
+ for(var i=0;i<cands.length;i++)if(typeof cands[i]==='string'&&cands[i].trim())return cands[i].trim();
+ return ''}
+function demoIsDegraded(o){if(!o)return false;
+ return !!(o.demo||o.degraded===true||(o.degraded&&typeof o.degraded==='object')||demoReasonFrom(o))}
+function renderDemoBanner(o){
+ var bar=document.getElementById('demoBanner');if(!bar)return;
+ var showBar=demoIsDegraded(o);
+ bar.style.display=showBar?'block':'none';
+ var legacy=document.getElementById('piBanner');if(legacy)legacy.style.display='none';
+ if(!showBar)return;
+ var reason=demoReasonFrom(o);
+ if(!reason){
+  if(o.pi===false)reason='找不到 Pi 執行檔，Bot 只能示範流程，還不會真的改你的檔案。';
+  else if(o.ai_configured===false)reason='AI 連線還沒設定好，Bot 只能示範流程，還不會真的改你的檔案。';
+  else reason='Bot 會示範流程，但還不會真的改你的檔案。'}
+ var el=document.getElementById('demoReason');if(el)el.textContent=reason;
+ var path=(o&&(o.pi_path||(o.setup&&o.setup.pi_path)))||'';
+ ['demoPiPath','setupPiPath'].forEach(function(id){
+  var inp=document.getElementById(id);
+  if(inp&&path&&!inp.value)inp.value=path})}
+function savePiPath(inputId,resultId){
+ var inp=document.getElementById(inputId);
+ var path=inp?inp.value.trim():'';
+ var out=document.getElementById(resultId);
+ if(!path){if(out)out.textContent='請先貼上 Pi 執行檔的完整路徑。';if(inp)inp.focus();return}
+ if(out)out.textContent='儲存並重新偵測中…';
+ api('setup/pi-path',{method:'POST',body:JSON.stringify({path:path})}).then(function(r){
+  if(r&&r.error){if(out)out.textContent='❌ '+r.error;return}
+  var msg=(r&&r.message)||'✅ Pi 路徑已儲存，重新偵測中。';
+  if(out)out.textContent=msg;toast(msg);
+  if(r)renderDemoBanner(r);
+  loadHealth();if(typeof loadSetup==='function'&&currentView==='settings')loadSetup();
+ }).catch(function(){if(out)out.textContent='❌ 連線出問題，請確認 HerdingCats 視窗還開著。'})}
+function gotoPiPathSetting(){show('settings');
+ setTimeout(function(){var inp=document.getElementById('setupPiPath');
+  if(inp){inp.scrollIntoView({block:'center'});inp.focus()}},80)}
+function loadHealth(){if(healthPending)return;healthPending=true;api('health').then(function(h){renderDemoBanner(h);var el=document.getElementById('health');
  var n=(typeof h.needs_you==='number')?h.needs_you:h.inbox_open;
  setNeedsBadge(n);
  if(n>0){el.className='need';el.textContent='🔔 有 '+n+' 件事需要你，點「需要你」看'}
@@ -44,19 +86,68 @@ function loadBots(){api('bots').then(function(bots){botsCache=bots;
   '<button class="secondary" onclick="shareBots([],'+jsa(g.id)+')">📤 分享群組</button></div></div>'}).join('')})}
 function openChat(id,name){currentBot=id;currentGroup='';document.getElementById('chatTitle').textContent='💬 '+name;show('chat');loadContext();refreshCapture();loadSkillChips();document.getElementById('chatText').focus()}
 function openGroup(id,name){currentGroup=id;currentBot='';document.getElementById('chatTitle').textContent='👥 '+name;show('chat');document.getElementById('chatText').focus()}
-function addBubble(text,who){var d=document.createElement('div');d.className='bubble '+who;d.textContent=text;
- document.getElementById('messages').appendChild(d);d.scrollIntoView()}
+var LONG_MSG_CHARS=600,LONG_MSG_LINES=9,STREAM_TAIL_CHARS=12000;
+function isLongText(t){return t.length>LONG_MSG_CHARS||t.split('\n').length>LONG_MSG_LINES}
+function fillBubble(d,text,who){
+ /* Long user messages collapse after send; click toggles full text.
+    The full text stays in a closure, never re-rendered wholesale. */
+ d.innerHTML='';
+ var body=document.createElement('div');body.className='bubbleBody';
+ if(who==='me'&&isLongText(text)){
+  var lines=text.split('\n');
+  var preview=text.slice(0,320);
+  if(lines.length>LONG_MSG_LINES)preview=lines.slice(0,6).join('\n');
+  var expanded=false;
+  body.textContent=preview+'…';
+  var btn=document.createElement('button');btn.type='button';
+  btn.className='bubbleToggle';
+  btn.textContent='📄 已折疊長訊息（共 '+text.length+' 字）· 點此展開';
+  btn.setAttribute('aria-expanded','false');
+  btn.onclick=function(){expanded=!expanded;
+   body.textContent=expanded?text:(preview+'…');
+   btn.textContent=expanded?'📄 收合長訊息':('📄 已折疊長訊息（共 '+text.length+' 字）· 點此展開');
+   btn.setAttribute('aria-expanded',expanded?'true':'false')};
+  d.appendChild(body);d.appendChild(btn);
+ }else{body.textContent=text;d.appendChild(body)}
+ return body}
+function addBubble(text,who){
+ var empty=document.getElementById('chatEmpty');if(empty)empty.style.display='none';
+ var d=document.createElement('div');d.className='bubble '+who;
+ fillBubble(d,String(text==null?'':text),who);
+ document.getElementById('messages').appendChild(d);
+ trimMessageDom();chatScrollToBottom(who==='me');return d}
+function trimMessageDom(){
+ /* Virtualize by dropping far-offscreen bubbles from layout cost:
+    content-visibility handles paint; cap node count for very long chats. */
+ var box=document.getElementById('messages');if(!box)return;
+ while(box.children.length>240)box.removeChild(box.firstChild)}
 var currentJob=null,currentES=null,elapsedTimer=null,jobStartedAt=0,lastSeq=0,userScrolledUp=false;
-window.addEventListener('scroll',function(){
- userScrolledUp=(window.innerHeight+window.scrollY)<(document.body.scrollHeight-240)});
-function maybeScroll(el){if(!userScrolledUp&&el)el.scrollIntoView({block:'end'})}
+var chatPinned=true,chatScrollQueued=false;
+function chatScroller(){return document.getElementById('main')}
+function chatNearBottom(){var m=chatScroller();if(!m)return true;
+ return (m.scrollHeight-m.scrollTop-m.clientHeight)<240}
+function chatScrollToBottom(force){
+ if(!force&&!chatPinned){showChatJump(true);return}
+ if(chatScrollQueued)return;chatScrollQueued=true;
+ requestAnimationFrame(function(){chatScrollQueued=false;
+  var m=chatScroller();if(m)m.scrollTop=m.scrollHeight;
+  chatPinned=true;userScrolledUp=false;showChatJump(false)})}
+function showChatJump(on){var b=document.getElementById('chatJumpBtn');
+ if(b)b.style.display=on?'block':'none'}
+function maybeScroll(el){chatScrollToBottom(false)}
+(function(){var m=chatScroller();if(!m)return;
+ m.addEventListener('scroll',function(){
+  chatPinned=chatNearBottom();userScrolledUp=!chatPinned;
+  if(chatPinned)showChatJump(false)},{passive:true})})();
 function fmtElapsed(sec){if(sec<60)return sec+' 秒';return Math.floor(sec/60)+' 分 '+(sec%60)+' 秒'}
 function setProgress(msg){document.getElementById('progress').textContent=msg||''}
 function showJobBar(job){
  var bar=document.getElementById('jobBar');
  bar.innerHTML='<div class="jobbar"><span id="elapsed">⏱️ 0 秒</span>'+
- '<button class="secondary" onclick="jobAct(\'steer\')">👉 輕推一下</button>'+
- '<button class="secondary" onclick="jobAct(\'cancel\')">🛑 中止</button></div>';
+ '<button class="secondary" onclick="steerPrompt()">👉 插話引導</button>'+
+ '<button class="secondary" onclick="jobAct(\'steer\')">⏩ 快一點</button>'+
+ '<button class="secondary" onclick="jobAct(\'cancel\')">⏹ 停止回覆</button>'+
+ '<span class="hint">回覆中直接在下面打字送出，也可以引導方向</span></div>';
  jobStartedAt=Date.now();
  clearInterval(elapsedTimer);
  elapsedTimer=setInterval(function(){
@@ -75,9 +166,13 @@ function stuckBanner(job,ev){
  '<button onclick="jobAct(\'cheap\')">⚡ 換快速模型重跑</button>'+
  '<button class="secondary" onclick="jobAct(\'cancel\')">🛑 中止</button></div></div>';
  maybeScroll(area)}
-function jobAct(action){
+var streamingJob=false,lastSend=null;
+function steerPrompt(){
+ var t=prompt('想怎麼引導這次回覆？例如：簡短一點／先給結論／換個方向');
+ if(t&&t.trim())jobAct('steer',t.trim())}
+function jobAct(action,text){
  if(!currentJob)return;
- var body={action:action};
+ var body={action:action};if(text)body.text=text;
  if(action==='switch'){var sel=document.getElementById('switchBot');body.bot=sel?sel.value:''}
  api('jobs/'+currentJob.id+'/action',{method:'POST',body:JSON.stringify(body)}).then(function(r){
   if(r.error){addBubble('⚠️ '+r.error,'bot');return}
@@ -86,57 +181,138 @@ function jobAct(action){
    addBubble('🔀 已交給 '+(r.job.label||r.job.bot)+' 接手，之前的進度有帶過去。','bot');
    followJob(r.job,'')}
   loadHealth()})}
+function plainProgress(ev){
+ if(ev.type==='tool'){
+  if(ev.phase==='end')return '🤔 想一想下一步…';
+  if(ev.label&&/[\u4e00-\u9fff]/.test(ev.label))return ev.label;
+  var t=String(ev.tool||ev.label||'').toLowerCase();
+  if(/read|cat|view|open/.test(t))return '📖 正在讀檔案…';
+  if(/edit|write|patch|create/.test(t))return '✏️ 正在修改檔案…';
+  if(/bash|shell|exec|command|run/.test(t))return '⚙️ 正在跑指令…';
+  if(/grep|search|find|glob/.test(t))return '🔍 正在搜尋…';
+  if(/test/.test(t))return '🧪 正在跑測試…';
+  if(/web|fetch|http/.test(t))return '🌐 正在查資料…';
+  return '🛠️ 正在處理…'}
+ return ev.label||'🤔 思考中…'}
 function followJob(job,prefixText){
+ streamingJob=true;hideFollowUps();
  currentJob=job;lastSeq=0;
  if(currentES){currentES.close();currentES=null}
- var bubble=document.createElement('div');bubble.className='bubble bot';
- bubble.textContent=prefixText||'';
- document.getElementById('messages').appendChild(bubble);
- maybeScroll(bubble);showJobBar(job);setProgress('🤔 思考中…');
+ var bubble=document.createElement('div');bubble.className='bubble bot streaming';
+ var bubbleBody=fillBubble(bubble,prefixText||'','bot');
+ document.getElementById('messages').appendChild(bubble);trimMessageDom();
+ var fullText=prefixText||'',paintQueued=false,streamDone=false;
+ function paintStream(){
+  if(paintQueued)return;paintQueued=true;
+  requestAnimationFrame(function(){paintQueued=false;
+   if(fullText.length>STREAM_TAIL_CHARS&&!bubble.dataset.expanded){
+    bubbleBody.textContent='…（前面 '+(fullText.length-STREAM_TAIL_CHARS)+' 字先收起來，串流中只顯示最新一段）\n'+
+     fullText.slice(-STREAM_TAIL_CHARS)}
+   else bubbleBody.textContent=fullText;
+   chatScrollToBottom(false)})}
+ function finishStream(){
+  streamDone=true;bubble.classList.remove('streaming');
+  if(fullText.length>STREAM_TAIL_CHARS&&!bubble.querySelector('.bubbleToggle')){
+   var btn=document.createElement('button');btn.type='button';
+   btn.className='bubbleToggle';
+   btn.textContent='📄 回覆很長（共 '+fullText.length+' 字）· 點此展開全部';
+   btn.setAttribute('aria-expanded','false');
+   btn.onclick=function(){
+    var on=bubble.dataset.expanded==='1';
+    if(on){delete bubble.dataset.expanded;
+     bubbleBody.textContent='…（前面 '+(fullText.length-STREAM_TAIL_CHARS)+' 字已收起）\n'+fullText.slice(-STREAM_TAIL_CHARS);
+     btn.textContent='📄 回覆很長（共 '+fullText.length+' 字）· 點此展開全部';
+     btn.setAttribute('aria-expanded','false')}
+    else{bubble.dataset.expanded='1';bubbleBody.textContent=fullText;
+     btn.textContent='📄 收合長回覆';btn.setAttribute('aria-expanded','true')}};
+   bubble.appendChild(btn)}
+  paintStream()}
+ chatScrollToBottom(false);showJobBar(job);setProgress('🤔 思考中…');
  var url='/api/jobs/'+job.id+'/events?token='+encodeURIComponent(token);
  var es=new EventSource(url);currentES=es;
  function onEv(e){
   var ev;try{ev=JSON.parse(e.data)}catch(x){return}
   if(ev.seq)lastSeq=ev.seq;
-  if(ev.type==='text'){bubble.textContent+=ev.text;maybeScroll(bubble)}
-  else if(ev.type==='tool'||ev.type==='status'){if(ev.label)setProgress(ev.label)}
+  if(ev.type==='text'){fullText+=ev.text||'';paintStream()}
+  else if(ev.type==='tool'||ev.type==='status'){
+   setProgress(plainProgress(ev))}
   else if(ev.type==='notice'){stuckBanner(currentJob,ev);setProgress(ev.label)}
   else if(ev.type==='done'||ev.type==='error'){
-   es.close();currentES=null;hideJobBar();
+   es.close();currentES=null;streamingJob=false;hideJobBar();
    document.getElementById('stuckArea').innerHTML='';
-   if(ev.type==='error')bubble.textContent+='\n❌ '+(ev.text||'出錯了');
+   if(ev.type==='error')fullText+='\n❌ '+(ev.text||'出錯了');
+   finishStream();
    if(ev.status==='cancelled')setProgress('🛑 已中止');
    else if(ev.label&&ev.label.indexOf('需要你')>=0)setProgress('🔔 需要你核准（看「需要你」）');
    else setProgress(ev.type==='error'?'❌ 出錯了':'✅ 完成');
    api('jobs/'+job.id).then(function(r){
     /* Same non-streaming fallback as the cat panel: no text events means
        an empty bubble unless we fill it from the job's partial_text. */
-    if(r.job&&r.job.partial_text&&(!bubble.textContent||bubble.textContent===(prefixText||'')))
-     bubble.textContent=(prefixText||'')+r.job.partial_text;
+    if(r.job&&r.job.partial_text&&(!fullText||fullText===(prefixText||''))){
+     fullText=(prefixText||'')+r.job.partial_text;finishStream()}
     if(r.job&&r.job.mentions)addBubble('已自動交棒給 '+r.job.mentions+' 位 Bot。','bot');
     if(r.job&&(r.job.status==='interrupted'||r.job.status==='error')){
      document.getElementById('stuckArea').innerHTML='<div class="stuck"><b>這個工作沒有完成。</b><div>'+
      '<button class="green" onclick="jobAct(\'retry\')">🔁 重新試一次</button>'+
      '<button onclick="jobAct(\'cheap\')">⚡ 換快速模型重跑</button></div></div>'}
-    loadHealth();
-    if(r.job&&r.job.task_id&&ev.type==='done'){
-     var fb=document.createElement('div');fb.className='row';
-     fb.innerHTML='<button class="secondary" onclick="feedback('+jsa(r.job.bot_id)+','+jsa(r.job.task_id)+',\'up\')">👍 做得好</button>'+
-     '<button class="secondary" onclick="feedback('+jsa(r.job.bot_id)+','+jsa(r.job.task_id)+',\'down\')">👎 不太對</button>'+
-     '<button class="secondary" onclick="teachSkill('+jsa(r.job.task_id)+')">🎓 在技能工坊存成技能</button>';
-     document.getElementById('messages').appendChild(fb);maybeScroll(fb)}
+    loadHealth();loadContext();
+    if(ev.type==='done'){
+     var fb=document.createElement('div');fb.className='replyActions';
+     var copyBtn=document.createElement('button');copyBtn.className='secondary';
+     copyBtn.textContent='📋 複製';
+     copyBtn.onclick=function(){copyText(fullText,copyBtn)};
+     fb.appendChild(copyBtn);
+     if(lastSend){
+      var regen=document.createElement('button');regen.className='secondary';
+      regen.textContent='🔄 重新產生';regen.onclick=regenerateLast;
+      fb.appendChild(regen)}
+     if(r.job&&r.job.task_id){
+      var up=document.createElement('button');up.className='secondary';
+      up.textContent='👍 做得好';
+      up.onclick=function(){feedback(r.job.bot_id,r.job.task_id,'up')};
+      var down=document.createElement('button');down.className='secondary';
+      down.textContent='👎 不太對';
+      down.onclick=function(){feedback(r.job.bot_id,r.job.task_id,'down')};
+      var teach=document.createElement('button');teach.className='secondary';
+      teach.textContent='🎓 存成技能';
+      teach.onclick=function(){teachSkill(r.job.task_id)};
+      fb.appendChild(up);fb.appendChild(down);fb.appendChild(teach)}
+     document.getElementById('messages').appendChild(fb);
+     showFollowUps(fullText,r.job&&r.job.follow_up_suggestions,job.id);chatScrollToBottom(false)}
     loadBriefing()})}}
  ['text','tool','status','notice','done','error','heartbeat'].forEach(function(t){
   es.addEventListener(t,onEv)});
  es.onerror=function(){/* EventSource auto-reconnects with Last-Event-ID */}}
-function doSend(text,chief){show('chat');addBubble(text,'me');setProgress('🤔 思考中…');
+function doSend(text,chief){
+ /* Optimistic: show the (collapsed if long) user message and a pending
+    bubble immediately; the POST/stream fill in behind it. */
+ if(currentView!=='chat')show('chat');
+ lastSend={text:text,bot:currentBot,group:currentGroup,chief:!!chief};
+ hideFollowUps();
+ var userBubble=addBubble(text,'me');
+ if(attachments.length){
+  var att=document.createElement('div');att.className='bubbleAttach';
+  attachments.forEach(function(a){
+   if(a.url){var img=document.createElement('img');img.src=a.url;img.alt=a.name;att.appendChild(img)}
+   else{var tag=document.createElement('span');tag.className='fileTag';
+    tag.textContent='📎 '+a.name;att.appendChild(tag)}});
+  userBubble.appendChild(att)}
+ chatPinned=true;chatScrollToBottom(true);
+ var pending=addBubble('⏳ 送出中…','bot pending');
+ setProgress('🤔 思考中…');
  var body={text:text,bot:currentBot,group:currentGroup,attachments:attachments.map(function(a){return a.path}),chief:!!chief};
  attachments=[];renderAttachments();
  api('jobs',{method:'POST',body:JSON.stringify(body)}).then(function(r){
+  if(pending.parentNode)pending.parentNode.removeChild(pending);
   if(r.error||!r.job){setProgress('');addBubble('出錯了：'+(r.error||'未知錯誤'),'bot');return}
   var prefix=r.routed_to?('（交給 '+r.routed_to+'）\n'):'';
+  /* Conversation continuity: follow-ups stay with the bot that replied,
+     and its memory bar becomes visible. */
+  if(r.job.bot_id&&!currentGroup){currentBot=r.job.bot_id;loadContext()}
   followJob(r.job,prefix);
- }).catch(function(e){setProgress('');addBubble('連線出問題，請確認 HerdingCats 視窗還開著。','bot')})}
+ }).catch(function(e){
+  if(pending.parentNode)pending.parentNode.removeChild(pending);
+  setProgress('');addBubble('連線出問題，請確認 HerdingCats 視窗還開著。','bot')})}
 function setPatience(v){api('settings/patience',{method:'POST',body:JSON.stringify({patience:v})}).then(function(r){
  document.getElementById('patienceResult').innerHTML=r.error?esc(r.error):'✅ 耐心程度：'+esc(r.label)})}
 function loadPatience(){api('settings/patience').then(function(r){
@@ -155,7 +331,104 @@ function reattachJobs(){api('jobs').then(function(jobs){
   '<button class="green" onclick="jobAct(\'retry\')">🔁 重新試一次</button>'+
   '<button onclick="jobAct(\'cheap\')">⚡ 換快速模型重跑</button></div></div>'}})}
 function sendAsk(){var el=document.getElementById('askText');var t=el.value.trim();if(!t)return;el.value='';currentBot='';currentGroup='';doSend(t)}
-function sendChat(){var el=document.getElementById('chatText');var t=el.value.trim();if(!t)return;el.value='';doSend(t)}
+function sendChat(){var el=document.getElementById('chatText');var t=el.value.trim();if(!t)return;el.value='';
+ if(streamingJob&&currentJob){
+  /* Natural interrupt: typing while it replies steers the reply. */
+  addBubble('👉 '+t,'me');jobAct('steer',t);return}
+ doSend(t)}
+/* ---------- General assistant (default, chat-first) ---------- */
+function openAssistant(){
+ currentBot='assistant';currentGroup='';
+ document.getElementById('chatTitle').textContent='💬 通用助理';
+ show('chat');loadContext();refreshCapture();loadSkillChips();
+ var msgs=document.getElementById('messages');
+ if(msgs&&!msgs.children.length){
+  var empty=document.getElementById('chatEmpty');
+  if(empty)empty.style.display='block'}
+ setTimeout(function(){document.getElementById('chatText').focus()},60)}
+function quickAction(prefix){
+ if(currentView==='home'){
+  var el=document.getElementById('askText');el.value=prefix;el.focus();
+  el.scrollIntoView({block:'center'});return}
+ openAssistant();
+ var c=document.getElementById('chatText');c.value=prefix;c.focus()}
+function quickSendText(t){
+ if(currentView!=='chat'){currentBot='';currentGroup=''}
+ doSend(t)}
+function copyText(text,btn){
+ function done(){if(btn){var old=btn.textContent;btn.textContent='✅ 已複製';
+  setTimeout(function(){btn.textContent=old},1600)}}
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(text).then(done).catch(function(){fallbackCopy()})}
+ else fallbackCopy();
+ function fallbackCopy(){
+  var ta=document.createElement('textarea');ta.value=text;
+  ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);
+  ta.select();try{document.execCommand('copy')}catch(e){}
+  document.body.removeChild(ta);done()}}
+function jobActionById(id,action,text){
+ api('jobs/'+id+'/action',{method:'POST',body:JSON.stringify({action:action,text:text||''})})
+ .then(function(r){
+  if(r.error){addBubble('⚠️ '+r.error,'bot');return}
+  if(r.job)followJob(r.job,'')}).catch(function(){
+  addBubble('連線出問題，請確認 HerdingCats 視窗還開著。','bot')})}
+function regenerateLast(){
+ if(streamingJob)return;
+ if(currentJob&&currentJob.id){jobActionById(currentJob.id,'regenerate','');return}
+ if(!lastSend)return;
+ currentBot=lastSend.bot;currentGroup=lastSend.group;
+ doSend(lastSend.text,lastSend.chief)}
+function hideFollowUps(){
+ var el=document.getElementById('followUpChips');
+ if(el){el.style.display='none';el.innerHTML=''}}
+function showFollowUps(reply,suggestions,jobId){
+ var el=document.getElementById('followUpChips');if(!el)return;
+ el.innerHTML='';
+ /* Prefer backend rule-based suggestions (label/text/action); fall
+    back to local generic chips when the field is absent. */
+ if(suggestions&&suggestions.length&&jobId){
+  suggestions.slice(0,4).forEach(function(sg){
+   var b=document.createElement('button');b.className='chip';
+   b.textContent=sg.label||sg.text;
+   b.onclick=function(){hideFollowUps();
+    if(sg.action==='regenerate'||sg.action==='retry'){
+     jobActionById(jobId,sg.action,'')}
+    else{addBubble(sg.text,'me');jobActionById(jobId,'follow-up',sg.text)}};
+   el.appendChild(b)});
+ }else{
+  var ideas=['繼續深入說明','舉個具體例子','整理成條列重點','用更簡單的話再說一次'];
+  if(/```/.test(reply||''))ideas=['解釋這段程式','幫我加上註解','有更簡潔的寫法嗎？','整理成條列重點'];
+  else if((reply||'').length>800)ideas=['幫我濃縮成三句話','整理成條列重點','列出下一步待辦','繼續深入說明'];
+  ideas.forEach(function(t){
+   var b=document.createElement('button');b.className='chip';b.textContent=t;
+   b.onclick=function(){hideFollowUps();doSend(t)};el.appendChild(b)})}
+ el.style.display='flex'}
+function loadAssistant(){
+ api('assistant').then(function(r){
+  if(!r||r.error&&!r.quick_actions)return;
+  if('demo' in r||r.pi_status)renderDemoBanner(r);
+  var qa=document.getElementById('quickActions');
+  if(qa&&r.quick_actions&&r.quick_actions.length){
+   qa.innerHTML='';
+   r.quick_actions.forEach(function(a){
+    var b=document.createElement('button');b.className='chip';
+    b.textContent=a.label;
+    b.onclick=function(){
+     currentBot=a.bot||'assistant';currentGroup='';
+     var el=document.getElementById('askText');
+     if(el){el.value=a.text||'';el.focus();el.scrollIntoView({block:'center'})}};
+    qa.appendChild(b)});
+   var open=document.createElement('button');open.className='chip';
+   open.textContent='💬 打開助理對話';open.onclick=openAssistant;
+   qa.appendChild(open)}
+  var conv=r.conversation||{};
+  var hero=document.getElementById('assistantHero');
+  if(hero&&conv.turns){
+   var mem=document.getElementById('assistantMemory');
+   if(!mem){mem=document.createElement('div');mem.id='assistantMemory';
+    mem.className='hint';mem.style.marginTop='10px';hero.appendChild(mem)}
+   mem.textContent='🧠 對話記憶：記得我們聊過 '+conv.turns+' 輪，接著聊就好，不用重述背景。'}
+ }).catch(function(){})}
 function loadInbox(){api('inbox').then(function(cards){cards=cards||[];
  var el=document.getElementById('inboxList');
  setNeedsBadge(cards.length);
@@ -392,7 +665,7 @@ function addMCP(){
 function loadWelcome(){api('welcome').then(function(w){
  if(!w.show)return;
  document.getElementById('welcome').style.display='block';
- if(w.demo)document.getElementById('piBanner').style.display='block';
+ renderDemoBanner(w);
  if(w.ai_configured)document.getElementById('setupLead').innerHTML='✅ AI 連線已設定好（'+(w.ai_source==='existing-pi'?'沿用現有的 Pi 設定':'公司 LiteLLM')+'），可以開始了！';
  else if(w.existing_pi&&w.existing_pi.configured){
   document.getElementById('existingOption').style.display='block';
@@ -406,7 +679,7 @@ function renderOnboarding(o){onboardingCache=o;
   document.getElementById('demoFirstResult').innerHTML='<div class="okbox">✅ 成果已在成果庫：<button class="secondary" onclick="show(\'artifacts\');setTimeout(function(){openArtifact('+jsa(o.demo_artifact_id||'')+')},300)">看我的第一個成果</button></div>'}
  document.getElementById('rolePackCards').innerHTML=(o.packs||[]).map(function(pv){var p=pv.pack;
   return '<div class="card"><div class="emoji">'+esc(p.emoji)+'</div><div class="name">'+esc(p.name_zh)+(pv.applied?' ✅ 已套用':'')+'</div>'+
-  '<div class="job">'+esc(p.desc_zh)+'</div><div class="hint" style="margin:8px 0">'+(pv.bots||[]).map(function(b){return esc(b.Emoji)+' '+esc(b.Name)}).join('、')+'<br>版面：'+esc(p.layout_label)+'</div>'+
+  '<div class="job">'+esc(p.desc_zh)+'</div><div class="hint" style="margin:8px 0">'+(pv.bots||[]).map(function(b){return esc(b.Emoji)+' '+esc(b.Name)}).join('、')+'</div>'+
   '<button class="secondary" onclick="previewRolePack('+jsa(p.id)+')">👀 預覽</button> '+
   (pv.applied?'<button class="secondary" onclick="undoRolePack()">↩️ 復原</button>':'<button class="green" onclick="applyRolePack('+jsa(p.id)+')">一鍵套用</button>')+'</div>'}).join('')}
 function runDemoFirst(){var b=document.getElementById('demoFirstBtn');b.disabled=true;b.textContent='整理中…（DEMO）';
@@ -420,7 +693,7 @@ function runDemoFirst(){var b=document.getElementById('demoFirstBtn');b.disabled
 function previewRolePack(id){var pv=null;(onboardingCache&&onboardingCache.packs||[]).forEach(function(x){if(x.pack.id===id)pv=x});
  if(!pv)return;var p=pv.pack;
  document.getElementById('rolePackDetail').innerHTML='<div class="okbox"><b>'+esc(p.emoji)+' '+esc(p.name_zh)+' 預覽</b>（還沒套用）<ul>'+
- (pv.changes||[]).map(function(c){return '<li>'+esc(c)+'</li>'}).join('')+'</ul><b>範例任務</b>（點了填入下方輸入框，不會自動執行）：<div class="chips">'+
+ (pv.changes||[]).filter(function(c){return !/版面|layout/i.test(c)}).map(function(c){return '<li>'+esc(c)+'</li>'}).join('')+'</ul><b>範例任務</b>（點了填入下方輸入框，不會自動執行）：<div class="chips">'+
  (p.examples||[]).map(function(e){return '<button class="chip" onclick="fillExample('+jsa(e.prompt)+')">'+esc(e.title)+'</button>'}).join('')+'</div>'+
  (pv.applied?'<button class="secondary" onclick="undoRolePack()">↩️ 復原這個範本包</button>':'<button class="green" onclick="applyRolePack('+jsa(p.id)+')">✅ 確認套用</button>')+'</div>'}
 function fillExample(text){var t=document.getElementById('askText');if(t){t.value=text;t.focus();t.scrollIntoView({behavior:'smooth',block:'center'})}}
@@ -487,7 +760,7 @@ document.getElementById('setupInsecure').addEventListener('change',function(e){
 function pickThinking(btn){setupThinking=btn.getAttribute('data-th');
  Array.prototype.forEach.call(document.getElementById('thinkingChips').children,function(b){b.style.borderColor=''});
  btn.style.borderColor='#e8762d'}
-function loadSetup(){api('setup').then(function(s){setupConfigured=s.configured;
+function loadSetup(){api('setup').then(function(s){setupConfigured=s.configured;renderDemoBanner(s);
  var el=document.getElementById('setupSummary');
  var ex=s.existing||{};
  existingModels=ex.models||[];
@@ -849,8 +1122,10 @@ function loadHome(){if(homePending)return;homePending=true;api('home').then(func
  renderZone('zonePlanned',h.planned,'還沒有排程、巡邏或觸發器。建立 Bot 時可以一起規劃（預設停用）。');
  document.getElementById('recentDone').innerHTML=(h.recent_done&&h.recent_done.length)?h.recent_done.map(homeCard).join(''):'<div class="hint">還沒有完成的任務，第一件完成後會出現在這裡。</div>';
  document.getElementById('rosterStrip').innerHTML=(h.bots||[]).map(function(b){
-  var dot=b.state==='busy'?'🟠 忙碌中':(b.state==='needs-you'?'🔴 需要你':'🟢 閒置');
-  return '<button class="roster" data-drop-bot="'+esc(b.id)+'" data-drop-name="'+esc(b.name)+'" title="把檔案拖到這位 Bot 身上派工" onclick="openChat('+jsa(b.id)+','+jsa(b.name)+')" title="'+esc(b.detail||'')+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
+  var inMeet=h.meeting_id&&(h.meeting||[]).indexOf(b.id)>=0;
+  var dot=inMeet?'🗣️ 開會中 · 點此進入會議':(b.state==='busy'?'🟠 忙碌中':(b.state==='needs-you'?'🔴 需要你':'🟢 閒置'));
+  var act=inMeet?('enterMeetingUI('+jsa(h.meeting_id)+')'):('openChat('+jsa(b.id)+','+jsa(b.name)+')');
+  return '<button class="roster" data-drop-bot="'+esc(b.id)+'" data-drop-name="'+esc(b.name)+'" title="'+(inMeet?'進入 Bot 會議':'把檔案拖到這位 Bot 身上派工')+'" onclick="'+act+'">'+avatarHTML(b.emoji,b.color,36)+'<span><b>'+esc(b.name)+'</b><br><small>'+dot+'</small></span></button>'}).join('');
  setNeedsBadge(h.counts.needs_you);
  renderOffice(h);
 }).catch(function(){}).then(function(){homePending=false})}
@@ -1093,7 +1368,7 @@ function maybeMorningFirstOpen(){api('daily/morning').then(function(m){
  if(m.first_open_today){var w=document.getElementById('welcome');
   if(!w||w.style.display==='none')show('morning')}}).catch(function(){})}
 
-loadHealth();loadBots();setTimeout(maybeMorningFirstOpen,1200);loadSpaces();loadTheme();loadLayout();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadSkillPatterns();loadHome();
+loadHealth();loadBots();if(typeof loadAssistant==='function')loadAssistant();setTimeout(maybeMorningFirstOpen,1200);loadSpaces();loadTheme();loadLayout();loadWelcome();reattachJobs();loadProjects();loadBriefing();loadSkills();loadSkillPatterns();loadHome();
 setInterval(function(){if(!document.hidden)loadHealth()},15000);
 setInterval(function(){if(!document.hidden)pollLayout()},3000);
 setInterval(function(){if(!document.hidden&&document.getElementById('view-home').style.display!=='none')loadHome()},5000);
@@ -1232,7 +1507,7 @@ function downloadCSV(){window.location='/api/cost/csv?token='+encodeURIComponent
 var viewTitles={home:'🏠 首頁',morning:'🌅 晨報',offwork:'🌙 下班交接',weekly:'🏆 Bot 週報',wall:'🧱 私有分享牆',chat:'💬 對話',team:'👥 團隊協作',meetings:'🗣️ Bot 會議',goals:'🎯 目標',inbox:'🔔 需要你',tasks:'📋 任務',projects:'📁 專案',triggers:'⚡ 自動化',artifacts:'📦 成果庫',skills:'🎓 技能工坊',cost:'💰 成本中心',spaces:'🪟 空間',gallery:'🛍️ Gallery',settings:'⚙️ 設定'};
 var currentView='home';
 var _show=show;
-show=function(v){currentView=v;_show(v);
+show=function(v){var sameView=(currentView===v);currentView=v;_show(v);
  var adv=document.getElementById('advNav');
  if(adv&&['team','meetings','goals','artifacts','skills','triggers','projects','tasks','cost','settings'].indexOf(v)>=0)adv.open=true;
  var t=document.getElementById('viewTitle');if(t)t.textContent=viewTitles[v]||v;
@@ -1240,7 +1515,7 @@ show=function(v){currentView=v;_show(v);
  ['home','morning','offwork','weekly','wall','chat','team','meetings','goals','inbox','tasks','projects','triggers','artifacts','skills','cost','spaces','gallery','settings'].forEach(function(x){
   var b=document.getElementById('tab-'+x);if(b)b.setAttribute('aria-current',x===v?'page':'false')});
  closeSidebar();
- var m=document.getElementById('main');if(m)m.scrollTop=0};
+ var m=document.getElementById('main');if(m&&!sameView)m.scrollTop=0};
 function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('scrim').classList.add('on')}
 function closeSidebar(){var sb=document.getElementById('sidebar');if(sb)sb.classList.remove('open');
  var sc=document.getElementById('scrim');if(sc)sc.classList.remove('on')}
@@ -1279,10 +1554,8 @@ function palActions(){var a=[];
  a.push({icon:'🌙',label:'切換深色／淺色',hint:'動作',run:toggleTheme});
  a.push({icon:'🎨',label:'換外觀（Gallery 商店）',hint:'客製化',run:function(){show('gallery')}});
  a.push({icon:'🏢',label:'切換辦公室場景',hint:'客製化',run:function(){show('home');toggleOffice()}});
- a.push({icon:'🛍️',label:'開啟 Gallery（版面/mod/主題/空間）',hint:'Gallery',run:function(){show('gallery')}});
+ a.push({icon:'🛍️',label:'開啟 Gallery（mod/主題/空間）',hint:'Gallery',run:function(){show('gallery')}});
  a.push({icon:'🪟',label:'開啟 Bot 空間',hint:'空間',run:function(){show('spaces')}});
- a.push({icon:'🧩',label:'輪切版面（Ctrl+Shift+L）',hint:'版面',run:function(){cycleLayout()}});
- (layoutState.layouts||[]).forEach(function(l){a.push({icon:'🧩',label:'使用 '+l.name+' layout',hint:'版面',run:function(){switchLayout(l.name)}})});
  (botsCache||[]).forEach(function(b){a.push({icon:b.Emoji||'🤖',label:'和 '+b.Name+' 聊聊',hint:'Bot',run:function(){openChat(b.ID,b.Name)}})});
  (palCache.projects||[]).forEach(function(p){a.push({icon:'📁',label:'切換專案：'+p.name,hint:'專案',run:function(){useProject(p.id)}})});
  (palCache.skills||[]).forEach(function(sk){a.push({icon:'🎓',label:'執行技能：'+(sk.name||sk.id),hint:'技能',run:function(){show('home');runSkillUI(sk.id)}})});
@@ -1330,7 +1603,6 @@ document.addEventListener('keydown',function(e){
  var tag=(e.target&&e.target.tagName)||'';
  var typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.isComposing;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette();return}
- if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='l'){e.preventDefault();cycleLayout();return}
  if(e.key==='Escape'){closePalette();closeHelp();toggleCat(false);closeInspector();closeSidebar();closeModal();toggleLayoutMenu(false);toggleLayoutDrawer(false);closeOfficeCard();return}
  if(typing)return;
  if(e.key==='?'){e.preventDefault();openHelp();return}
@@ -1607,7 +1879,7 @@ function renderThemeGuide(firstRun){var steps=[
   (guideStep<2?'<button class="green" onclick="guideNext()">下一步 ➤</button>'
    :'<button class="green" onclick="finishThemeGuide()">🎉 完成，開始玩</button>')+
   '<button class="secondary" onclick="finishThemeGuide()">跳過引導</button></div>'+
-  '<div class="hint">之後隨時點首頁「？引導」重看，或問右下角貓咪小幫手「怎麼換版面」。</div>')}
+  '<div class="hint">之後隨時點首頁「？引導」重看，或問右下角貓咪小幫手。</div>')}
 function guideNext(){guideStep=Math.min(2,guideStep+1);renderThemeGuide()}
 function guideTryPrompt(){closeModal();show('home');
  var el=document.getElementById('themePrompt');el.value='深海夜晚、辦公室場景';applyThemePrompt()}
@@ -2037,9 +2309,15 @@ function officeZoomAt(px,py,f){var cam=office.cam;
   bots.forEach(function(b,i){var d=deskPos(i);
    if(Math.abs(w.x-d.x)<56&&w.y>d.y-52&&w.y<d.y+58)found=i});
   return found}
+ function inMeetingRoom(w){return w.x>796&&w.x<1216&&w.y>44&&w.y<404}
  cv.addEventListener('pointerdown',function(e){
   var w=worldPos(e);var c=botAt(w);var seat=deskSeatAt(w);
   office.moved=false;
+  /* Bots seated in the meeting room are not draggable desks: a click
+     there must enter the meeting, not open a bot card / start a drag. */
+  if(inMeetingRoom(w)&&(lastHome&&(lastHome.meeting_id||(lastHome.meeting||[]).length))){
+   office.dragBot=null;office.drag={x:e.clientX,y:e.clientY};
+   cv.setPointerCapture(e.pointerId);return}
   if(c||seat>=0){
    var bots=orderedOfficeBots();
    var bot=c?c.bot:bots[seat];
@@ -2083,15 +2361,15 @@ function officeZoomAt(px,py,f){var cam=office.cam;
    }else officeDraw();
    return}
   if(wasDrag)return;
+  if(inMeetingRoom(w)){closeOfficeCard();officeMeetingClick();return}
   var best=botAt(w);
-  if(best){openOfficeCard(best.bot.id);return}
+  if(best){
+   if(best.inMeeting&&lastHome&&lastHome.meeting_id){enterMeetingUI(lastHome.meeting_id);return}
+   openOfficeCard(best.bot.id);return}
   var seat=deskSeatAt(w);
   if(seat>=0){var seatBot=orderedOfficeBots()[seat];
    if(seatBot){openOfficeCard(seatBot.id);return}}
-  closeOfficeCard();
-  if(w.x>796&&w.x<1216&&w.y>44&&w.y<404){
-   if(lastHome&&lastHome.meeting_id){show('meetings');openMeeting(lastHome.meeting_id)}
-   else show('team')}});
+  closeOfficeCard()});
  cv.addEventListener('wheel',function(e){e.preventDefault();
   var rect=cv.getBoundingClientRect();
   officeZoomAt(e.clientX-rect.left,e.clientY-rect.top,e.deltaY<0?1.12:0.89)},{passive:false});
@@ -2123,7 +2401,7 @@ function layoutRestoreNodes(){
   else o.parent.appendChild(o.el)});
  var scene=document.getElementById('officeScene');
  if(scene&&curTheme)scene.classList.toggle('on',curTheme.scene==='office');
- var cat=document.getElementById('catPanel');if(cat)cat.classList.remove('open');
+ if(typeof applyCatState==='function')applyCatState();
  var sb=document.getElementById('sidebar');if(sb)sb.classList.remove('open');
  var scrim=document.getElementById('scrim');if(scrim)scrim.classList.remove('on')}
 function layoutCollectBlocks(node,out){
@@ -2161,9 +2439,11 @@ function layoutMountBlock(node){
   head.textContent=node.title||layoutBlockLabels[node.block]||node.block;wrap.appendChild(head);
   var bd=document.createElement('div');bd.className='layoutBlockBody';bd.appendChild(el);wrap.appendChild(bd)}
  else wrap.appendChild(el);
- el.style.display=(node.block==='sidebar'||node.block==='office'||node.block==='cat-helper')?'flex':'block';
+ el.style.display=(node.block==='sidebar'||node.block==='office')?'flex':'block';
  if(node.block==='office'){el.classList.add('on')}
- if(node.block==='cat-helper'){el.classList.add('open')}
+ /* Cat helper: mounting into a layout block must never pop it open;
+    visibility is owned solely by toggleCat()/applyCatState(). */
+ if(node.block==='cat-helper'&&typeof applyCatState==='function')applyCatState();
  return wrap}
 function layoutRenderNode(node,path){
  if(!node)return document.createElement('div');
@@ -2216,8 +2496,37 @@ function layoutAfterMount(){
   if(!el.querySelector('iframe'))mountMod(el,el.getAttribute('data-mod-host'))});
  document.querySelectorAll('[data-space-host]').forEach(function(el){
   if(!el.querySelector('iframe'))mountSpace(el,el.getAttribute('data-space-host'))})}
+var layoutMigrating=false,layoutMigrateAt=0;
+function layoutPayloadIsClassic(payload){
+ if(!payload)return true;
+ var name=(payload.layout&&payload.layout.name)||payload.effective||payload.active||'classic';
+ return name==='classic'&&(payload.active||'classic')==='classic'&&
+  (payload.effective||payload.active||'classic')==='classic'}
+function migrateLayoutToClassic(payload,quiet){
+ /* Stored non-classic layout -> classic on load. Render classic DOM
+    immediately (no flash of the old layout, no cat pop), then persist
+    the migration through the existing reset endpoint. */
+ layoutState.active='classic';layoutState.effective='classic';
+ layoutState.legacy=true;layoutState.blocks={};layoutState.error='';
+ layoutRememberOrig();layoutRestoreNodes();
+ var root=document.getElementById('layoutRoot');
+ if(root){root.style.display='none';root.innerHTML=''}
+ var mainEl=document.getElementById('mainScroll');if(mainEl)mainEl.style.display='';
+ var drawer=document.getElementById('layoutDrawer');
+ if(drawer)drawer.classList.remove('open');
+ var dt=document.getElementById('layoutDrawerToggle');if(dt)dt.style.display='none';
+ document.body.classList.remove('layout-retro98');
+ layoutUpdateButton();
+ if(typeof applyCatState==='function')applyCatState();
+ if(layoutMigrating||Date.now()-layoutMigrateAt<15000)return;
+ layoutMigrating=true;layoutMigrateAt=Date.now();
+ api('layouts/reset',{method:'POST',body:'{}'}).then(function(r){
+  layoutMigrating=false;
+  if(r&&r.layout&&layoutPayloadIsClassic(r))renderLayout(r,true);
+ }).catch(function(){layoutMigrating=false})}
 function renderLayout(payload,quiet){
  if(!payload||!payload.layout)return;
+ if(!layoutPayloadIsClassic(payload)){migrateLayoutToClassic(payload,quiet);return}
  var prevError=layoutState.error;
  layoutState.active=payload.active||'classic';
  layoutState.effective=payload.effective||layoutState.active;
@@ -2263,14 +2572,12 @@ function renderLayout(payload,quiet){
   layoutAfterMount();
  }
  layoutUpdateButton();layoutRenderMenu();
- if(layoutState.error&&layoutState.error!==prevError){
-  toast('⚠️ '+layoutState.error+'（按 Ctrl+Shift+L 或版面選單可切換）')}
- else if(!quiet&&payload.message)toast(payload.message)}
+ if(typeof applyCatState==='function')applyCatState();
+ if(!quiet&&payload.message&&layoutPayloadIsClassic(payload))toast(payload.message)}
 function layoutUpdateButton(){
  var btn=document.getElementById('layoutBtn');if(!btn)return;
- var label=layoutState.active;
- layoutState.layouts.forEach(function(l){if(l.name===layoutState.active)label=l.label||l.name});
- btn.textContent='🧩 版面：'+label+' ▾'}
+ btn.style.display='none';btn.setAttribute('aria-hidden','true');btn.tabIndex=-1;
+ btn.textContent='🧩 版面：經典 ▾'}
 function layoutRenderMenu(){
  var menu=document.getElementById('layoutMenu');if(!menu)return;
  var html='<div class="hint" style="padding:4px 8px">版面是 ~/.herdingcats/layouts/*.json，改檔存檔即時生效（hot-reload）。Ctrl+Shift+L 輪切。</div>';
@@ -2286,8 +2593,7 @@ function layoutRenderMenu(){
  menu.innerHTML=html}
 function toggleLayoutMenu(force){
  var menu=document.getElementById('layoutMenu');
- var open=(typeof force==='boolean')?force:!menu.classList.contains('open');
- menu.classList.toggle('open',open);if(open)layoutRenderMenu()}
+ if(menu){menu.classList.remove('open');menu.style.display='none'}}
 function layoutFirstView(layout){
  var found=null;
  (function walk(n){if(!n||found)return;
@@ -2301,16 +2607,13 @@ function layoutShowAfterSwitch(payload){
  if(layoutState.legacy||curInLayout){show(currentView||'home');return}
  show(layoutFirstView(payload&&payload.layout)||'home')}
 function switchLayout(name){
+ /* Classic is the only visible/default layout; other layout code is
+    retained but no UI path may switch to it. */
  toggleLayoutMenu(false);
- api('layouts/switch',{method:'POST',body:JSON.stringify({name:name})}).then(function(r){
-  if(r.error){toast('❌ '+r.error);return}
-  renderLayout(r);layoutShowAfterSwitch(r)}).catch(function(){toast('❌ 連線出問題')})}
-function cycleLayout(){
- var names=layoutState.layouts.filter(function(l){return l.valid!==false})
-  .map(function(l){return l.name});
- if(!names.length)names=['classic','office-first','board','chat-focus','retro98'];
- var i=names.indexOf(layoutState.active);
- switchLayout(names[(i+1)%names.length])}
+ if(name&&name!=='classic'){migrateLayoutToClassic(null,true);return}
+ api('layouts/reset',{method:'POST',body:'{}'}).then(function(r){
+  if(r&&r.layout)renderLayout(r,true)}).catch(function(){})}
+function cycleLayout(){switchLayout('classic')}
 function resetLayout(){
  toggleLayoutMenu(false);
  api('layouts/reset',{method:'POST',body:'{}'}).then(function(r){
@@ -2345,10 +2648,9 @@ function loadLayout(){
 function pollLayout(){
  api('layouts/active').then(function(r){
   if(!r||!r.layout)return;
-  if(r.etag!==layoutState.etag||r.active!==layoutState.active||(r.error||'')!==layoutState.error){
-   api('layouts').then(function(full){
-    renderLayout(full||r,true);
-    toast('🧩 版面已更新（hot-reload）：'+layoutState.active)})}
+  if(!layoutPayloadIsClassic(r)){migrateLayoutToClassic(r,true);return}
+  if(r.etag!==layoutState.etag||r.active!==layoutState.active){
+   api('layouts').then(function(full){renderLayout(full||r,true)})}
  }).catch(function(){})}
 function toggleLayoutDrawer(force){
  var d=document.getElementById('layoutDrawer');
@@ -2370,6 +2672,15 @@ function layoutShowHook(v){
 
 /* ---------- Office bot card (click a bot) ---------- */
 var officeCardBot='';
+function enterMeetingUI(id){
+ if(!id){show('meetings');return}
+ closeOfficeCard();show('meetings');openMeeting(id);
+ setTimeout(function(){var room=document.getElementById('meetingRoom');
+  if(room)room.scrollIntoView({block:'start'})},60)}
+function officeMeetingClick(){
+ if(lastHome&&lastHome.meeting_id){enterMeetingUI(lastHome.meeting_id);return true}
+ if(lastHome&&(lastHome.meeting||[]).length){show('team');return true}
+ show('meetings');return true}
 function openOfficeCard(botId){
  var bots=(lastHome&&lastHome.bots)||[];
  var b=null;bots.forEach(function(x){if(x.id===botId)b=x});
@@ -2396,7 +2707,11 @@ function openOfficeCard(botId){
   if(b.needs_kind!=='candidate')
    html+='<button class="secondary" onclick="officeCardAnswer('+jsa(b.needs_id)+')">💬 回答</button>';
   html+='</div></div>'}
- html+='<div class="ocBtns"><button onclick="closeOfficeCard();openChat('+jsa(b.id)+','+jsa(b.name)+')">💬 開對話</button>'+
+ var inMeet=lastHome&&(lastHome.meeting||[]).indexOf(b.id)>=0;
+ if(inMeet)html+='<div class="ocRow"><b>🗣️ 開會中：</b>'+esc(lastHome.meeting_goal||'Bot 會議進行中')+'</div>';
+ html+='<div class="ocBtns">'+
+  (inMeet&&lastHome.meeting_id?'<button class="green" onclick="enterMeetingUI('+jsa(lastHome.meeting_id)+')">🗣️ 進入會議</button>':'')+
+  '<button onclick="closeOfficeCard();openChat('+jsa(b.id)+','+jsa(b.name)+')">💬 開對話</button>'+
   '<button class="secondary" onclick="closeOfficeCard()">關閉</button></div>'+
   '<div class="hint" style="margin-top:8px">拖曳 Bot 或桌子到另一張桌子可以換座位（會存起來）。</div>';
  card.innerHTML=html;card.classList.add('open')}
@@ -2422,6 +2737,7 @@ function officeCardAnswer(id){
 
 /* ---------- Bot meetings (live room) ---------- */
 var meetingId='',meetingES=null,meetingPoll=null;
+var meetingSpeechSig='',meetingLastView=null,meetingExpanded={},meetingResultShownFor='';
 var meetingPhases=[['agenda','📋 議程'],['proposals','💡 提案'],['critique','🔍 批判'],['revision','✏️ 修訂'],['vote','🗳️ 投票'],['decision','⚖️ 決策'],['done','✅ 結束']];
 function meetingPhaseName(ph){var m={agenda:'📋 議程',proposals:'💡 提案',critique:'🔍 批判',revision:'✏️ 修訂',vote:'🗳️ 投票',decision:'⚖️ 決策',done:'✅ 結束',cancelled:'🛑 已取消',escalated:'🔔 需要你決定'};return m[ph]||ph}
 function meetingBotMeta(view,id){if(view&&view.bots&&view.bots[id])return view.bots[id];
@@ -2435,7 +2751,9 @@ function loadMeetings(){
   document.getElementById('meetingHistory').innerHTML=(rows||[]).slice().reverse().map(function(m){
    return '<div class="item"><b>'+esc(m.phase_zh)+'</b> '+esc(m.topic)+(m.demo?' <span class="hint">DEMO</span>':'')+
    '<div class="hint">'+esc(m.id)+' · 主席 '+esc(m.chair)+' · 參加者 '+esc((m.participants||[]).join('、'))+' · '+m.speeches+' 發言</div>'+
-   '<button class="secondary" onclick="openMeeting('+jsa(m.id)+')">'+(m.status==='running'?'👀 即時觀看':'▶️ 重播紀錄')+'</button></div>'}).join('')
+   '<button class="secondary" onclick="openMeeting('+jsa(m.id)+')">'+(m.status==='running'?'👀 即時觀看':'▶️ 重播紀錄')+'</button> '+
+   (m.status==='running'?'':'<button class="secondary" onclick="meetingQuickView(this,'+jsa(m.id)+')">⚡ 快速看結果</button>')+
+   '<div class="meetingQuick" style="display:none"></div></div>'}).join('')
    ||'<div class="hint">還沒有會議，在上面開第一場吧。</div>';
   var live=(rows||[]).filter(function(m){return m.status==='running'})[0];
   if(live&&!meetingId)openMeeting(live.id)})}
@@ -2453,13 +2771,52 @@ function proposeMeetingUI(){var body=meetingFormBody();if(!body.topic){toast('�
  api('meetings/propose',{method:'POST',body:JSON.stringify(body)}).then(function(r){
   if(r.error){toast('❌ '+r.error);return}
   toast('🤖 Bot 已提議開會，進「需要你」等你核准');loadMeetings();loadHealth()})}
-function openMeeting(id){meetingId=id;document.getElementById('meetingRoom').style.display='block';
+function meetingIsTerminal(m){
+ return m&&(m.status!=='running'||['done','cancelled','escalated'].indexOf(m.phase)>=0)}
+function meetingResultHTML(view){
+ var m=view.meeting;if(!m)return '';
+ var t=view.tally||{approve:0,reject:0,abstain:0};
+ var acts=m.action_items||[];
+ var html='<div class="meetingResultCard"><h3>⚡ 會議結果速覽</h3>';
+ html+='<div><b>狀態：</b>'+esc(meetingPhaseName(m.phase))+(m.demo?' · DEMO 模擬':'')+
+  ' · 🗳️ ✅ '+t.approve+' / ❌ '+t.reject+' / ➖ '+t.abstain+
+  ' · 💬 '+(m.speeches||[]).length+' 則發言</div>';
+ if(m.decision)html+='<div class="meetingDecisionText"><b>⚖️ 決策：</b>'+esc(m.decision)+'</div>';
+ else html+='<div class="hint">尚無決策文字。</div>';
+ if((m.proposals||[]).length)
+  html+='<div><b>💡 提案：</b>'+m.proposals.map(function(pr){
+   var b=meetingBotMeta(view,pr.bot_id);
+   return esc(b.emoji)+' '+esc(pr.title)}).join('；')+'</div>';
+ if(acts.length)html+='<div><b>✅ 行動項目（'+acts.length+'）：</b><ul class="meetingActList">'+
+  acts.map(function(ai){var b=meetingBotMeta(view,ai.bot_id);
+   return '<li>'+(ai.risk==='high'?'🔔 ':'')+esc(ai.title)+' <span class="hint">負責 '+esc(b.name)+' · '+esc(ai.status)+
+    (ai.status==='held'?'（到「需要你」核准後才執行）':'')+'</span></li>'}).join('')+'</ul></div>';
+ else html+='<div class="hint">沒有行動項目。</div>';
+ if(m.minutes_artifact_id)
+  html+='<button class="secondary" onclick="show(\'artifacts\');setTimeout(function(){openArtifact('+jsa(m.minutes_artifact_id)+')},300)">📦 看會議紀錄成果</button>';
+ return html+'</div>'}
+function meetingQuickView(btn,id){
+ var slot=btn.parentNode.querySelector('.meetingQuick');if(!slot)return;
+ if(slot.style.display!=='none'){slot.style.display='none';btn.textContent='⚡ 快速看結果';return}
+ slot.style.display='block';slot.innerHTML='<div class="hint">載入結果中…</div>';
+ btn.textContent='⚡ 收起結果';
+ api('meetings/'+id).then(function(r){
+  slot.innerHTML=r.error?('<div class="warn">❌ '+esc(r.error)+'</div>'):meetingResultHTML(r);
+ }).catch(function(){slot.innerHTML='<div class="warn">❌ 載入失敗</div>'})}
+function toggleMeetingSpeech(seq){
+ meetingExpanded[seq]=!meetingExpanded[seq];
+ if(meetingLastView)renderMeeting(meetingLastView,true)}
+function openMeeting(id){meetingId=id;meetingSpeechSig='';meetingExpanded={};
+ document.getElementById('meetingRoom').style.display='block';
  refreshMeeting();connectMeetingES();
  clearInterval(meetingPoll);meetingPoll=setInterval(function(){
   if(document.getElementById('view-meetings').style.display!=='none')refreshMeeting()},3000)}
 function refreshMeeting(){if(!meetingId)return;api('meetings/'+meetingId).then(function(r){if(!r.error)renderMeeting(r)})}
-function renderMeeting(view){var m=view.meeting;if(!m)return;
+function renderMeeting(view,forceSpeeches){var m=view.meeting;if(!m)return;
+ meetingLastView=view;
  document.getElementById('meetingTitle').textContent='🗣️ '+m.topic+'（'+meetingPhaseName(m.phase)+(m.demo?' · DEMO 模擬發言':'')+'）';
+ /* Internal stages live in a collapsed <details> (see HTML): live view
+    shows only the Slack-like bot chat below. */
  document.getElementById('meetingPhases').innerHTML=meetingPhases.map(function(p){
   return '<span class="phaseChip'+(p[0]===m.phase?' on':'')+'">'+p[1]+'</span>'}).join('')+
   (m.phase==='cancelled'||m.phase==='escalated'?'<span class="phaseChip on">'+meetingPhaseName(m.phase)+'</span>':'');
@@ -2479,17 +2836,6 @@ function renderMeeting(view){var m=view.meeting;if(!m)return;
   return '<div class="tcard"><div class="st">'+esc(b.emoji)+' '+esc(b.name)+'</div><b>'+esc(p.title)+'</b>'+
    '<div class="hint" style="white-space:pre-wrap">'+esc((p.body||'').slice(0,300))+'</div></div>'}).join('')
   ||'<div class="hint">提案進行中…</div>';
- var items=(m.speeches||[]).map(function(sp){return {at:sp.at,sp:sp}});
- (m.interjections||[]).forEach(function(x){items.push({at:x.at,user:x.text})});
- items.sort(function(a,b){return String(a.at)<String(b.at)?-1:1});
- var lastSeq=(m.speeches||[]).length?(m.speeches[m.speeches.length-1].seq):0;
- document.getElementById('meetingSpeeches').innerHTML=items.map(function(it){
-  if(it.user)return '<div class="meetSpeech"><div class="bubble me"><span class="who">🙋 你（插話）</span><div>'+esc(it.user)+'</div></div></div>';
-  var sp=it.sp;var b=meetingBotMeta(view,sp.bot_id);
-  return '<div class="meetSpeech'+(sp.seq===lastSeq&&m.status==='running'?' latest':'')+'">'+avatarHTML(b.emoji,b.color,44)+
-   '<div class="bubble bot"><span class="who">'+esc(b.name)+'</span><span class="ph">'+meetingPhaseName(sp.phase)+(sp.demo?' · DEMO':'')+'</span>'+
-   '<div>'+esc(sp.text)+'</div></div></div>'}).join('')||'<div class="hint">會議開始中…</div>';
- var box=document.getElementById('meetingSpeeches');box.scrollTop=box.scrollHeight;
  document.getElementById('meetingDecision').innerHTML=m.decision?
   '<div class="item"><b>⚖️ 決策</b><div>'+esc(m.decision)+'</div>'+
   (m.minutes_artifact_id?'<div class="hint">📦 會議紀錄已存成果庫：'+esc(m.minutes_artifact_id)+'</div>':'')+'</div>':'';
@@ -2498,7 +2844,47 @@ function renderMeeting(view){var m=view.meeting;if(!m)return;
   return '<div class="item"><span class="'+(ai.risk==='high'?'riskHigh':'riskLow')+'">'+(ai.risk==='high'?'🔔 高風險':'✅ 低風險')+'</span> '+
    esc(ai.title)+'<div class="hint">負責 '+esc(b.name)+' · 狀態 '+esc(ai.status)+(ai.task_id?' · 任務 '+esc(ai.task_id):'')+
    (ai.risk_why?' · '+esc(ai.risk_why):'')+(ai.status==='held'?'（到「需要你」核准後才執行）':'')+'</div></div>'}).join('')
-  ||'<div class="hint">決策後會列出行動項目。</div>'}
+  ||'<div class="hint">決策後會列出行動項目。</div>';
+ /* Result quick view appears as soon as the meeting ends. */
+ var resultEl=document.getElementById('meetingResult');
+ if(resultEl){
+  if(meetingIsTerminal(m)){
+   resultEl.innerHTML=meetingResultHTML(view);resultEl.style.display='block';
+   if(meetingResultShownFor!==m.id){meetingResultShownFor=m.id;
+    toast('⚡ 會議結束，結果速覽在會議室上方')}}
+  else{resultEl.style.display='none';resultEl.innerHTML=''}}
+ /* Slack-like chat: avatar + name + phase/time, plain text. Re-render
+    only when speeches actually change (poll/SSE/heartbeat must not
+    rebuild the DOM or yank scroll), and keep the reader's place. */
+ var speeches=m.speeches||[],inter=m.interjections||[];
+ var sig=m.id+'|'+speeches.length+'|'+(speeches.length?speeches[speeches.length-1].seq:0)+
+  '|'+inter.length+'|'+m.status+'|'+(m.current_speaker||'');
+ if(!forceSpeeches&&sig===meetingSpeechSig)return;
+ meetingSpeechSig=sig;
+ var items=speeches.map(function(sp){return {at:sp.at,sp:sp}});
+ inter.forEach(function(x){items.push({at:x.at,user:x.text})});
+ items.sort(function(a,b){return String(a.at)<String(b.at)?-1:1});
+ var lastSeq=speeches.length?speeches[speeches.length-1].seq:0;
+ var box=document.getElementById('meetingSpeeches');
+ var pinned=(box.scrollHeight-box.scrollTop-box.clientHeight)<160;
+ var prevTop=box.scrollTop;
+ box.innerHTML=items.map(function(it){
+  if(it.user)return '<div class="meetSpeech slack me">'+avatarHTML('🙋','#ffe3cc',40)+
+   '<div class="meetBody"><div class="meetHead"><span class="who">你</span><span class="ph">插話</span></div>'+
+   '<div class="meetText">'+esc(it.user)+'</div></div></div>';
+  var sp=it.sp;var b=meetingBotMeta(view,sp.bot_id);
+  var text=String(sp.text||'');
+  var long=text.length>1200&&!meetingExpanded[sp.seq];
+  var shown=long?text.slice(0,1200)+'…':text;
+  return '<div class="meetSpeech slack'+(sp.seq===lastSeq&&m.status==='running'?' latest':'')+'">'+
+   avatarHTML(b.emoji,b.color,40)+
+   '<div class="meetBody"><div class="meetHead"><span class="who">'+esc(b.name)+'</span>'+
+   '<span class="ph">'+meetingPhaseName(sp.phase)+(sp.demo?' · DEMO':'')+'</span></div>'+
+   '<div class="meetText">'+esc(shown)+'</div>'+
+   (text.length>1200?'<button type="button" class="bubbleToggle" onclick="toggleMeetingSpeech('+sp.seq+')">'+
+    (long?('📄 已折疊（共 '+text.length+' 字）· 點此展開'):'📄 收合')+'</button>':'')+
+   '</div></div>'}).join('')||'<div class="hint">會議開始中…</div>';
+ box.scrollTop=pinned?box.scrollHeight:prevTop}
 function connectMeetingES(){if(meetingES)meetingES.close();
  meetingES=new EventSource('/api/meetings/'+meetingId+'/events?token='+encodeURIComponent(token));
  ['speech','phase','vote','decision','action','interjection'].forEach(function(t){
@@ -2520,14 +2906,32 @@ function sendMeetingInterject(){var el=document.getElementById('meetingSay');var
   if(e.key==='Enter'&&!e.shiftKey&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendMeetingInterject()}})})();
 
 /* ---------- Cat helper ---------- */
-var catOpened=false,catBusy=false;
+var catOpened=false,catBusy=false,catIsOpen=false;
+function applyCatState(){
+ var panel=document.getElementById('catPanel');if(!panel)return;
+ panel.classList.toggle('open',catIsOpen);
+ panel.style.display=catIsOpen?'flex':'none';
+ panel.setAttribute('aria-hidden',catIsOpen?'false':'true');
+ var btn=document.getElementById('catBtn');
+ if(btn){btn.setAttribute('aria-expanded',catIsOpen?'true':'false');
+  btn.title=catIsOpen?'縮小貓咪小幫手':'貓咪小幫手，問我任何使用問題喵'}}
+function setCatOpen(open){
+ catIsOpen=!!open;
+ try{localStorage.setItem('hc-cat-open',catIsOpen?'1':'0')}catch(e){}
+ applyCatState();
+ if(catIsOpen){var inp=document.getElementById('catInput');if(inp)inp.focus();
+  if(!catOpened){catOpened=true;catGreet()}}}
 var catPageNames={home:'首頁',morning:'晨報',offwork:'下班交接',chat:'對話',team:'團隊協作',meetings:'Bot 會議',goals:'目標',inbox:'需要你',tasks:'任務',projects:'專案',triggers:'觸發器',artifacts:'成果庫',skills:'技能工坊',cost:'成本中心',settings:'設定'};
 function catBubble(text,who){var d=document.createElement('div');d.className='catMsg '+who;d.textContent=text;
  var box=document.getElementById('catMsgs');box.appendChild(d);box.scrollTop=box.scrollHeight;return d}
-function toggleCat(force){var panel=document.getElementById('catPanel');
- var open=(typeof force==='boolean')?force:!panel.classList.contains('open');
- panel.classList.toggle('open',open);
- if(open){document.getElementById('catInput').focus();if(!catOpened){catOpened=true;catGreet()}}}
+function toggleCat(force){
+ /* Minimize always works, in every layout: state lives here, not in
+    layout CSS. Only an explicit toggle opens the panel. */
+ setCatOpen((typeof force==='boolean')?force:!catIsOpen)}
+/* No auto-open on load, even if a previous session left it open:
+   start minimized and record that choice. */
+try{localStorage.setItem('hc-cat-open','0')}catch(e){}
+applyCatState();
 function catGreet(){api('health').then(function(h){
  var page=catPageNames[currentView]||'首頁';
  var msg='喵！我是貓咪小幫手 🐱 你現在在「'+page+'」頁面。\n';
@@ -2729,6 +3133,7 @@ function galPreview(e){
 function renderGallery(){
  var q=(document.getElementById('galSearch').value||'').toLowerCase();
  var list=galEntries.filter(function(e){
+  if(e.kind==='layout')return false; /* classic-only: no gallery layouts */
   if(galFilter!=='all'&&e.kind!==galFilter)return false;
   return !q||(e.label+e.description+e.category+e.name).toLowerCase().indexOf(q)>=0});
  document.getElementById('galGrid').innerHTML=list.length?list.map(function(e){

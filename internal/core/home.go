@@ -434,13 +434,27 @@ func (a *app) buildHome() *HomeData {
 	// one per TTL process-wide; stale-while-revalidate so buildHome
 	// under a.mu never execs pi/herdr). See perf_web.go.
 	caps := sharedCapabilities()
-	demo := !(caps.pi && a.aiConfigured())
+	st := a.piStatusCached(caps, a.aiConfigured(), a.aiSource())
+	demo := st.Demo
+	banner := homeBanner(demo, a.aiSource(), len(h.NeedsYou))
+	if demo && len(h.NeedsYou) == 0 && st.Reason != "" {
+		banner = "ℹ️ " + st.Reason
+		if st.FixLabel != "" {
+			banner += "（" + st.FixLabel + "）"
+		}
+	} else if !demo && st.ReasonCode != "" && len(h.NeedsYou) == 0 {
+		banner = "⚠️ " + st.Reason
+	}
 	h.Health = map[string]any{
 		"ok": len(h.NeedsYou) == 0 && failed == 0, "failed": failed,
 		"pi": caps.pi, "herdr": caps.herdr,
-		"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(), "demo": demo,
-		"bots":   len(bots),
-		"banner": homeBanner(demo, a.aiSource(), len(h.NeedsYou)),
+		"pi_status": st, "pi_path": st.Path, "pi_source": st.Source,
+		"pi_searched_paths": st.SearchedPaths,
+		"ai_source":         a.aiSource(), "ai_configured": a.aiConfigured(), "demo": demo,
+		"demo_reason_code": st.ReasonCode, "demo_reason": st.Reason,
+		"demo_fix_action": st.FixAction, "demo_fix_label": st.FixLabel,
+		"bots": len(bots), "banner": banner,
+		"quick_actions": quickActions(), "default_bot": "assistant",
 	}
 	h.Counts = map[string]int{
 		"needs_you": len(h.NeedsYou), "running": len(h.Running),

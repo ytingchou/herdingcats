@@ -57,12 +57,27 @@ type capabilitySnapshot struct {
 	pi, herdr, existing bool
 	at                  time.Time
 	key                 string // PATH/HOME/HERDR_ENV the probe ran under
+	// Pi discovery facts for the degraded banner (v0.18).
+	piPath, piSource, piDetail string
+	searchedPaths              []string
+	configuredPath, envPath    string
+	detConfigured              bool
 }
 
 // capCacheKey: installing Pi/Herdr changes PATH (or the Pi home), so a
 // snapshot probed under a different environment must not be served.
 func capCacheKey() string {
-	return os.Getenv("PATH") + "\x00" + os.Getenv("HOME") + "\x00" + os.Getenv("HERDR_ENV")
+	return strings.Join([]string{os.Getenv("PATH"), os.Getenv("HOME"), os.Getenv("HERDR_ENV"),
+		os.Getenv("HERDINGCATS_PI_PATH"), configuredPiPathGlobal(),
+		os.Getenv("LOCALAPPDATA"), os.Getenv("APPDATA"), os.Getenv("HERDINGCATS_DEMO")}, "\x00")
+}
+
+// invalidateCapabilityCache drops the shared snapshot (pi-path changed,
+// RPC outcome recorded) so the next health/home poll re-probes.
+func invalidateCapabilityCache() {
+	sharedCaps.mu.Lock()
+	sharedCaps.snap = capabilitySnapshot{}
+	sharedCaps.mu.Unlock()
 }
 
 // capProbe is a var so tests can count probes. detectPiFiles performs
@@ -70,7 +85,10 @@ func capCacheKey() string {
 var capProbe = func() capabilitySnapshot {
 	d := detectPiFiles()
 	return capabilitySnapshot{pi: d.Installed, existing: d.Configured,
-		herdr: HerdrCapability().Installed}
+		herdr:  HerdrCapability().Installed,
+		piPath: d.Path, piSource: d.Source, piDetail: d.Detail,
+		searchedPaths: d.SearchedPaths, configuredPath: d.ConfiguredPath,
+		envPath: d.EnvPath, detConfigured: d.Configured}
 }
 
 var sharedCaps struct {
@@ -340,6 +358,8 @@ func (ws *webServer) healthAPI(w http.ResponseWriter, r *http.Request) {
 			snap = map[string]any{"ok": true, "inbox_open": 0, "needs_you": 0, "failed": 0,
 				"running": 1, "bots": 0, "pi": false, "herdr": false,
 				"ai_source": "", "ai_configured": false, "demo": false,
+				"pi_status":        PiStatus{Demo: false, ReasonCode: "stale", Reason: "狀態更新中…"},
+				"demo_reason_code": "stale", "demo_reason": "狀態更新中…",
 				"litellm": false, "patience": "normal", "project": "",
 				"triggers_enabled": 0}
 		}
@@ -387,17 +407,22 @@ func (ws *webServer) healthAPI(w http.ResponseWriter, r *http.Request) {
 	// outside healthMu + a.mu, singleflight, stale-while-revalidate.
 	caps := sharedCapabilities()
 	botCount := ws.healthBotCount()
+	st := a.piStatusCached(caps, aiConfigured, aiSource)
 
 	out := map[string]any{"ok": open == 0 && failed == 0, "inbox_open": open, "needs_you": open,
 		"failed": failed, "running": running, "bots": botCount,
 		"pi": caps.pi, "herdr": caps.herdr,
-		"ai_source": aiSource, "ai_configured": aiConfigured,
+		"pi_status": st, "pi_path": st.Path, "pi_source": st.Source,
+		"pi_configured_path": st.ConfiguredPath, "pi_env_path": st.EnvPath,
+		"pi_searched_paths": st.SearchedPaths,
+		"ai_source":         aiSource, "ai_configured": aiConfigured,
 		"existing_pi_configured": caps.existing,
-		"demo":                   !(caps.pi && aiConfigured),
-		"litellm":                litellm,
-		"patience":               patience,
-		"project":                project,
-		"triggers_enabled":       triggers}
+		"demo":                   st.Demo, "demo_reason_code": st.ReasonCode, "demo_reason": st.Reason,
+		"demo_fix_action": st.FixAction, "demo_fix_label": st.FixLabel,
+		"litellm":          litellm,
+		"patience":         patience,
+		"project":          project,
+		"triggers_enabled": triggers}
 	ws.healthMu.Lock()
 	ws.health.snapshot = out
 	ws.health.snapshotAt = time.Now()

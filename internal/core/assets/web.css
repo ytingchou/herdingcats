@@ -403,3 +403,47 @@ body.effect-christmas button.green{background:linear-gradient(135deg,#c81e3a,#9f
 .galThumb .gtMain{flex:1;padding:8px;display:flex;flex-direction:column;gap:6px}
 .galThumb .gtBar{height:8px;border-radius:4px;opacity:.85}.galThumb .gtCard{flex:1;border-radius:8px;padding:6px;font-size:11px;overflow:hidden}
 @media print{#sidebar,#topbar,#catBtn{display:none!important}main{max-width:none}}
+
+/* ===== v0.18: assistant-first chat, classic-only, meeting slack view ===== */
+#layoutBtn,#layoutMenu,#layoutDrawerToggle{display:none!important}
+#demoBanner{background:var(--surface2);border:1px solid var(--amber);border-radius:var(--r);padding:13px 16px;margin:0 0 16px;font-size:15px}
+#demoBanner input{font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-family:inherit}
+#piPathCard input{font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-family:inherit}
+#assistantHero{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);margin:0 0 14px}
+.assistantHead{display:flex;gap:14px;align-items:flex-start}
+.assistantFace{font-size:44px;line-height:1;flex:none}
+#view-home .askbox{margin-bottom:18px}
+#chatEmpty{text-align:center;padding:36px 16px 10px;color:var(--muted)}
+#chatEmpty .assistantFace{font-size:56px}
+#chatJumpBtn{position:sticky;bottom:14px;margin:8px auto;box-shadow:var(--shadow-lg);border-radius:999px;z-index:5}
+.bubbleBody{white-space:pre-wrap;word-break:break-word}
+.bubbleToggle{display:block;margin-top:8px;background:rgba(127,127,127,.16);color:inherit;border:1px solid rgba(127,127,127,.35);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:600;min-height:32px}
+.bubble.streaming .bubbleBody::after{content:'▍';opacity:.55;animation:catBounce 1s ease-in-out infinite}
+.bubble.pending{opacity:.75}
+.bubbleAttach{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.bubbleAttach img{max-width:220px;max-height:180px;border-radius:12px;display:block}
+.bubbleAttach .fileTag{background:rgba(127,127,127,.16);border-radius:999px;padding:4px 11px;font-size:13px}
+.replyActions{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 12px}
+.replyActions button{padding:6px 13px;min-height:34px;font-size:13.5px}
+#followUpChips{margin:10px 0 2px}
+#ctxBar{font-size:14px}
+#catPanel:not(.open){display:none!important}
+#catPanel.open{display:flex!important}
+.layoutBlock[data-block=cat-helper] #catPanel.open,.layoutBlock[data-block=cat-helper] #catPanel:not(.open){position:static;width:100%;height:100%;min-height:380px;border:0;border-radius:0;box-shadow:none}
+#layoutDrawerBody #catPanel{position:static;width:100%;height:100%;min-height:420px;border:0;box-shadow:none}
+#meetingInternals{margin:14px 0;border:1px solid var(--line);border-radius:16px;padding:10px 16px;background:var(--surface)}
+#meetingInternals summary{cursor:pointer;font-weight:700;padding:6px 0;color:var(--muted)}
+.meetingResultCard{background:var(--surface2);border:1.5px solid var(--accent);border-radius:16px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.meetingResultCard h3{margin:0 0 8px}
+.meetingDecisionText{white-space:pre-wrap;margin:10px 0}
+.meetingActList{margin:6px 0;padding-left:22px}
+.meetingQuick{margin-top:10px}
+.meetSpeech.slack{display:flex;gap:11px;margin:0;padding:10px 8px;border-radius:12px;align-items:flex-start}
+.meetSpeech.slack:hover{background:var(--surface2)}
+.meetSpeech.slack.latest{background:var(--surface2);outline:1.5px solid var(--accent)}
+.meetSpeech.slack .meetBody{flex:1;min-width:0}
+.meetSpeech.slack .meetHead{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.meetSpeech.slack .meetText{white-space:pre-wrap;word-break:break-word;margin-top:2px}
+.meetSpeech.slack .bubbleToggle{color:var(--ink)}
+#view-chat .askbox{position:sticky;bottom:12px;z-index:6;box-shadow:var(--shadow-lg)}
+#ctxBar{padding:10px 14px;margin:10px 0}

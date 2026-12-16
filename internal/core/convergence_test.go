@@ -133,7 +133,7 @@ func TestConvergedNavWiring(t *testing.T) {
 	for _, want := range []string{
 		"每天用", "advNav", "進階", "協作", "成果與技能", "自動化與管理",
 		"⚡ 自動化：觸發器、排程、巡邏、今日建議",
-		"Gallery 外觀商店", "在技能工坊存成技能",
+		"Gallery 外觀商店", "存成技能",
 		"LiteLLM 週預算（已併入成本中心）", "評測分頁", "Context 分頁",
 	} {
 		if !strings.Contains(html, want) {

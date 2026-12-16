@@ -48,7 +48,7 @@ func TestWebTokenRequiredAndBotsList(t *testing.T) {
 		t.Fatalf("bots=%d err=%v", len(bots), err)
 	}
 	rec = webReq(h, "GET", "/?token="+testWebToken, "", "")
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "想請 Bot 團隊幫什麼忙") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "通用助理") {
 		t.Fatalf("page code=%d", rec.Code)
 	}
 }
@@ -117,7 +117,7 @@ func mustBot(t *testing.T, a *app, id string) *Bot {
 func TestWebUIIMEAndZhTW(t *testing.T) {
 	for _, want := range []string{
 		"compositionstart", "compositionend", "isComposing", "keyCode!==229",
-		"Shift+Enter", "想請 Bot 團隊幫什麼忙？用中文打就好",
+		"Shift+Enter", "用中文打一句話，自動選 Bot",
 		"修 bug", "寫週報", "查 Jira", "需要你", "一切正常",
 		"mentionList", "paste", "dragover", "preview",
 	} {

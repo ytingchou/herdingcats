@@ -112,20 +112,22 @@ func (a *app) cmdHome() error {
 	a.ensureDefaults()
 	bots, _ := LoadBots(a.store.Home)
 	groups, _ := LoadGroups(a.store.Home)
-	pi, herdr := PiCapability(), HerdrCapability()
+	pi, herdr := a.piCapability(), HerdrCapability()
+	status := a.piStatus(nil)
 	open := a.openInboxCount()
 	if a.json {
 		a.printJSON(map[string]any{"bots": len(bots), "groups": len(groups),
-			"pi_installed": pi.Installed, "herdr_installed": herdr.Installed, "inbox_open": open})
+			"pi_installed": pi.Installed, "herdr_installed": herdr.Installed, "inbox_open": open,
+			"pi_status": status, "demo": status.Demo, "demo_reason_code": status.ReasonCode, "demo_reason": status.Reason})
 		return nil
 	}
 	a.printf("🐱 HerdingCats")
 	a.printf("%s", pick("你自己的 AI Bot 團隊，已經準備好了。不用管 Bot，直接說你想做什麼。",
 		"Your AI Bot team is ready. No Bot management — just say what you want."))
 	a.printf("")
-	piState := pick("未偵測到（先用 DEMO 模式，不花 token）", "not detected (DEMO mode, no tokens)")
-	if pi.Installed {
-		piState = pick("已偵測到 ✓", "detected ✓")
+	piState := status.Reason
+	if pi.Installed && !status.Demo {
+		piState = pick("已偵測到 ✓（"+pi.Path+"）", "detected ✓")
 	}
 	herdrState := pick("未偵測到（選用）", "not detected (optional)")
 	if herdr.Installed {
@@ -249,6 +251,9 @@ func (a *app) cmdAsk(args []string) error {
 		}
 	}
 	bot, err := FindBot(a.store.Home, rule.bot)
+	if err != nil && rule.bot == "assistant" {
+		bot, err = a.ensureAssistantBot()
+	}
 	if err != nil {
 		return err
 	}
@@ -422,7 +427,8 @@ func (a *app) cmdHealth(args []string) error {
 	a.ensureDefaults()
 	a.syncInbox()
 	bots, _ := LoadBots(a.store.Home)
-	pi, herdr := PiCapability(), HerdrCapability()
+	pi, herdr := a.piCapability(), HerdrCapability()
+	status := a.piStatus(nil)
 	open, failed, waiting, running := 0, 0, 0, 0
 	for _, it := range a.store.State.Inbox {
 		if it.Status == "open" {
@@ -446,7 +452,8 @@ func (a *app) cmdHealth(args []string) error {
 	}
 	if a.json {
 		a.printJSON(map[string]any{"bots": len(bots), "pi": pi.Installed, "herdr": herdr.Installed,
-			"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(), "existing_pi_configured": detectPiFiles().Configured,
+			"pi_status": status, "demo": status.Demo, "demo_reason_code": status.ReasonCode, "demo_reason": status.Reason,
+			"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(), "existing_pi_configured": a.detectPiFiles().Configured,
 			"inbox_open": open, "failed": failed, "waiting": waiting, "running": running,
 			"patrols": len(a.store.State.Patrols), "today_tokens": used, "measured_tasks": measured, "preset": presetName})
 		return nil
@@ -463,10 +470,16 @@ func (a *app) cmdHealth(args []string) error {
 	case "litellm":
 		a.printf("  AI 連線：公司 LiteLLM ✓")
 	default:
-		if detectPiFiles().Configured {
+		if a.detectPiFiles().Configured {
 			a.printf("  AI 連線：尚未選擇 — 這台已有 Pi 設定，herdingcats setup 一鍵沿用")
 		} else {
 			a.printf("  AI 連線：尚未設定 — herdingcats setup")
+		}
+	}
+	if status.Demo || status.ReasonCode != "" {
+		a.printf("  ⚠️ %s", status.Reason)
+		if status.FixLabel != "" {
+			a.printf("     修復：%s（herdingcats setup pi-path <路徑> / herdingcats setup）", status.FixLabel)
 		}
 	}
 	a.printf("  Bots: %d%s  Pi: %s  Herdr: %s", len(bots),

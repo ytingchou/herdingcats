@@ -23,6 +23,14 @@ type faqEntry struct {
 }
 
 var helperFAQ = []faqEntry{
+	{[]string{"pi 路徑", "pi path", "找不到 pi", "demo 原因", "降級", "path 不完整"},
+		"找不到 Pi 時不再只看 PATH 喵 🔎 系統會找常見安裝位置（npm/scoop/choco/nvm/bun/volta/brew），DEMO 橫幅會寫出真正原因（找不到 Pi/缺模型或授權/RPC 失敗）。手動指定：橫幅或設定頁填 Pi 路徑，或指令 herdingcats setup pi-path <路徑>，或環境變數 HERDINGCATS_PI_PATH 喵。"},
+	{[]string{"通用助理", "assistant", "預設 bot", "聊天首頁"},
+		"通用助理是預設 Bot 喵 💬 首頁直接聊天：串流回覆、白話工具進度、追問建議、回覆中可插話引導或停止、複製/重新產生、附件內嵌、快速動作 chips。長訊息送出後自動折疊，點按展開喵。"},
+	{[]string{"經典版面", "版面不見", "layout 不見", "只剩經典"},
+		"v0.18 起專注 Bot 本身，只保留經典版面喵：其他版面入口隱藏、舊版面自動遷移回經典，資料不受影響。辦公室與會議仍可從導覽進入喵。"},
+	{[]string{"會議結果", "開會成果", "會議速覽"},
+		"會議結束上方有「⚡ 會議結果速覽」喵：決策、票數、行動項目一次看；歷史會議點「快速看結果」。即時過程只顯示 Bot 對話（像 Slack），內部細節摺疊喵。"},
 	{[]string{"deprecated", "指令不見", "功能去哪", "導覽變了", "收斂", "自動化頁", "race", "tour"},
 		"介面收斂了喵 🧹 左側第一層只剩每天用的五個：首頁、對話、需要你、空間、Gallery；其他收進「▸ 進階」（協作/成果與技能/自動化/專案/任務/成本/設定），⌘K 還是搜得到全部。\n技能建立統一在「🎓 技能工坊」；外觀統一在 Gallery 商店；成本/預算/LiteLLM 用量統一在成本中心；觸發器/排程/巡邏/今日建議統一在「⚡ 自動化」頁，舊排程巡邏已自動遷移不會重複跑。\n舊指令 tour/tui/daemon/registry/host/jira/race/usage/budget/evidence/patience/interrupt/stack 已移除：打舊指令會直接告訴你遷移路徑喵（例如 usage/budget→herdingcats cost、evidence→task show、daemon→watch）。"},
 	{[]string{"怎麼開始", "如何開始", "第一次", "上手", "入門", "getting started", "start", "第一個成果", "30 秒", "30秒"},

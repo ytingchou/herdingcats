@@ -18,6 +18,7 @@
 <div class="navLabel">每天用</div>
 <nav aria-label="主要導覽">
 <div class="tabs">
+<button aria-label="通用助理" id="tab-assistant" onclick="openAssistant()">💬 通用助理</button>
 <button aria-label="導覽" id="tab-home" class="on" onclick="show('home')">🏠 首頁</button>
 <button aria-label="導覽" id="tab-morning" onclick="show('morning')">🌅 晨報</button>
 <button aria-label="導覽" id="tab-offwork" onclick="show('offwork')">🌙 下班交接</button>
@@ -64,21 +65,31 @@
 <div id="topbar">
 <button id="menuBtn" class="secondary" onclick="openSidebar()" aria-label="開啟選單">☰</button>
 <span id="viewTitle">🏠 首頁</span>
-<button class="secondary" id="layoutBtn" onclick="toggleLayoutMenu()" aria-label="切換版面（Ctrl+Shift+L）">🧩 版面：經典 ▾</button>
-<div id="layoutMenu" role="menu" aria-label="版面選單"></div>
+<button class="secondary" id="layoutBtn" style="display:none" aria-hidden="true" tabindex="-1">🧩 版面：經典 ▾</button>
+<div id="layoutMenu" role="menu" aria-label="版面選單" style="display:none" aria-hidden="true"></div>
 <span style="flex:1"></span>
 <button class="secondary" onclick="openPalette()">🔍 搜尋 <kbd>⌘K</kbd></button>
 <button class="green" onclick="openWizard()">✨ 新 Bot</button>
 </div>
 <div id="layoutRoot" style="display:none" aria-label="版面區"></div>
 <main id="mainScroll">
+<div id="demoBanner" style="display:none" role="status">
+<div><b>ℹ️ 目前是練習模式（DEMO）</b></div>
+<div id="demoReason">Bot 會示範流程，但還不會真的改你的檔案。</div>
+<div class="row" style="margin-top:10px">
+<input type="text" id="demoPiPath" placeholder="Pi 執行檔完整路徑（例如 C:/Users/you/AppData/.../pi.exe 或 /usr/local/bin/pi）" aria-label="Pi 執行檔路徑" style="flex:1;min-width:220px">
+<button class="green" onclick="savePiPath('demoPiPath','demoPiResult')">💾 儲存 Pi 路徑</button>
+<button class="secondary" onclick="gotoPiPathSetting()">⚙️ 到設定</button>
+</div>
+<div id="demoPiResult" class="hint" style="margin-top:6px"></div>
+</div>
 <div id="welcome" style="display:none">
 <h2>👋 歡迎來到貓咪團隊！30 秒先看第一個成果</h2>
 <div id="demoFirst"><b>🎉 第一步：不用任何設定，先拿一個成果</b>
 <div class="hint">點下去，貓咪小幫手會用內建範例會議記錄整理出一份重點＋待辦清單（DEMO 本機示範，不連 AI、不花 token、不動你的檔案）。</div>
 <button class="green" id="demoFirstBtn" onclick="runDemoFirst()" style="margin:10px 0">🎉 30 秒拿第一個成果（DEMO）</button>
 <div id="demoFirstResult"></div></div>
-<div><b>🧰 第二步：選你的職務範本包</b> <span class="hint">團隊＋版面＋範例任務一鍵設定，先預覽、可復原</span></div>
+<div><b>🧰 第二步：選你的職務範本包</b> <span class="hint">團隊＋範例任務一鍵設定，先預覽、可復原</span></div>
 <div id="rolePackCards" class="cards" style="margin:12px 0"></div>
 <div id="rolePackDetail"></div>
 <div id="setupLead"><b>🔌 第三步：連上公司 AI（約一分鐘）</b>
@@ -96,6 +107,39 @@
 </div>
 
 <section id="view-home">
+<section id="assistantHero">
+<div class="assistantHead"><span class="assistantFace" aria-hidden="true">🐱</span>
+<div><h2 style="margin:0">嗨，我是通用助理</h2>
+<div class="hint">不用填表、不用選 Bot，像聊天一樣直接說就好。寫作、翻譯、摘要、腦力激盪、整理想法都可以；需要專家時我會自動交給團隊裡合適的 Bot。</div></div></div>
+<div class="chips" id="quickActions">
+<button class="chip" onclick="quickAction('幫我寫一段文字：')">✍️ 幫我寫</button>
+<button class="chip" onclick="quickAction('幫我翻譯成自然的英文：')">🌐 翻譯</button>
+<button class="chip" onclick="quickAction('幫我摘要重點並列出待辦：')">📌 摘要＋待辦</button>
+<button class="chip" onclick="quickAction('陪我腦力激盪，給我幾個不同方向的想法：')">💡 腦力激盪</button>
+<button class="chip" onclick="quickSendText('幫我看今天有哪些事情需要處理，整理晨報給我')">🌅 今天有什麼事</button>
+<button class="chip" onclick="openAssistant()">💬 打開助理對話</button>
+</div>
+</section>
+<div class="askbox">
+<label for="askText" style="font-size:23px;font-weight:700">想聊什麼？直接打就好</label>
+<div class="composerWrap">
+<textarea id="askText" placeholder="例如：幫我把這段話改得更禮貌一點…（打 @ 可以指定 Bot；可貼上圖片或拖放檔案）"></textarea>
+<div class="mentionList" id="mentionList" role="listbox" aria-label="選擇 Bot"></div>
+</div>
+<div class="chips">
+<button class="chip" onclick="chip('幫我修這個 bug：')">🔧 修 bug</button>
+<button class="chip" onclick="chip('產生這週的週報')">📰 寫週報</button>
+<button class="chip" onclick="chip('查 Jira 有哪些逾期工單')">📋 查 Jira</button>
+<button class="chip" onclick="chip('幫我設計一個 API：')">🏗️ 設計 API</button>
+<button class="chip" onclick="chip('review 我的 code，找問題')">🔍 review 我的 code</button>
+</div>
+<div class="attachChips" id="attachArea"></div>
+<button class="secondary" onclick="document.getElementById('fileInput').click()">📎 附加檔案/圖片</button>
+<input type="file" id="fileInput" multiple style="display:none">
+<button onclick="sendAsk()">送出 ➤</button>
+<button class="secondary" onclick="sendChief()">🧭 交給統籌分派</button>
+<div class="hint">Enter 送出（中文選字時不會誤送），Shift+Enter 換行。可以拖放檔案、直接貼上圖片（Ctrl+V），或打 @ 選 Bot。圖片會以檔案路徑交給 Bot，模型能不能看圖取決於它是否支援視覺。</div>
+</div>
 <div id="customBar">
 <div class="row"><b>🎨 換個樣子</b><span class="hint">一句話改整個首頁版面與風格，立刻生效</span>
 <span style="flex:1"></span>
@@ -130,26 +174,6 @@
 <div id="officeCard" role="dialog" aria-label="Bot 卡片"></div>
 <div id="officeHint">拖曳平移 · 滾輪縮放 · 點 Bot 看卡片 · 拖 Bot 換座位 · 點會議室看會議</div>
 <div class="officeTools"><button onclick="officeZoom(1.2)" aria-label="放大">＋</button><button onclick="officeZoom(0.83)" aria-label="縮小">－</button><button onclick="officeFit()">全圖</button></div></div>
-</div>
-<div class="askbox">
-<label for="askText" style="font-size:23px;font-weight:700">想請 Bot 團隊幫什麼忙？用中文打就好</label>
-<div class="composerWrap">
-<textarea id="askText" placeholder="例如：幫我修登入逾時的 bug（打 @ 可以選 Bot 交棒）"></textarea>
-<div class="mentionList" id="mentionList" role="listbox" aria-label="選擇 Bot"></div>
-</div>
-<div class="chips">
-<button class="chip" onclick="chip('幫我修這個 bug：')">🔧 修 bug</button>
-<button class="chip" onclick="chip('產生這週的週報')">📰 寫週報</button>
-<button class="chip" onclick="chip('查 Jira 有哪些逾期工單')">📋 查 Jira</button>
-<button class="chip" onclick="chip('幫我設計一個 API：')">🏗️ 設計 API</button>
-<button class="chip" onclick="chip('review 我的 code，找問題')">🔍 review 我的 code</button>
-</div>
-<div class="attachChips" id="attachArea"></div>
-<button class="secondary" onclick="document.getElementById('fileInput').click()">📎 附加檔案/圖片</button>
-<input type="file" id="fileInput" multiple style="display:none">
-<button onclick="sendAsk()">送出 ➤</button>
-<button class="secondary" onclick="sendChief()">🧭 交給統籌分派</button>
-<div class="hint">Enter 送出（中文選字時不會誤送），Shift+Enter 換行。可以拖放檔案、直接貼上圖片（Ctrl+V），或打 @ 選 Bot。圖片會以檔案路徑交給 Bot，模型能不能看圖取決於它是否支援視覺。</div>
 </div>
 <div id="homeBanner"></div>
 <h2>Bot 團隊狀態</h2>
@@ -196,14 +220,26 @@
 <button class="secondary" onclick="ctxAct('handoff')">📜 看交接摘要</button></div>
 <div class="hint">對話太長 Bot 會變笨：系統會自動清理、整理交接摘要、必要時開新段落，你永遠跟同一位 Bot 聊，不用重新交代。</div>
 <div id="ctxResult"></div></div>
+<div id="chatEmpty">
+<div class="assistantFace" aria-hidden="true">🐱</div>
+<p><b>嗨，我在。</b>直接像聊天一樣跟我說就好，不用下指令、不用填表。</p>
+<div class="chips" style="justify-content:center">
+<button class="chip" onclick="quickSendText('陪我聊聊，幫我整理今天的想法')">💭 整理想法</button>
+<button class="chip" onclick="quickAction('幫我寫：')">✍️ 幫我寫</button>
+<button class="chip" onclick="quickAction('幫我翻譯：')">🌐 翻譯</button>
+<button class="chip" onclick="quickAction('幫我摘要：')">📌 摘要</button>
+<button class="chip" onclick="quickSendText('給我三個提升工作效率的小建議')">⚡ 小建議</button>
+</div></div>
 <div id="messages"></div>
-<div class="progress" id="progress"></div><div id="jobBar"></div><div id="stuckArea"></div>
+<button id="chatJumpBtn" class="secondary" style="display:none" onclick="chatPinned=true;chatScrollToBottom(true)">↓ 回到最新訊息</button>
+<div class="chips" id="followUpChips" style="display:none"></div>
+<div class="progress" id="progress" role="status" aria-live="polite"></div><div id="jobBar"></div><div id="stuckArea"></div>
 <div class="row"><button class="secondary" id="captureBtn" onclick="toggleCapture()">⏺️ 開始錄製技能</button>
 <span class="hint" id="captureHint">錄製後自然地跟 Bot 做完一件事，停止後自動整理成技能（糾正會變成陷阱提醒）。</span></div>
 <div id="skillChips" class="chips"></div>
 <div class="askbox">
 <div class="composerWrap">
-<textarea id="chatText" placeholder="繼續問，或 @ 某位 Bot 交棒…"></textarea>
+<textarea id="chatText" placeholder="繼續聊…（回覆中送出＝插話引導；打 @ 可指定 Bot）"></textarea>
 <div class="mentionList" id="chatMentionList" role="listbox" aria-label="選擇 Bot"></div>
 </div>
 <div class="attachChips" id="chatAttachArea"></div>
@@ -322,13 +358,17 @@
 <div id="meetingStartResult"></div></div>
 <div id="meetingRoom" style="display:none">
 <h3 id="meetingTitle"></h3>
+<div id="meetingResult" style="display:none"></div>
+<h3>💬 Bot 對話（即時）</h3><div id="meetingSpeeches" aria-live="polite"></div>
+<details id="meetingInternals">
+<summary>🔧 會議內部階段（議程／提案／投票／決策細節）</summary>
 <div class="phaseBar" id="meetingPhases"></div>
 <div class="meetSeats" id="meetingSeats"></div>
 <div id="meetingTally"></div>
 <h3>💡 提案</h3><div class="board" id="meetingProposals"></div>
-<h3>💬 發言（即時）</h3><div id="meetingSpeeches"></div>
 <div id="meetingDecision"></div>
 <h3>✅ 行動項目</h3><div id="meetingActions"></div>
+</details>
 <textarea id="meetingSay" placeholder="隨時插話：下一位發言的 Bot 會看到並回應" style="min-height:64px"></textarea>
 <div class="row"><button onclick="sendMeetingInterject()">送出插話 ➤</button>
 <button class="secondary" onclick="meetingAct('stop')">🛑 停止會議</button>
@@ -396,17 +436,16 @@
 <button class="green" onclick="wallAdd()">🧱 貼上分享牆</button><span id="wallMsg" class="hint"></span></div>
 <div id="wallList" class="cards"></div></section>
 <section id="view-gallery" style="display:none">
-<h2>🛍️ Gallery：版面、mod、主題、空間（內建離線）</h2>
+<h2>🛍️ Gallery：mod、主題、空間（內建離線）</h2>
 <div class="hint">全部內建在程式裡，一鍵安裝不用連外網、不用 GitHub，公司 VM 離線也能用。原創受啟發作品，無第三方素材。mod 跑在沙箱裡：不能連網、不能讀檔、不能執行程式，只能透過你核准的權限橋存取資料。</div>
 <div class="row"><input type="text" id="galSearch" placeholder="搜尋 Gallery…" oninput="renderGallery()" style="flex:1">
 <button class="chip" onclick="galFilter='all';renderGallery()">全部</button>
-<button class="chip" onclick="galFilter='layout';renderGallery()">🧩 版面</button>
 <button class="chip" onclick="galFilter='mod';renderGallery()">🧱 Mod</button>
 <button class="chip" onclick="galFilter='theme';renderGallery()">🎨 主題</button>
 <button class="chip" onclick="galFilter='space';renderGallery()">🪟 空間</button></div>
 <div id="galGrid" class="galGrid"><div class="item">載入中…</div></div>
 <h3>🧱 已安裝的 mod</h3>
-<div class="hint">啟用的 mod 顯示在下面；也可以把 mod 放進版面：在 layout JSON 加 {"type":"block","block":"mod:名稱"}。改 mod 的 main.js 存檔會自動 hot-reload。</div>
+<div class="hint">啟用的 mod 顯示在下面。改 mod 的 main.js 存檔會自動 hot-reload。</div>
 <div id="modShelf" class="modShelf"></div>
 <h3>📥 從公司私有 Git 安裝</h3>
 <div class="item"><div class="hint">貼私有 GitLab/Azure 的 pack 網址（raw 檔案或 .zip），或本機資料夾/.zip/.json 路徑。安裝前會先審查權限與程式碼提醒，確認才安裝。不需要、也不會連 GitHub 或外網。</div>
@@ -416,6 +455,13 @@
 </section>
 <section id="view-settings" style="display:none">
 <h2>⚙️ AI 連線設定</h2>
+<div class="item" id="piPathCard"><b>📍 Pi 執行檔路徑</b>
+<div class="hint">找不到 Pi 時會停在練習模式（DEMO）。如果 Pi 已安裝但不在 PATH，把它的完整路徑貼在這裡儲存，系統會重新偵測。</div>
+<div class="row" style="margin-top:10px">
+<input type="text" id="setupPiPath" placeholder="例如 C:/Users/you/.../pi.exe 或 /usr/local/bin/pi" aria-label="Pi 執行檔路徑" style="flex:1;min-width:220px">
+<button class="green" onclick="savePiPath('setupPiPath','setupPiResult')">💾 儲存 Pi 路徑</button>
+</div>
+<div id="setupPiResult" class="hint" style="margin-top:6px"></div></div>
 <div id="setupSummary" class="item">載入中…</div>
 <div class="wiz"><div class="step" id="existingCard">
 <label>✅ 使用現有的 Pi 設定（推薦，已設定好 Pi 的人選這個）</label>
@@ -512,7 +558,7 @@
 </main>
 
 </div>
-<button id="layoutDrawerToggle" onclick="toggleLayoutDrawer()" aria-label="開關版面抽屜">🧩 抽屜</button>
+<button id="layoutDrawerToggle" style="display:none" aria-hidden="true" tabindex="-1">🧩 抽屜</button>
 <div id="layoutDrawer" aria-label="版面抽屜"><div id="layoutDrawerHead"><b id="layoutDrawerTitle">抽屜</b><button class="secondary" onclick="toggleLayoutDrawer(false)" aria-label="關閉抽屜">✕ 關閉</button></div><div id="layoutDrawerBody"></div></div>
 <aside id="inspector" aria-label="詳情面板">
 <div id="inspectorHead"><b id="inspectorTitle">詳情</b>
@@ -534,7 +580,6 @@
 <tr><td><kbd>g</kbd> 後按 <kbd>h</kbd>/<kbd>c</kbd>/<kbd>i</kbd>/<kbd>t</kbd></td><td>跳到首頁／對話／需要你／團隊</td></tr>
 <tr><td>需要你頁面 <kbd>j</kbd>/<kbd>k</kbd></td><td>上下選一件事</td></tr>
 <tr><td>需要你頁面 <kbd>a</kbd> / <kbd>r</kbd></td><td>核准／拒絕選中的事</td></tr>
-<tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd></td><td>輪切版面（layouts/*.json）</td></tr>
 <tr><td><kbd>Enter</kbd></td><td>送出（中文選字時不會誤送）</td></tr>
 <tr><td><kbd>Shift Enter</kbd></td><td>換行</td></tr>
 </table>
@@ -542,9 +587,10 @@
 </div></div>
 <div class="modal" id="shareModal"><div class="modalbox" id="shareModalBox"></div></div>
 
-<button id="catBtn" aria-label="貓咪小幫手：問使用問題" title="貓咪小幫手，問我任何使用問題喵" onclick="toggleCat()">🐱<span id="catBadge"></span></button>
+<button id="catBtn" aria-label="貓咪小幫手：問使用問題" aria-expanded="false" title="貓咪小幫手，問我任何使用問題喵" onclick="toggleCat()">🐱<span id="catBadge"></span></button>
 <div id="catPanel" role="dialog" aria-label="貓咪小幫手">
 <div id="catHead"><span class="face">🐱</span><div><b>貓咪小幫手</b><small id="catSub">樂於助人，隨叫隨到喵</small></div>
+<button aria-label="縮小貓咪小幫手" title="縮小" onclick="toggleCat(false)">—</button>
 <button aria-label="關閉貓咪小幫手" onclick="toggleCat(false)">✕</button></div>
 <div id="catMsgs"></div>
 <div id="catChips"></div>

@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.17.4"
+const Version = "0.18.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -233,12 +233,15 @@ type State struct {
 	Budgets                []*Budget                    `json:"budgets,omitempty"`
 	Patrols                []*Patrol                    `json:"patrols,omitempty"`
 	PatrolRuns             []*PatrolRun                 `json:"patrol_runs,omitempty"`
-	LiteLLM                *LiteLLMConfig               `json:"litellm,omitempty"`      // no key: key lives only in Pi models.json
-	AISource               string                       `json:"ai_source,omitempty"`    // existing-pi|litellm
-	ExistingPi             *ExistingPiSelection         `json:"existing_pi,omitempty"`  // selection only, no credentials
-	PiDetection            *PiDetection                 `json:"pi_detection,omitempty"` // credential-free cache
-	Jobs                   []*Job                       `json:"jobs,omitempty"`         // async streaming jobs (web/CLI)
-	Patience               string                       `json:"patience,omitempty"`     // fast|normal|patient (stuck notices)
+	LiteLLM                *LiteLLMConfig               `json:"litellm,omitempty"`           // no key: key lives only in Pi models.json
+	AISource               string                       `json:"ai_source,omitempty"`         // existing-pi|litellm
+	ExistingPi             *ExistingPiSelection         `json:"existing_pi,omitempty"`       // selection only, no credentials
+	PiDetection            *PiDetection                 `json:"pi_detection,omitempty"`      // credential-free cache
+	PiPath                 string                       `json:"pi_path,omitempty"`           // explicit pi binary/dir (setup pi-path); env HERDINGCATS_PI_PATH wins
+	LastPiRPCError         string                       `json:"last_pi_rpc_error,omitempty"` // last real Pi failure for banner; cleared on success
+	LastPiRPCErrorAt       time.Time                    `json:"last_pi_rpc_error_at,omitempty"`
+	Jobs                   []*Job                       `json:"jobs,omitempty"`     // async streaming jobs (web/CLI)
+	Patience               string                       `json:"patience,omitempty"` // fast|normal|patient (stuck notices)
 	Projects               []*Project                   `json:"projects,omitempty"`
 	CurrentProjectID       string                       `json:"current_project_id,omitempty"`
 	Triggers               []*Trigger                   `json:"triggers,omitempty"`
@@ -603,16 +606,18 @@ type Job struct {
 
 // JobEvent is one SSE event. Type: status|text|tool|notice|heartbeat|done|error.
 type JobEvent struct {
-	Seq    int64     `json:"seq"`
-	JobID  string    `json:"job_id"`
-	Type   string    `json:"type"`
-	Text   string    `json:"text,omitempty"`
-	Label  string    `json:"label,omitempty"` // plain zh-TW progress
-	Tool   string    `json:"tool,omitempty"`
-	Phase  string    `json:"phase,omitempty"` // start|update|end
-	Status string    `json:"status,omitempty"`
-	Level  string    `json:"level,omitempty"` // stuck level for notices
-	At     time.Time `json:"at"`
+	Seq    int64  `json:"seq"`
+	JobID  string `json:"job_id"`
+	Type   string `json:"type"`
+	Text   string `json:"text,omitempty"`
+	Label  string `json:"label,omitempty"` // plain zh-TW progress
+	Tool   string `json:"tool,omitempty"`
+	Phase  string `json:"phase,omitempty"` // start|update|end
+	Status string `json:"status,omitempty"`
+	Level  string `json:"level,omitempty"` // stuck level for notices
+	// FollowUpSuggestions rides the done/error event (rule-based chips).
+	FollowUpSuggestions []FollowUpSuggestion `json:"follow_up_suggestions,omitempty"`
+	At                  time.Time            `json:"at"`
 }
 
 type Evidence struct {

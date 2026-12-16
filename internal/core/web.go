@@ -399,7 +399,8 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	}
 	// Network setup tests must not hold a.mu while waiting on LiteLLM.
 	setupNet := r.Method == "POST" && (path == "setup/test" ||
-		path == "setup/test-message" || path == "setup/refresh-models")
+		path == "setup/test-message" || path == "setup/refresh-models" ||
+		path == "setup/pi-path")
 	// Sync ask/chat/group execute tasks, which lock a.mu in segments.
 	syncExec := (path == "ask" || path == "chat" || path == "group") && r.Method == "POST"
 	// Pi detection may exec `pi --list-models` (seconds): run it before
@@ -553,6 +554,13 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 		default:
 			writeJSON(w, 400, map[string]any{"error": "耐心程度只能是 fast（快速提醒）/ normal（一般）/ patient（耐心）"})
 		}
+	case path == "assistant" && r.Method == "GET":
+		writeJSON(w, 200, a.assistantPayload())
+	case path == "quick-actions" && r.Method == "GET":
+		st := a.piStatusCached(sharedCapabilities(), a.aiConfigured(), a.aiSource())
+		writeJSON(w, 200, map[string]any{"quick_actions": quickActions(),
+			"default_bot": "assistant", "pi_status": st, "demo": st.Demo,
+			"demo_reason_code": st.ReasonCode, "demo_reason": st.Reason})
 	case path == "welcome" && r.Method == "GET":
 		type prow struct{ Name, Label, Desc string }
 		labels := map[string]string{"frontend-dev": "🖥️ 前端", "java-dev": "☕ Java", "python-dev": "🐍 Python", "data": "🌬️ 資料", "pm": "📋 PM", "full-team": "👥 全團隊"}
@@ -561,15 +569,16 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, prow{pr.Name, labels[pr.Name], pr.DescZh})
 		}
 		det := preDet
+		st := a.piStatus(det)
 		writeJSON(w, 200, map[string]any{
-			"show":      !a.welcomeDismissed() && (len(a.store.State.Tasks) == 0 || !a.aiConfigured()),
-			"pi":        PiCapability().Installed,
+			"show": !a.welcomeDismissed() && (len(a.store.State.Tasks) == 0 || !a.aiConfigured()),
+			"pi":   st.Installed, "pi_status": st,
 			"litellm":   func() bool { c, _, _ := a.effectiveLiteLLM(); return c.Configured() }(),
 			"ai_source": a.aiSource(), "ai_configured": a.aiConfigured(),
 			"existing_pi": map[string]any{"configured": det.Configured, "summary": det.summaryZh(),
 				"default_provider": det.DefaultProvider, "default_model": det.DefaultModel},
-			"demo":       !(PiCapability().Installed && a.aiConfigured()),
-			"presets":    rows,
+			"demo": st.Demo, "demo_reason_code": st.ReasonCode, "demo_reason": st.Reason,
+			"presets": rows, "quick_actions": quickActions(), "default_bot": "assistant",
 			"onboarding": a.onboardingPayload(),
 		})
 	case path == "welcome/dismiss" && r.Method == "POST":
@@ -623,10 +632,15 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 	case path == "setup" && r.Method == "GET":
 		cfg, key, keySet := a.effectiveLiteLLM()
 		det := preDet
+		st := a.piStatus(det)
 		out := map[string]any{"configured": cfg.Configured(), "base_url": cfg.BaseURL,
 			"model": cfg.Model, "cheap_model": cfg.CheapModel, "thinking": cfg.Thinking,
 			"insecure": cfg.InsecureSkipVerify, "key_set": keySet, "key_masked": maskKey(key),
-			"pi": PiCapability().Installed, "source": a.aiSource(), "ai_configured": a.aiConfigured(),
+			"pi": st.Installed, "pi_status": st, "pi_path": st.Path, "pi_source": st.Source,
+			"pi_configured_path": st.ConfiguredPath, "pi_env_path": st.EnvPath,
+			"pi_searched_paths": st.SearchedPaths,
+			"demo":              st.Demo, "demo_reason_code": st.ReasonCode, "demo_reason": st.Reason,
+			"source": a.aiSource(), "ai_configured": a.aiConfigured(),
 			"existing": det}
 		if a.store.State.ExistingPi != nil {
 			out["existing_selection"] = deepCopy(a.store.State.ExistingPi)
@@ -643,6 +657,8 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			Provider      string `json:"provider"`
 			CheapProvider string `json:"cheap_provider"`
 			UsePiDefault  bool   `json:"use_pi_default"`
+			Path          string `json:"path"`
+			Clear         bool   `json:"clear"`
 		}
 		json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
 		action := strings.TrimPrefix(path, "setup/")
@@ -665,6 +681,18 @@ func (ws *webServer) api(w http.ResponseWriter, r *http.Request) {
 			key = a.resolveSetupKey(body.Key, targetURL)
 		}
 		switch action {
+		case "pi-path":
+			target := body.Path
+			if body.Clear {
+				target = "clear"
+			}
+			st, err := a.setPiPath(target)
+			if err != nil {
+				writeJSON(w, 400, map[string]any{"ok": false, "error": err.Error(), "pi_status": st})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "pi_status": st,
+				"existing": a.detectExistingPi(true)})
 		case "use-existing":
 			sel := &ExistingPiSelection{Provider: body.Provider, Model: body.Model,
 				CheapProvider: body.CheapProvider, CheapModel: body.Cheap,

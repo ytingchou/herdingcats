@@ -83,6 +83,11 @@ type PiDetection struct {
 	ListModelsError string           `json:"list_models_error,omitempty"`
 	DetectedAt      time.Time        `json:"detected_at,omitempty"`
 	FromCache       bool             `json:"from_cache,omitempty"`
+	Source          string           `json:"source,omitempty"` // env|config|path|common
+	SearchedPaths   []string         `json:"searched_paths,omitempty"`
+	ConfiguredPath  string           `json:"configured_path,omitempty"`
+	EnvPath         string           `json:"env_path,omitempty"`
+	Detail          string           `json:"detail,omitempty"`
 }
 
 // piAgentDir: $PI_CODING_AGENT_DIR, else HERDINGCATS_PI_HOME/agent
@@ -109,10 +114,19 @@ var knownProviderEnvKeys = []string{
 }
 
 // detectPiFiles reads settings/models/auth file metadata (no secrets).
-func detectPiFiles() *PiDetection {
+func detectPiFiles() *PiDetection { return detectPiFilesConfigured(configuredPiPathGlobal()) }
+
+// detectPiFiles is detectPiFiles honoring this app's saved pi path.
+func (a *app) detectPiFiles() *PiDetection {
+	return detectPiFilesConfigured(a.configuredPiPath())
+}
+
+func detectPiFilesConfigured(configured string) *PiDetection {
 	d := &PiDetection{AgentDir: piAgentDir(), DetectedAt: time.Now()}
-	cap := PiCapability()
+	cap := PiCapabilityConfigured(configured)
 	d.Installed, d.Path, d.Version = cap.Installed, cap.Path, truncate(cap.Version, 80)
+	d.Source, d.SearchedPaths = cap.Source, cap.SearchedPaths
+	d.ConfiguredPath, d.EnvPath, d.Detail = cap.ConfiguredPath, cap.EnvPath, cap.Detail
 
 	// settings.json: only the three non-secret default fields.
 	if data, err := os.ReadFile(filepath.Join(d.AgentDir, "settings.json")); err == nil {
@@ -297,7 +311,7 @@ var piListModelsTimeout = 10 * time.Second
 // Callers must not hold a.mu across the call if they want that benefit
 // (web setup/welcome pre-detect before locking).
 func (a *app) detectExistingPi(refresh bool) *PiDetection {
-	d := detectPiFiles()
+	d := a.detectPiFiles()
 	if !d.Installed {
 		return d
 	}
@@ -322,7 +336,7 @@ func (a *app) detectExistingPi(refresh bool) *PiDetection {
 	defer cancel()
 	out, err := exec.CommandContext(ctx, d.Path, "--list-models").CombinedOutput()
 	if err != nil && len(out) == 0 {
-		d.ListModelsError = "pi --list-models 執行失敗（" + truncate(strings.TrimSpace(err.Error()), 120) + "），先用 models.json 的清單"
+		d.ListModelsError = "pi --list-models 執行失敗（" + truncate(Redact(strings.TrimSpace(err.Error())), 200) + "），先用 models.json 的清單"
 	} else {
 		models, partial := parseListModels(string(out))
 		d.ParsePartial = partial
@@ -405,7 +419,7 @@ func (a *app) useExistingPi(sel *ExistingPiSelection) error {
 	if !sel.UsePiDefault {
 		if sel.Model == "" {
 			// Default to Pi's own defaults when known.
-			d := detectPiFiles()
+			d := a.detectPiFiles()
 			sel.Provider, sel.Model = d.DefaultProvider, d.DefaultModel
 			if sel.Thinking == "" {
 				sel.Thinking = d.DefaultThinking

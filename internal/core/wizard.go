@@ -885,9 +885,10 @@ func (ws *webServer) wizardAPI(w http.ResponseWriter, r *http.Request, path stri
 			writeJSON(w, 500, map[string]any{"error": friendlyError(err)})
 			return
 		}
-		demo := !(PiCapability().Installed && a.aiConfigured())
-		writeJSON(w, 200, map[string]any{"ok": true, "job": a.jobView(job), "demo": demo,
-			"message": map[bool]string{true: "🧪 試跑中（練習模式 DEMO，不花 token）", false: "🧪 試跑中"}[demo]})
+		st := a.piStatus(nil)
+		writeJSON(w, 200, map[string]any{"ok": true, "job": a.jobView(job), "demo": st.Demo,
+			"pi_status": st, "demo_reason_code": st.ReasonCode, "demo_reason": st.Reason,
+			"message": map[bool]string{true: "🧪 試跑中（" + st.Reason + "）", false: "🧪 試跑中"}[st.Demo]})
 	case rest == "appearance" && r.Method == "POST":
 		var body struct {
 			BotID string `json:"bot_id"`

@@ -18,11 +18,15 @@ import (
 // --- capability detection: never fake a successful integration ---
 
 type Capability struct {
-	Name      string `json:"name"`
-	Installed bool   `json:"installed"`
-	Path      string `json:"path,omitempty"`
-	Version   string `json:"version,omitempty"`
-	Detail    string `json:"detail,omitempty"`
+	Name           string   `json:"name"`
+	Installed      bool     `json:"installed"`
+	Path           string   `json:"path,omitempty"`
+	Version        string   `json:"version,omitempty"`
+	Detail         string   `json:"detail,omitempty"`
+	Source         string   `json:"source,omitempty"` // pi: env|config|path|common
+	SearchedPaths  []string `json:"searched_paths,omitempty"`
+	ConfiguredPath string   `json:"configured_path,omitempty"`
+	EnvPath        string   `json:"env_path,omitempty"`
 }
 
 func LookPath(name string) Capability {
@@ -47,8 +51,16 @@ func probeVersion(path string, args ...string) string {
 	return ""
 }
 
-func PiCapability() Capability {
-	c := LookPath("pi")
+// PiCapability resolves Pi via env > saved config (process mirror) >
+// PATH > common install locations (see pi_discovery.go), then probes
+// the version of the resolved binary.
+func PiCapability() Capability { return PiCapabilityConfigured(configuredPiPathGlobal()) }
+
+func PiCapabilityConfigured(configured string) Capability {
+	res := resolvePiBinary(configured)
+	c := Capability{Name: "pi", Installed: res.Installed, Path: res.Path,
+		Source: res.Source, SearchedPaths: res.SearchedPaths,
+		ConfiguredPath: res.ConfiguredPath, EnvPath: res.EnvPath, Detail: res.Detail}
 	if c.Installed {
 		c.Version = probeVersion(c.Path, "--version")
 		if c.Version == "" {
@@ -131,6 +143,15 @@ func HerdrStartAgent(name, kind, pane string, extra []string, forceExternal bool
 
 // --- Fake / demo runtime: deterministic, clearly labeled, no tokens ---
 
+// RunDemoWithReason labels the demo with the precise degraded reason so
+// users never mistake an echoed plan for real work.
+func RunDemoWithReason(bot *Bot, objective, reason string) string {
+	if reason == "" {
+		return RunDemo(bot, objective)
+	}
+	return "[DEMO 練習模式 — " + reason + "]\n\n" + RunDemo(bot, objective)
+}
+
 func RunDemo(bot *Bot, objective string) string {
 	return fmt.Sprintf(`[DEMO runtime — Pi not used, no model tokens consumed]
 Bot: %s (%s, role: %s)
@@ -209,7 +230,11 @@ var errCancelled = fmt.Errorf("已中止（使用者取消）")
 // see live typing instead of a frozen screen. Delay is small and
 // configurable (HERDINGCATS_DEMO_STREAM_MS, 0 in tests).
 func RunDemoStream(bot *Bot, objective string, sink func(StreamEvent), ctrl *jobControl) (string, error) {
-	full := RunDemo(bot, objective)
+	return RunDemoStreamWithReason(bot, objective, "", sink, ctrl)
+}
+
+func RunDemoStreamWithReason(bot *Bot, objective, reason string, sink func(StreamEvent), ctrl *jobControl) (string, error) {
+	full := RunDemoWithReason(bot, objective, reason)
 	if sink == nil {
 		return full, nil
 	}
@@ -280,7 +305,7 @@ func toolLabelZh(tool string) string {
 //   close stdin for orderly shutdown; RPC rejects @file args.
 
 type PiOptions struct {
-	Binary    string // default "pi" from PATH
+	Binary    string // resolved pi path; empty = resolve (env/config/PATH/common)
 	Provider  string
 	Model     string // pattern/alias; empty or "inherit" = Pi's own config
 	Name      string
@@ -289,23 +314,37 @@ type PiOptions struct {
 	WorkDir   string
 	Sink      func(StreamEvent) // live text/tool/status updates (optional)
 	Control   *jobControl       // cancel/steer (optional)
+	// Objective is the user's task text (without Bot instructions), used
+	// by the run-to-completion follow-through heuristic.
+	Objective string
+	// FollowThrough: when Pi ends a turn having only restated/planned
+	// the task (no tool use, no deliverable), send a follow-up in the
+	// same RPC session telling it to actually execute, up to
+	// MaxFollowUps times. Still plan-only after that = honest failure,
+	// never a fake Completed.
+	FollowThrough bool
+	MaxFollowUps  int // default 2 when FollowThrough
 }
 
 type PiResult struct {
-	Text    string
-	Events  int
-	Usage   *Usage
-	ExitErr error
+	Text       string
+	Events     int
+	Usage      *Usage
+	ExitErr    error
+	ToolCalls  int  // tool start events observed
+	Turns      int  // agent_end/turn_end count
+	FollowUps  int  // follow-through prompts sent
+	Incomplete bool // ended plan-only/echo-only despite follow-ups
 }
 
 func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 	bin := opts.Binary
 	if bin == "" {
-		c := LookPath("pi")
-		if !c.Installed {
-			return nil, fmt.Errorf("pi is not installed; cannot run headless Pi worker (demo runtime is used instead when available)")
+		res := resolvePiBinary(configuredPiPathGlobal())
+		if !res.Installed {
+			return nil, fmt.Errorf("找不到 Pi（%s）；請安裝 Pi 或用 herdingcats setup pi-path <路徑> 指定", res.Detail)
 		}
-		bin = c.Path
+		bin = res.Path
 	}
 	args := []string{"--mode", "rpc"}
 	if opts.Provider != "" {
@@ -336,6 +375,10 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 	if opts.WorkDir != "" {
 		cmd.Dir = opts.WorkDir
 	}
+	// Capture stderr (bounded) so an RPC failure reports Pi's own words
+	// instead of a bare exit code. Never streamed as assistant text.
+	var stderrBuf strings.Builder
+	cmd.Stderr = &boundedWriter{w: &stderrBuf, max: 4096}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -344,8 +387,6 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	// If ctx is cancelled (user stop / timeout), close the read pipe after
-	// a short grace so a grandchild holding stdout cannot block us forever.
 	go func() {
 		<-ctx.Done()
 		time.Sleep(500 * time.Millisecond)
@@ -353,7 +394,7 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 	}()
 	start := time.Now()
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("starting pi: %w", err)
+		return nil, fmt.Errorf("starting pi (%s): %w", bin, err)
 	}
 	var sendMu sync.Mutex
 	send := func(v map[string]any) {
@@ -362,7 +403,8 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 		stdin.Write(append(data, '\n'))
 		sendMu.Unlock()
 	}
-	send(map[string]any{"id": "herdingcats-1", "type": "prompt", "message": prompt})
+	promptID := "herdingcats-1"
+	send(map[string]any{"id": promptID, "type": "prompt", "message": prompt})
 	steerDone := make(chan struct{})
 	defer close(steerDone)
 	if opts.Control != nil {
@@ -370,7 +412,6 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 			for {
 				select {
 				case msg := <-opts.Control.steerCh:
-					// Verified RPC command name: steer (live-unverified shape).
 					send(map[string]any{"type": "steer", "message": msg})
 				case <-steerDone:
 					return
@@ -381,83 +422,399 @@ func RunPiRPC(prompt string, opts PiOptions) (*PiResult, error) {
 
 	res := &PiResult{Usage: &Usage{Source: "unavailable"}}
 	var text strings.Builder
+	segmentStart := 0 // byte offset where current turn's text begins
 	sawDelta := false
+	sawAgentEnd := false
+	maxFollowUps := opts.MaxFollowUps
+	if opts.FollowThrough && maxFollowUps <= 0 {
+		maxFollowUps = 2
+	}
 	emit := func(ev StreamEvent) {
 		if opts.Sink != nil {
 			opts.Sink(ev)
 		}
 	}
+	// appendText collects + streams one chunk, de-duplicated by caller.
+	appendText := func(chunk string) {
+		if chunk == "" {
+			return
+		}
+		text.WriteString(chunk)
+		sawDelta = true
+		emit(StreamEvent{Type: "text", Text: chunk})
+	}
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
 	done := false
-	for scanner.Scan() {
+	for !done && scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
 			continue
 		}
 		var ev map[string]any
 		if json.Unmarshal([]byte(line), &ev) != nil {
-			continue // tolerate non-JSON noise lines rather than crashing
+			continue
 		}
 		res.Events++
-		// Live streaming: text deltas + tool progress, parsed defensively
-		// (event shapes documented, live-unverified — see integration-contracts).
+		collectUsage(ev, res.Usage)
 		if d := extractDelta(ev); d != "" {
-			sawDelta = true
-			emit(StreamEvent{Type: "text", Text: d})
+			appendText(d)
 		}
 		if isThinkingEvent(ev) {
 			emit(StreamEvent{Type: "status", Label: "🤔 思考中…"})
 		}
 		if tool, phase, ok := extractToolEvent(ev); ok {
+			if phase == "start" {
+				res.ToolCalls++
+			}
 			emit(StreamEvent{Type: "tool", Tool: tool, Phase: phase, Label: toolLabelZh(tool)})
+		}
+		if errText := extractRPCError(ev); errText != "" && res.ExitErr == nil {
+			res.ExitErr = fmt.Errorf("pi RPC 錯誤：%s", errText)
 		}
 		switch ev["type"] {
 		case "extension_ui_request":
-			// Blocking UI requests cannot be answered headlessly; cancel
-			// explicitly so Pi does not hang waiting for a human.
 			if id, ok := ev["id"].(string); ok {
 				send(map[string]any{"type": "extension_ui_response", "id": id, "cancelled": true})
 			}
-		case "agent_end", "turn_end":
-			collectText(ev, &text)
+		case "agent_end", "turn_end", "message_end":
+			// Final-message text may arrive here instead of (or in
+			// addition to) deltas; merge only the not-yet-seen part so
+			// multi-step replies (text -> tool -> more text) survive.
+			if final := extractFinalText(ev); final != "" {
+				if extra := unseenSuffix(text.String()[segmentStart:], final); extra != "" {
+					appendText(extra)
+				}
+			}
+			if ev["type"] == "message_end" {
+				// A new assistant message may follow (after tools);
+				// its deltas append after a separator.
+				if text.Len() > segmentStart {
+					segmentStart = text.Len()
+				}
+			}
+			if ev["type"] == "turn_end" {
+				res.Turns++
+			}
 			if ev["type"] == "agent_end" {
+				res.Turns++
+				sawAgentEnd = true
+				// Run-to-completion follow-through.
+				segment := text.String()[segmentStart:]
+				if opts.FollowThrough && res.ExitErr == nil &&
+					needsFollowThrough(opts.Objective, segment, text.String(), res.ToolCalls) {
+					if res.FollowUps < maxFollowUps {
+						res.FollowUps++
+						emit(StreamEvent{Type: "status",
+							Label: "🔁 Bot 只回覆了計畫/重述任務，正在請它實際執行…"})
+						if text.Len() > 0 && !strings.HasSuffix(text.String(), "\n") {
+							appendText("\n\n")
+						}
+						segmentStart = text.Len()
+						sawAgentEnd = false
+						promptID = fmt.Sprintf("herdingcats-followup-%d", res.FollowUps)
+						// follow_up is a documented RPC command; after
+						// agent_end Pi treats it as the next user turn
+						// in the same session (live-unverified shape,
+						// same as prompt/steer).
+						send(map[string]any{"id": promptID, "type": "follow_up",
+							"message": followThroughPrompt(opts.Objective, res.FollowUps)})
+						continue
+					}
+					res.Incomplete = true
+					res.ExitErr = fmt.Errorf("Bot 只回覆了計畫/重述任務，未實際執行（已追問 %d 次、工具呼叫 %d 次）；任務未完成，可重跑或換 Bot", res.FollowUps, res.ToolCalls)
+				}
 				done = true
 			}
 		case "response":
-			if ok, _ := ev["success"].(bool); !ok && ev["id"] == "herdingcats-1" {
+			if ok, _ := ev["success"].(bool); !ok && ev["id"] == promptID {
 				res.ExitErr = fmt.Errorf("pi rejected prompt: %v", ev["error"])
 				done = true
 			}
-		default:
-			collectText(ev, &text)
-			collectUsage(ev, res.Usage)
-		}
-		if done {
-			break
 		}
 	}
+	scanErr := scanner.Err()
 	if !sawDelta && text.Len() > 0 {
 		emit(StreamEvent{Type: "text", Text: text.String()})
 	}
-	stdin.Close() // orderly shutdown per contract
+	stdin.Close()
 	waitErr := cmd.Wait()
+	res.Text = strings.TrimSpace(text.String())
+	res.Usage.DurationMS = time.Since(start).Milliseconds()
 	if opts.Control != nil && opts.Control.cancelled.Load() {
-		res.Text = strings.TrimSpace(text.String())
 		return res, errCancelled
 	}
 	if ctx.Err() == context.DeadlineExceeded {
 		return res, fmt.Errorf("pi RPC timed out after %s", timeout)
 	}
-	res.Text = strings.TrimSpace(text.String())
-	res.Usage.DurationMS = time.Since(start).Milliseconds()
 	if res.ExitErr != nil {
 		return res, res.ExitErr
 	}
+	if scanErr != nil {
+		return res, fmt.Errorf("pi RPC 串流中斷：%w", scanErr)
+	}
+	if !sawAgentEnd {
+		// EOF/exit before agent_end: Pi died or closed mid-task.
+		// Partial text is NOT a completed result.
+		detail := strings.TrimSpace(stderrBuf.String())
+		if waitErr != nil {
+			return res, fmt.Errorf("pi 在完成前結束（未收到 agent_end）：%v%s", waitErr, stderrSuffix(detail))
+		}
+		return res, fmt.Errorf("pi RPC 連線在完成前結束（未收到 agent_end）%s", stderrSuffix(detail))
+	}
 	if waitErr != nil && res.Text == "" {
-		return res, fmt.Errorf("pi exited with error: %w", waitErr)
+		return res, fmt.Errorf("pi exited with error: %w%s", waitErr, stderrSuffix(strings.TrimSpace(stderrBuf.String())))
 	}
 	return res, nil
+}
+
+type boundedWriter struct {
+	w   *strings.Builder
+	max int
+}
+
+func (b *boundedWriter) Write(p []byte) (int, error) {
+	if b.w.Len() < b.max {
+		room := b.max - b.w.Len()
+		if len(p) > room {
+			b.w.Write(p[:room])
+		} else {
+			b.w.Write(p)
+		}
+	}
+	return len(p), nil
+}
+
+func stderrSuffix(s string) string {
+	if s == "" {
+		return ""
+	}
+	return "；pi stderr：" + truncate(Redact(s), 300)
+}
+
+// extractFinalText pulls assistant text from message_end/turn_end/
+// agent_end shapes: {message:{content:[{type:text,text}]}}, {messages:[...]}
+// (last assistant message), {message:{content:"..."}}.
+func extractFinalText(ev map[string]any) string {
+	if msg, ok := ev["message"].(map[string]any); ok {
+		if t := messageText(msg); t != "" {
+			return t
+		}
+	}
+	if msgs, ok := ev["messages"].([]any); ok {
+		for i := len(msgs) - 1; i >= 0; i-- {
+			if m, ok := msgs[i].(map[string]any); ok {
+				if role, _ := m["role"].(string); role == "" || role == "assistant" {
+					if t := messageText(m); t != "" {
+						return t
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func messageText(msg map[string]any) string {
+	switch c := msg["content"].(type) {
+	case string:
+		return c
+	case []any:
+		var b strings.Builder
+		for _, part := range c {
+			if p, ok := part.(map[string]any); ok && p["type"] == "text" {
+				if t, ok := p["text"].(string); ok {
+					b.WriteString(t)
+				}
+			}
+		}
+		return b.String()
+	}
+	return ""
+}
+
+// unseenSuffix returns the part of final not already in collected
+// segment text (deltas usually already delivered it).
+func unseenSuffix(collected, final string) string {
+	if final == "" || strings.HasSuffix(collected, final) {
+		return ""
+	}
+	if strings.HasPrefix(final, collected) && collected != "" {
+		return final[len(collected):]
+	}
+	if collected == "" {
+		return final
+	}
+	// Different wording entirely (e.g. summary at agent_end): append
+	// only if it is not already contained.
+	if strings.Contains(collected, final) {
+		return ""
+	}
+	return "\n" + final
+}
+
+// extractRPCError recognizes error shapes defensively: {type:"error",
+// error|message}, assistant message stopReason=error/aborted with
+// errorMessage. Returns "" when none.
+func extractRPCError(ev map[string]any) string {
+	t, _ := ev["type"].(string)
+	if t == "error" || t == "agent_error" || t == "rpc_error" {
+		for _, k := range []string{"errorMessage", "error_message", "message", "error"} {
+			switch v := ev[k].(type) {
+			case string:
+				if v != "" {
+					return v
+				}
+			case map[string]any:
+				if m, ok := v["message"].(string); ok && m != "" {
+					return m
+				}
+			}
+		}
+		return "unknown pi error event"
+	}
+	if msg, ok := ev["message"].(map[string]any); ok {
+		if sr, _ := msg["stopReason"].(string); sr == "error" || sr == "aborted" {
+			if em, ok := msg["errorMessage"].(string); ok && em != "" {
+				return em
+			}
+			return "pi stopped: " + sr
+		}
+	}
+	return ""
+}
+
+// needsFollowThrough decides whether an agent_end segment is an
+// echo/plan-only non-execution of an action task. Conservative: pure
+// Q&A / writing deliverables (no plan markers) never trigger it.
+func needsFollowThrough(objective, segment, full string, toolCalls int) bool {
+	obj := strings.TrimSpace(objective)
+	seg := strings.TrimSpace(segment)
+	if seg == "" {
+		return isActionObjective(obj) // ended with no reply at all
+	}
+	if !isActionObjective(obj) {
+		return false
+	}
+	if hasCompletionMarker(seg) {
+		return false
+	}
+	// Echo: segment mostly restates the objective.
+	if echoRatio(obj, seg) > 0.6 && len([]rune(seg)) < len([]rune(obj))*2+120 {
+		return true
+	}
+	if hasPlanOnlyMarker(seg) {
+		// Plan + no tools = definitely not executed. Plan after tools
+		// with a short tail = stopped mid-task ("接下來我會…").
+		if toolCalls == 0 {
+			return true
+		}
+		return len([]rune(seg)) < 400
+	}
+	// Very short acknowledgement of an action task, no tools.
+	if toolCalls == 0 && len([]rune(seg)) < 60 && hasAckMarker(seg) {
+		return true
+	}
+	return false
+}
+
+func isActionObjective(obj string) bool {
+	if obj == "" {
+		return false
+	}
+	lower := strings.ToLower(obj)
+	for _, kw := range []string{
+		"fix", "implement", "create", "write", "edit", "update", "run ",
+		"test", "build", "add ", "remove", "refactor", "generate", "make ",
+		"check", "search", "find ", "analyze", "analyse", "review",
+		"修", "做", "寫", "建立", "新增", "修改", "執行", "跑", "測試",
+		"產生", "整理", "查", "找", "分析", "檢查", "處理", "完成", "幫我",
+		"翻譯", "摘要", "總結", "列出", "規劃並", "實作", "開發", "部署",
+	} {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasPlanOnlyMarker(seg string) bool {
+	lower := strings.ToLower(seg)
+	for _, kw := range []string{
+		"我會", "我將", "接下來我", "下一步我", "計畫如下", "計劃如下",
+		"步驟如下", "首先我", "我打算", "準備開始", "即將開始",
+		"i will ", "i'll ", "let me ", "plan:", "steps:", "first, i",
+		"here's my plan", "here is my plan", "going to ",
+	} {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasCompletionMarker(seg string) bool {
+	lower := strings.ToLower(seg)
+	for _, kw := range []string{
+		"已完成", "完成了", "已修改", "已建立", "已新增", "已執行",
+		"測試通過", "tests pass", "test passed", "done.", "completed",
+		"結果如下", "```",
+	} {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasAckMarker(seg string) bool {
+	lower := strings.ToLower(seg)
+	for _, kw := range []string{"好的", "收到", "了解", "沒問題", "ok", "sure", "got it", "understood"} {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+// echoRatio: fraction of objective's word-runes present in segment.
+func echoRatio(objective, segment string) float64 {
+	obj := normalizeForEcho(objective)
+	seg := normalizeForEcho(segment)
+	if len(obj) < 8 {
+		return 0
+	}
+	// Longest common substring ratio (objectives are short).
+	best := 0
+	for i := 0; i < len(obj); i++ {
+		for j := i + best + 1; j <= len(obj); j++ {
+			if strings.Contains(seg, obj[i:j]) {
+				best = j - i
+			} else {
+				break
+			}
+		}
+	}
+	return float64(best) / float64(len(obj))
+}
+
+func normalizeForEcho(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if r == ' ' || r == '\n' || r == '\t' || r == '。' || r == '，' || r == ',' || r == '.' {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func followThroughPrompt(objective string, attempt int) string {
+	return fmt.Sprintf("你剛才只回覆了計畫或重述任務，還沒有實際執行（第 %d 次提醒）。"+
+		"請現在就用工具實際完成下面的任務，不要再描述計畫、不要只說「我會…」：\n\n%s\n\n"+
+		"完成後回報：做了什麼、證據（檔案/指令輸出/測試結果）、還有什麼未完成。"+
+		"如果真的被擋住（缺權限/缺資訊），明確說出卡在哪裡、需要使用者提供什麼，不要假裝完成。",
+		attempt, objective)
 }
 
 // extractDelta returns a text delta from documented streaming shapes:
@@ -518,27 +875,17 @@ func extractToolEvent(ev map[string]any) (tool, phase string, ok bool) {
 	return tool, phase, true
 }
 
-// collectText extracts assistant text deltas from streaming events.
-// Field names vary by Pi version; check the documented shapes defensively.
+// collectText extracts assistant text from one event (compat helper;
+// RunPiRPC uses extractDelta/extractFinalText directly). Thinking
+// deltas are never collected; ame delta wins over top-level delta so
+// the same chunk is not counted twice.
 func collectText(ev map[string]any, sb *strings.Builder) {
-	if d, ok := ev["delta"].(string); ok {
+	if d := extractDelta(ev); d != "" {
 		sb.WriteString(d)
+		return
 	}
-	if ame, ok := ev["assistantMessageEvent"].(map[string]any); ok {
-		if d, ok := ame["delta"].(string); ok {
-			sb.WriteString(d)
-		}
-	}
-	if msg, ok := ev["message"].(map[string]any); ok {
-		if content, ok := msg["content"].([]any); ok {
-			for _, part := range content {
-				if p, ok := part.(map[string]any); ok && p["type"] == "text" {
-					if t, ok := p["text"].(string); ok && sb.Len() == 0 {
-						sb.WriteString(t)
-					}
-				}
-			}
-		}
+	if t := extractFinalText(ev); t != "" && sb.Len() == 0 {
+		sb.WriteString(t)
 	}
 }
 
