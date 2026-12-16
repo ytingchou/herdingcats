@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.16.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.17.0-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -34,6 +34,7 @@
 ![HerdingCats Web 主頁（深色，示範資料）](docs/screenshots/home-dark.svg)
 
 - **新手上手（v0.16）**：歡迎卡一鍵「30 秒第一個成果」（DEMO 本機示範、不用設定先看成果），職務範本包 PM／工程師／QA／主管預覽→一鍵套用→可復原（團隊＋版面＋範例任務），再引導連 LiteLLM／沿用 Pi。詳見 [docs/onboarding.zh-TW.md](docs/onboarding.zh-TW.md)
+- **降低摩擦＋信任（v0.17）**：全域熱鍵快速派工（Ctrl+Shift+D；Windows 自動註冊、Linux/macOS 綁桌面快速鍵）、拖檔案到 Bot 身上預覽派工、錯誤白話翻譯＋一鍵修復、Bot 成長週報、私有分享牆（評分只存本機）。詳見 [docs/friction-trust.zh-TW.md](docs/friction-trust.zh-TW.md)
 - **晨報/下班交接（v0.15）**：每天第一次打開自動顯示晨報（昨日/夜間成果、需要你、排程結果、今日建議一頁看完）；下班一鍵交接夜間佇列，Bot 繼續跑（電腦需開著，睡眠/關機停佇列下次續跑）；小工具視窗快速派工、開機自動啟動。詳見 [docs/daily-habit.zh-TW.md](docs/daily-habit.zh-TW.md)
 - **需要你**：所有要你核准/回答的事集中分診，鍵盤 j/k 選、a 核准、r 拒絕
 - **對話**：串流回覆、白話工具進度、附件拖放、注音組字不誤送

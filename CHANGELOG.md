@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.17.0 — friction+trust: hotkey, drag-drop, friendly errors, weekly, share wall
+
+- Global hotkey quick dispatch: in-page Ctrl+Shift+D; Windows
+  RegisterHotKey via syscall; Linux/macOS desktop-shortcut instructions
+  for `herdingcats quick` (honest stdlib limit); CLI `quick|hotkey`
+- Drag-drop dispatch onto Bot cards/roster with preview-confirm,
+  attachments confined to ~/.herdingcats/attachments
+- Error translation: port/Pi/LiteLLM/state/MCP/budget/timeout/permission
+  to plain zh-TW + one-click fix, raw message folded
+- Bot growth weekly report (skills/memories/usage/estimated time saved
+  with stated assumption); CLI `weekly`
+- Private share wall: paste colleague bot/skill/space packs or private
+  GitLab/Azure links, import with audit + trust reset, local ratings;
+  CLI `wall`
+
 ## v0.16.0 — onboarding: 30-second first result, role packs
 
 - 30-second first result: one click in the welcome card (or

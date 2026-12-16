@@ -440,3 +440,21 @@ Web UI uses an Apple-grade design system: 8pt spacing, neutral color ramp, hairl
 - 30-second first result: welcome card button / CLI `herdingcats onboarding demo [--force]` / `POST /api/onboarding/demo` creates a visible DEMO artifact from bundled sample meeting notes using local rules — no AI setup, no token, idempotent, always labeled DEMO (never claim AI ran). Then guide user to LiteLLM / existing-Pi setup.
 - Role packs pm|engineer|qa|manager: CLI `onboarding packs|preview <id>|apply <id>|undo`, API `GET /api/onboarding`, `POST /api/onboarding/apply {pack}`, `POST /api/onboarding/undo`. Preview is read-only; apply sets bot team (supervised trust) + group + layout + example tasks (+ Fri 09:00 weekly schedule for pm/manager); undo restores previous layout/preset and removes only the pack-created schedule. Example tasks only fill the ask box, never auto-run.
 - Docs: docs/onboarding.zh-TW.md.
+
+## v0.17 friction+trust
+
+- Quick dispatch: `herdingcats quick ["一句話"]`; hotkey
+  `herdingcats hotkey [show|set ctrl+shift+h|off]` (Windows
+  RegisterHotKey when web UI runs; Linux/macOS bind desktop shortcut
+  to `herdingcats quick`; in-page Ctrl+Shift+D). API
+  `GET|POST /api/friction/hotkey`.
+- Drag-drop: drop files on Bot card/roster -> preview -> upload ->
+  `POST /api/friction/drop {bot,objective,attachments}` (paths confined
+  to ~/.herdingcats/attachments).
+- Friendly errors: `POST /api/friction/translate {error}` ->
+  {code,title,explain,fix,fix_text,raw}; `POST /api/friction/fix {fix}`.
+- Weekly: `herdingcats weekly [--json]`, `GET /api/friction/weekly`
+  (time saved = estimate, stated assumption).
+- Share wall: `herdingcats wall list|add --title --author --source|--pack|--pack-file|import <id>|rate <id> 1-5`;
+  API `/api/friction/wall[/import|/rate]`. Local/private only, ratings
+  local, import audits + trust reset supervised.
