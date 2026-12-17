@@ -9,7 +9,7 @@
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#從原始碼建置)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#系統需求)
-[![Status](https://img.shields.io/badge/status-v0.27.0-orange)](#專案狀態)
+[![Status](https://img.shields.io/badge/status-v0.27.1-orange)](#專案狀態)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#主要功能)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -29,7 +29,9 @@
 主頁用中文打一句話派工，下方四區一眼掌握：需要你決定、進行中、等待中、已規劃。
 ⌘K 搜尋 Bot／專案／技能／任務，深色淺色跟隨系統也可手動切換。
 
-![HerdingCats Web 主頁（淺色，示範資料）](docs/screenshots/home-light.svg)
+![HerdingCats assistant-ui 對話介面（示範資料）](docs/screenshots/assistant-ui-chat.svg)
+
+![經典介面主頁（淺色，示範資料）](docs/screenshots/home-light.svg)
 
 ![HerdingCats Web 主頁（深色，示範資料）](docs/screenshots/home-dark.svg)
 

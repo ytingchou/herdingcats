@@ -636,3 +636,12 @@ step. Text deltas are coalesced for smooth streaming.
   npm run build.
 - Classic UI fallback: ?ui=old or HERDINGCATS_OLD_UI=1 (weekly/
   artifacts/spaces/needs-you/settings live there).
+
+## v0.27.1 release completeness
+
+- web-src/package-lock.json committed; bundle reproducible via
+  `cd web-src && npm ci && npm run build` (dev only).
+- THIRD_PARTY_NOTICES.md: full license texts for 91 runtime
+  packages in chat.bundle.js; legalComments linked + banner.
+- README hero = assistant-ui chat screenshot; empty-state
+  scroll-to-bottom button fixed.

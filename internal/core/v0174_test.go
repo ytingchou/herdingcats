@@ -117,7 +117,7 @@ func TestNoScannerTriggerLiterals(t *testing.T) {
 		}
 		if info.IsDir() {
 			name := info.Name()
-			if name == ".git" || name == "dist" || name == "screenshots" {
+			if name == ".git" || name == "dist" || name == "screenshots" || name == "node_modules" {
 				return filepath.SkipDir
 			}
 			return nil

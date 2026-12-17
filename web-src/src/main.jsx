@@ -340,7 +340,7 @@ function App() {
                 </div>
               </ThreadPrimitive.Empty>
               <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
-              <ThreadPrimitive.ScrollToBottom className="hc-scrollbtn">↓ 回到底部</ThreadPrimitive.ScrollToBottom>
+              <ThreadPrimitive.If empty={false}><ThreadPrimitive.ScrollToBottom className="hc-scrollbtn">↓ 回到底部</ThreadPrimitive.ScrollToBottom></ThreadPrimitive.If>
             </ThreadPrimitive.Viewport>
             <ComposerPrimitive.Root className="hc-composer">
               <ComposerPrimitive.Attachments

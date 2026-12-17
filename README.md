@@ -9,7 +9,7 @@ Your own AI Bot team — local-first, Git-native, built on
 
 [![Go](https://img.shields.io/badge/Go-stdlib--only-00ADD8?logo=go&logoColor=white)](#building-from-source)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)](#requirements)
-[![Status](https://img.shields.io/badge/status-v0.27.0-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-v0.27.1-orange)](#project-status)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#features)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) ·
@@ -31,7 +31,9 @@ takes one Chinese sentence and shows four zones at a glance: needs you,
 running, waiting, planned. Cmd/Ctrl+K searches Bots/projects/skills/tasks;
 light/dark follows the system or a manual toggle.
 
-![HerdingCats web home, light theme, demo data](docs/screenshots/home-light.svg)
+![HerdingCats assistant-ui chat (demo data)](docs/screenshots/assistant-ui-chat.svg)
+
+![Classic UI home, light theme, demo data](docs/screenshots/home-light.svg)
 
 ![HerdingCats web home, dark theme, demo data](docs/screenshots/home-dark.svg)
 

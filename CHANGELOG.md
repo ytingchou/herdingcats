@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.27.1 — release completeness (lockfile, licenses, screenshots)
+
+- Commit web-src/package-lock.json for reproducible bundle/SBOM.
+- THIRD_PARTY_NOTICES.md with full license texts for all 91 runtime
+  packages in the chat bundle; esbuild legalComments linked + banner
+  pointing at the notices (chat.bundle.js.LEGAL.txt committed).
+- README hero screenshot is now the assistant-ui chat; classic UI
+  screenshots retained. assistant-ui screenshots committed.
+- Fix scroll-to-bottom button showing in empty chat state.
+
 ## v0.27.0 — assistant-ui chat experience
 
 - Chat rebuilt on assistant-ui primitives (MIT) with a custom

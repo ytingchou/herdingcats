@@ -14,7 +14,8 @@ await build({
   jsx: "automatic",
   outfile: "../internal/core/assets/chat.bundle.js",
   define: { "process.env.NODE_ENV": '"production"' },
-  legalComments: "none",
+  legalComments: "linked",
+  banner: { js: "/* HerdingCats chat bundle. Third-party licenses: see THIRD_PARTY_NOTICES.md in the repo root. */" },
 });
 const kb = (statSync("../internal/core/assets/chat.bundle.js").size / 1024).toFixed(0);
 console.log(`chat.bundle.js ${kb} KB`);
