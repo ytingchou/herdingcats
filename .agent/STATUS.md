@@ -1,4 +1,12 @@
-# Status — v0.28.0 (2026-12-17)
+# Status — v0.28.1 (2026-12-17)
+
+- v0.28.1 live-validation refresh (2026-12-17, docs only):
+  docs/live-validation.zh-TW.md rewritten v0.9.0 -> v0.28
+  (install/update+scanner, Pi detection, 3 default Bots,
+  assistant-ui result-first Steps + needs-your-help card, weekly
+  dashboard, colleague trial; honest unverified list). No behavior
+  change; patch bump so tag includes checklist. Still unverified:
+  everything on that list until company-machine run.
 
 - v0.28.0 Steps timeline (2026-12-17): Chainlit-style nested
   collapsible steps in assistant-ui chat (summary N steps/duration,

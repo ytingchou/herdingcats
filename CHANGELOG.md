@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.28.1 — live-validation checklist refresh (docs only)
+
+- docs/live-validation.zh-TW.md rewritten from v0.9.0 to v0.28:
+  install/update + OSS scanner, Pi detection, the 3 default Bots,
+  assistant-ui result-first Steps + needs-your-help card, weekly
+  dashboard, colleague trial. Unverified items listed honestly.
+- No behavior change; patch bump so the tag includes the checklist.
+
 ## v0.28.0 — Chainlit-style Steps timeline
 
 - Tool calls in one assistant message now render as a single nested

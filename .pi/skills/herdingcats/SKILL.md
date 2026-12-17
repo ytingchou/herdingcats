@@ -657,3 +657,10 @@ step. Text deltas are coalesced for smooth streaming.
 - Tool job events (SSE + persisted) carry tool_id, input, output
   (redacted, capped 4000 runes), is_error. GET /api/conversations/<id>
   messages include `steps` (persisted tool events) for refresh restore.
+
+## v0.28.1 live-validation checklist (docs only)
+
+- docs/live-validation.zh-TW.md now covers v0.28 (install/update +
+  scanner, Pi detection, 3 default Bots, result-first Steps +
+  needs-your-help card, weekly dashboard, colleague trial) with an
+  honest unverified list. No behavior change.
