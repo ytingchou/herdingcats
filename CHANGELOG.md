@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.28.0 — Chainlit-style Steps timeline
+
+- Tool calls in one assistant message now render as a single nested
+  collapsible Steps timeline (Chainlit-inspired, no Chainlit/Python):
+  result-first: one quiet collapsed line by default (plain-language
+  progress while running, 已完成 N 個步驟 · Xs when done), per-step icon,
+  running/done/error status, duration, running spinner, expandable
+  input/output. Only blocking decisions surface as a prominent
+  需要你幫忙 card with one-tap approve/reject/answer actions;
+  informational notices never interrupt.
+- Backend: tool SSE/persisted events now carry tool_id, redacted +
+  capped (4000 runes) input/output, and is_error, extracted
+  defensively from Pi tool events (unknown shapes stay empty).
+  Conversation API returns persisted tool events as message `steps`,
+  so the timeline survives refresh.
+
 ## v0.27.1 — release completeness (lockfile, licenses, screenshots)
 
 - Commit web-src/package-lock.json for reproducible bundle/SBOM.

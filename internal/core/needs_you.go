@@ -55,7 +55,7 @@ func (a *app) needsYouCards(card func(HomeCard) HomeCard) []HomeCard {
 		out = append(out, card(HomeCard{
 			Kind: "inbox", ID: it.ID, Title: inboxTitleZh(it), Body: truncate(it.Body, 300),
 			BotID: it.BotID, TaskID: it.TaskID, Status: it.Kind, StatusZh: inboxKindZh(it.Kind),
-			Actions: actions, UpdatedAt: it.CreatedAt,
+			Severity: "blocking", Actions: actions, UpdatedAt: it.CreatedAt,
 		}))
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })

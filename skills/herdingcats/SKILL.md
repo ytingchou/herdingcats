@@ -645,3 +645,15 @@ step. Text deltas are coalesced for smooth streaming.
   packages in chat.bundle.js; legalComments linked + banner.
 - README hero = assistant-ui chat screenshot; empty-state
   scroll-to-bottom button fixed.
+
+## v0.28.0 Steps timeline
+
+- Assistant-ui chat groups a message's tool calls into one nested
+  collapsible Steps timeline: summary (N steps, total duration),
+  per-step icon/name/status/duration, spinner while running,
+  expandable input/output. Result-first: collapsed to one quiet line
+  by default; only blocking needs-you cards are prominent, with
+  one-tap approve/reject/answer actions.
+- Tool job events (SSE + persisted) carry tool_id, input, output
+  (redacted, capped 4000 runes), is_error. GET /api/conversations/<id>
+  messages include `steps` (persisted tool events) for refresh restore.

@@ -32,6 +32,7 @@ type HomeCard struct {
 	NextRun    time.Time `json:"next_run,omitempty"`
 	NextRunZh  string    `json:"next_run_zh,omitempty"`
 	Enabled    bool      `json:"enabled,omitempty"`
+	Severity   string    `json:"severity,omitempty"` // blocking (needs-you cards only)
 	Actions    []string  `json:"actions,omitempty"` // approve|reject|answer|view|cancel|retry|open-bot|dismiss|snooze
 	UpdatedAt  time.Time `json:"updated_at,omitempty"`
 	ElapsedSec int       `json:"elapsed_seconds,omitempty"`

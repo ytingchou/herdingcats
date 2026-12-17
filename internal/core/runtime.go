@@ -178,6 +178,10 @@ type StreamEvent struct {
 	Label string // plain zh-TW progress label
 	Tool  string
 	Phase string // start|update|end
+	ToolID string
+	Input string // redacted, capped
+	Output string // redacted, capped
+	IsError bool
 }
 
 // jobControl lets the UI cancel or steer a running execution.
@@ -643,7 +647,8 @@ drain:
 				res.ToolErrors++
 				emit(StreamEvent{Type: "status", Label: "⚠️ 工具「" + tool + "」失敗，Bot 應換方法繼續…"})
 			}
-			emit(StreamEvent{Type: "tool", Tool: tool, Phase: phase, Label: toolLabelZh(tool)})
+			input, output, toolID := extractToolDetail(ev)
+			emit(StreamEvent{Type: "tool", Tool: tool, Phase: phase, Label: toolLabelZh(tool), ToolID: toolID, Input: input, Output: output, IsError: phase == "end" && toolEventIsError(ev)})
 		}
 		if errText := extractRPCError(ev); errText != "" && res.ExitErr == nil {
 			res.ExitErr = fmt.Errorf("pi RPC 錯誤：%s", errText)
@@ -1151,6 +1156,58 @@ func EnsureWorktree(repo, branch, dir string) error {
 		}
 	}
 	return nil
+}
+
+// extractToolDetail defensively pulls tool input/output/id for the
+// Steps timeline. Unknown shapes yield empty strings (never invented);
+// values are redacted and capped so state.json stays bounded.
+func extractToolDetail(ev map[string]any) (input, output, toolID string) {
+	for _, k := range []string{"toolCallId", "tool_call_id", "callId", "id"} {
+		if v, ok := ev[k].(string); ok && v != "" {
+			toolID = v
+			break
+		}
+	}
+	pick := func(keys ...string) string {
+		for _, k := range keys {
+			if v, ok := ev[k]; ok && v != nil {
+				return capToolDetail(stringifyToolValue(v))
+			}
+		}
+		if tm, ok := ev["tool"].(map[string]any); ok {
+			for _, k := range keys {
+				if v, ok := tm[k]; ok && v != nil {
+					return capToolDetail(stringifyToolValue(v))
+				}
+			}
+		}
+		return ""
+	}
+	input = pick("args", "arguments", "input", "params", "parameters")
+	output = pick("result", "output", "content")
+	return input, output, toolID
+}
+
+func stringifyToolValue(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+const toolDetailCap = 4000
+
+func capToolDetail(s string) string {
+	s = Redact(strings.TrimSpace(s))
+	r := []rune(s)
+	if len(r) > toolDetailCap {
+		return string(r[:toolDetailCap]) + "…（已截斷）"
+	}
+	return s
 }
 
 // toolEventIsError: defensive tool-result error shapes.

@@ -260,8 +260,30 @@ func (ws *webServer) conversationsAPI(w http.ResponseWriter, r *http.Request, pa
 						"objective": j.Objective, "partial_text": j.PartialText, "status": j.Status}
 				}
 			}
-			writeJSON(w, 200, map[string]any{
-				"conversation": a.conversationView(c), "messages": page,
+			// Attach persisted tool events so the Steps timeline
+	// survives refresh (job.Events holds summary events).
+	type msgView struct {
+		*ChatMessage
+		Steps []JobEvent `json:"steps,omitempty"`
+	}
+	views := make([]msgView, 0, len(page))
+	for _, m := range page {
+		v := msgView{ChatMessage: m}
+		if m.JobID != "" && m.Role != "user" {
+			for _, j := range a.store.State.Jobs {
+				if j.ID == m.JobID {
+					for _, ev := range j.Events {
+						if ev.Type == "tool" {
+							v.Steps = append(v.Steps, ev)
+						}
+					}
+				}
+			}
+		}
+		views = append(views, v)
+	}
+	writeJSON(w, 200, map[string]any{
+				"conversation": a.conversationView(c), "messages": views,
 				"has_older": start > 0, "running_job": running,
 			})
 		case len(parts) == 2 && parts[1] == "archive" && r.Method == "POST":

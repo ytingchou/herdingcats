@@ -5,7 +5,7 @@ package core
 
 import "time"
 
-const Version = "0.27.2"
+const Version = "0.28.0"
 
 type Usage struct {
 	InputTokens      *int64   `json:"input_tokens,omitempty"`
@@ -643,6 +643,10 @@ type JobEvent struct {
 	Label  string `json:"label,omitempty"` // plain zh-TW progress
 	Tool   string `json:"tool,omitempty"`
 	Phase  string `json:"phase,omitempty"` // start|update|end
+	ToolID string `json:"tool_id,omitempty"`
+	Input  string `json:"input,omitempty"` // redacted, capped (Steps UI)
+	Output string `json:"output,omitempty"` // redacted, capped
+	IsError bool  `json:"is_error,omitempty"`
 	Status string `json:"status,omitempty"`
 	Level  string `json:"level,omitempty"` // stuck level for notices
 	// FollowUpSuggestions rides the done/error event (rule-based chips).

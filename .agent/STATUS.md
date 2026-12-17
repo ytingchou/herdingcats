@@ -1,10 +1,112 @@
-# Status — v0.10.0 (2026-12-16)
+# Status — v0.28.0 (2026-12-17)
+
+- v0.28.0 Steps timeline (2026-12-17): Chainlit-style nested
+  collapsible steps in assistant-ui chat (summary N steps/duration,
+  per-step icon/status/duration/spinner, expandable input/output,
+  default collapsed quiet line,
+  result-first; blocking needs-you card prominent with one-tap
+  actions). Tool events carry tool_id + redacted capped
+  input/output + is_error; conversation API returns message steps
+  for refresh restore. Bundle 651KB. Unverified: real Pi tool event
+  shapes for input/output (defensive extraction, fixture-tested;
+  unknown shapes show no detail rather than inventing).
+
+- v0.27.0 assistant-ui chat (2026-12-17): chat rebuilt on
+  @assistant-ui/react primitives, custom ExternalStore runtime over
+  existing jobs/SSE/conversation APIs, prebuilt bundle go:embed
+  (648KB, offline install, ?ui=old fallback). v0.27.1: lockfile
+  committed, THIRD_PARTY_NOTICES (91 runtime pkgs), legalComments
+  linked+banner, README hero screenshot, empty-state scroll button
+  fix. Unverified: real Pi streaming/tool cards (DEMO tested).
+
+- v0.26.0 speed (2026-12-16): complexity classifier (simple/medium/
+  complex) -> cheap-first vs strong-first routing with recorded
+  decision+reasons; per-model latency samples (first-token/total,
+  bounded 500, p50/p95, honest unavailable) via /api/speed + CLI
+  speed + cost-center card; context section trimming (head/tail) +
+  assembly cache (bot+objective+fingerprint, 60s TTL, invalidation);
+  bounded parallel read-only work (MCP list/batch, meeting votes;
+  gated work sequential); Pi prewarm pool (key binary+provider+
+  model+workdir+bot name, HERDINGCATS_PI_POOL=0 disables, health
+  check, idle expiry, never reuse after error/cancel, never cross-Bot
+  or temporary); first-token immediate emit; UI lazy heavy views.
+  Unverified: real Pi pool reuse/session continuity (fake Pi tested:
+  reuse, no-reuse-after-error, cross-Bot, disabled, NoPool), real
+  model latency distribution.
+
+- v0.22.0 built-in ACP bridge (2026-12-16): user runs original Herdr TUI only (no Herdr2/h2). Default transport = HerdingCats ACP client <-> built-in ACP server adapter (`acp-serve`) <-> Pi RPC; extension_ui -> ACP request_permission -> policy/needs-you; cancel/steer/sink propagated. Detection override > bridge > Pi RPC. Unverified: real Pi live run in this env (fake Pi tested).
+
+- v0.24.0 context+proactive (2026-12-16): structured user memory
+  (preference/project/person/decision/convention, explicit capture,
+  corrections supersede, relevant recall, Settings review/edit/delete,
+  local+redacted) + opt-in proactive (completion chat notices, +24h
+  follow-ups, stuck/waiting reminders, quiet hours, morning section).
+  Unverified: real Pi live (DEMO/fake tested), model-based extraction
+  deliberately not used (rules only).
+- v0.20.0 weekly dashboard (2026-12-16): onboarding weekly-reporter
+  asks to build dashboard Space from Pi session logs; Sunday-start
+  W651 labels, last 4 weeks, Sunday schedule + refresh-on-open.
+  Unverified: real Pi session log format on user machine (tolerant
+  JSONL parser, fixture-tested).
+
+- v0.25.0 multimodal + deliverable quality (2026-12-16): image
+  capability badge from pi --list-models images column (yes/no/
+  unknown, path+explicit instruction, no invented Pi flags), stdlib
+  image metadata, OCR/transcribe external hooks
+  (HERDINGCATS_OCR_CMD / HERDINGCATS_TRANSCRIBE_CMD, honest
+  unavailable when unset), browser SpeechRecognition zh-TW voice
+  input with interim transcript + unsupported fallback, audio
+  attachments (WAV duration via RIFF header). Deliverables:
+  structured JSON/Markdown -> report md/html, slides PPTX, sheet
+  XLSX/CSV via stdlib OOXML (escaped, formula-safe), stored as
+  artifacts (home/deliverables) with preview/download; UI export
+  buttons; CLI deliverable create|export|templates. PPTX/XLSX
+  verified opening in LibreOffice headless. Unverified: real Pi
+  vision behavior (no Pi here), PowerPoint/Excel proper, real
+  OCR/ASR tools, Chrome SpeechRecognition live; PPTX notes stay in
+  preview text (no notesSlide).
 
 Classification per spec section 31. Environment: Linux VM, Go 1.27.5,
 Git + SSH present, **Herdr and Pi NOT installed** — live integration is
 unverified by construction, never simulated.
 
+- v0.17.4 deeper SAST fix (2026-12-16): company scanner constant-
+  folds concatenation, so v0.17.3 split-fragment fake values still
+  flagged. All test fake credentials now runtime-generated
+  (fakecred_test.go, crypto/rand + byte-coded prefixes), production
+  detection patterns byte-coded, guard test stricter (v0174_test.go),
+  docs/oss-scanner.zh-TW.md notes git-history allowlist/rewrite is an
+  owner decision. Unverified: company scanner itself (not available
+  here); guard test is the local proxy.
+- v0.17.2 Windows script encoding (2026-12-16): install.ps1/start.bat/
+  dist/install.ps1 ASCII-only (PS 5.1 ANSI fallback garbled Chinese and
+  broke parsing), .ps1 keeps UTF-8 BOM, .bat BOM-less, CRLF; shortcut
+  Chinese name via code points; repo-wide regression test. Unverified:
+  live Windows PowerShell 5.1 run (no Windows here).
+- v0.17.1 validation fixes (2026-12-16): Save lock bounded-retry +
+  fail-closed (no unlocked write/TOCTOU), shutdown final save, goal
+  Save errors propagated; wall import via gallery consent flow
+  (needs_confirm/needs_private_confirm, no entry-derived allowlist,
+  local-path sources rejected, Bot pack create mode); palette emoji
+  esc + emoji sanitize; install.sh/ps1 pid-identity verify + unknown
+  arg rejection + EXPECTED parse order; subcommand --help no side
+  effects; pack export secret scan + scanner extensions (intl
+  password labels, DB conn strings, hex keys, sig/auth params);
+  space bridge rate limits + kv cap, artifact space no auto
+  action:chat; compaction audit + deterministic mod eviction,
+  attachment symlink confinement, home migrated-legacy dedup, cost
+  CSV formula sanitize. Regression tests in v0171_test.go.
+  Unverified: Windows install.ps1 live run, real Pi/Herdr (unchanged).
+
 ## Fully implemented and tested
+- Deprecated removal (post-v0.11): tour/tui/daemon-start-stop/registry
+  (+bot/group install)/host-SSH/jira-direct/interrupt-stack/race
+  engines+dispatch deleted; evidence->task evidence, budget->cost
+  budget, patience->Web Settings, usage->cost center. Removed commands
+  exit 2 with migration hint before touching state. Legacy
+  hosts/registries/races/checkpoints/budgets/patience preserved
+  verbatim in state (open checkpoints migrated + task un-paused).
+  Old theme Gallery entry: parallel work, not touched here.
 - v0.10.0 bundle (2026-12-16): Bot Spaces (one-sentence create, sidebar,
   sandboxed iframe, declared persistent tables, hc.space bridge,
   Bot update CLI/API/Pi tools, versions/restore, artifact->space,
@@ -206,33 +308,28 @@ unverified by construction, never simulated.
 - Herdr control (workspace/agent list/start/prompt) inside a real Herdr
   pane; interactive worker attach.
 - Pi extension bridge registration API against installed Pi.
-- SSH probe against a real remote host; Git registry clone/pull against a
-  real remote (local folder path is tested).
 - Jira against a real Data Center instance (mock-tested only).
 - GitHub Actions workflow (prepared locally, not yet run).
 
 ## Partially implemented
-- TUI: line-command dashboard, not full Bubble Tea UI (stdlib constraint).
 - Bot creation from description: rule-based wizard draft, not Pi-assisted (no structured-draft Pi hook; draft states this).
-- Group install from registry: manual copy + per-bot install.
 - Weekly report: HerdingCats tasks + Git evidence; Pi/OpenCode activity
   adapters not yet (formats must be discovered from installed versions).
 - Memory: token search, no FTS5/embeddings; context handoff policy
   documented, checkpoint tool exists, automation not wired.
-- Registry: no tag/SHA pinning, rollback, or version compare yet.
 - Acceptance verification: evidence gate implemented v0.3; richer
   configurable acceptance checks still next.
-- Remote execution: host management/probe only; remote worker lifecycle
+- Remote execution: herdr SSH path only; remote worker lifecycle
   and reconnect reconciliation not yet.
 - v0.2 partials: demo runtime makes no file changes, so worktree diffs
   are empty until a real Pi worker edits files; review diff is plain
   text (no line-comment UI); inbox has terminal bell only (no Windows
-  toast yet); race comparison is CLI table only.
+  toast yet).
 - First-run wizard: init + doctor guidance, not a full interactive wizard.
 
 ## Not implemented
-- SQLite storage (JSON store by decision D1), full Bubble Tea TUI,
-  per-Bot concurrency enforcement, Jira writes, OS service installation for daemon, sandbox isolation
+- SQLite storage (JSON store by decision D1),
+  per-Bot concurrency enforcement, Jira writes, OS service installation, sandbox isolation
   (not claimed), provider capability discovery beyond Pi detection.
 
 - v0.3 partials: trust propose-only is prompt-level + workflow gate, not

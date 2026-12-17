@@ -367,7 +367,7 @@ func (a *app) launchJob(bot *Bot, t *Task, objective, groupID, label string, opt
 	a.registerJobRT(rt)
 	opts.control = rt.control
 	coalescer := newDeltaCoalescer(func(se StreamEvent) {
-		a.emit(rt, JobEvent{Type: se.Type, Text: se.Text, Label: se.Label, Tool: se.Tool, Phase: se.Phase})
+		a.emit(rt, JobEvent{Type: se.Type, Text: se.Text, Label: se.Label, Tool: se.Tool, Phase: se.Phase, ToolID: se.ToolID, Input: se.Input, Output: se.Output, IsError: se.IsError})
 	})
 	opts.sink = coalescer.sink
 	progress := "🤔 " + bot.Name + " 思考中…"

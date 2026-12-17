@@ -70,9 +70,154 @@ function TextPart({ text }) {
   return <div className="hc-md" dangerouslySetInnerHTML={{ __html: md(text) }} />;
 }
 
-// Generative-UI tool card: one card per tool event from the job SSE.
+// --- Chainlit-style Steps timeline -------------------------------------
+// All tool calls in one assistant message collapse into a single nested
+// timeline: summary header, per-step icon/name/status/duration, and
+// expandable input/output. Running steps show a spinner; once every
+// step finishes the timeline auto-collapses to the summary line
+// (click to re-open). Data comes from job SSE tool events live, and
+// from persisted job events (conversation API `steps`) after refresh.
+function stepIcon(name) {
+  const t = String(name || "").toLowerCase();
+  if (/read|cat|view|open/.test(t)) return "📖";
+  if (/edit|write|patch|create/.test(t)) return "✏️";
+  if (/bash|shell|exec|command|run/.test(t)) return "⚙️";
+  if (/grep|search|find|glob/.test(t)) return "🔍";
+  if (/test/.test(t)) return "🧪";
+  if (/web|fetch|http/.test(t)) return "🌐";
+  return "🛠️";
+}
+function fmtDur(ms) {
+  if (ms == null || isNaN(ms)) return "";
+  if (ms < 1000) return Math.round(ms) + "ms";
+  return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + "s";
+}
+// Fold one tool event (SSE or persisted) into the steps array.
+function applyToolEvent(steps, e) {
+  const at = e.at ? Date.parse(e.at) : Date.now();
+  const name = e.tool || e.name || "tool";
+  const key = e.tool_id || "";
+  const next = steps.map((s) => ({ ...s }));
+  const findRunning = () => {
+    for (let i = next.length - 1; i >= 0; i--) {
+      const s = next[i];
+      if (s.status !== "running") continue;
+      if (key && s.key === key) return i;
+      if (!key && s.name === name) return i;
+    }
+    return -1;
+  };
+  if (e.phase === "end" || e.phase === "update") {
+    const i = findRunning();
+    if (i >= 0) {
+      if (e.input) next[i].input = e.input;
+      if (e.output) next[i].output = e.output;
+      if (e.label) next[i].label = e.label;
+      if (e.phase === "end") {
+        next[i].status = e.is_error ? "error" : "done";
+        next[i].endedAt = at;
+      }
+      return next;
+    }
+    if (e.phase === "update") return next;
+    // end without a seen start (reconnect): show it as a finished step
+    next.push({
+      key: key || name + at, name, label: e.label || "", status: e.is_error ? "error" : "done",
+      startedAt: null, endedAt: at, input: e.input || "", output: e.output || "",
+    });
+    return next;
+  }
+  next.push({
+    key: key || name + at + next.length, name, label: e.label || "", status: "running",
+    startedAt: at, endedAt: null, input: e.input || "", output: e.output || "",
+  });
+  return next;
+}
+function stepsFromEvents(events) {
+  return (events || []).reduce(applyToolEvent, []);
+}
+
+function StepRow({ step, now }) {
+  const [open, setOpen] = useState(false);
+  const dur = step.startedAt
+    ? fmtDur((step.endedAt || now) - step.startedAt)
+    : "";
+  const hasDetail = step.input || step.output;
+  return (
+    <div className={"hc-step " + step.status}>
+      <button type="button" className="hc-step-head" disabled={!hasDetail}
+        onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="hc-step-dot">
+          {step.status === "running" ? <span className="hc-spinner" /> :
+            step.status === "error" ? "❌" : "✓"}
+        </span>
+        <span className="hc-step-icon">{stepIcon(step.name)}</span>
+        <span className="hc-step-name">{step.name}</span>
+        {step.label && <span className="hc-step-label">{step.label.replace(/^[^\w\u4e00-\u9fff]+/, "").replace(/…$/, "")}</span>}
+        <span className="hc-step-meta">
+          {step.status === "running" ? "執行中" : step.status === "error" ? "失敗" : "完成"}
+          {dur && " · " + dur}
+          {hasDetail && (open ? " ▾" : " ▸")}
+        </span>
+      </button>
+      {open && hasDetail && (
+        <div className="hc-step-detail">
+          {step.input && (<><div className="hc-step-io">輸入</div><pre>{step.input}</pre></>)}
+          {step.output && (<><div className="hc-step-io">輸出</div><pre>{step.output}</pre></>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StepsTimeline({ steps }) {
+  // Result-first (like Muse): process stays in the background.
+  // Default is ONE quiet line; details only when the user asks.
+  const allDone = steps.every((s) => s.status !== "running");
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (allDone) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [allDone]);
+  const errors = steps.filter((s) => s.status === "error").length;
+  const total = steps.reduce((acc, s) =>
+    s.startedAt ? acc + ((s.endedAt || now) - s.startedAt) : acc, 0);
+  const running = [...steps].reverse().find((s) => s.status === "running");
+  const plain = running
+    ? (running.label || "").replace(/^[^\w\u4e00-\u9fff]+/, "") || "正在工作…"
+    : "";
+  const summary = allDone
+    ? `已完成 ${steps.length} 個步驟${total ? " · " + fmtDur(total) : ""}${errors ? ` · ${errors} 個失敗` : ""}`
+    : plain;
+  return (
+    <div className="hc-steps">
+      <button type="button" className="hc-steps-head" aria-expanded={open}
+        title="點開看過程細節" onClick={() => setOpen(!open)}>
+        {!allDone && <span className="hc-spinner" />}
+        <span>{summary}</span>
+        <span className="hc-steps-chev">{open ? "▾" : "▸"}</span>
+      </button>
+      {open && (
+        <div className="hc-steps-list">
+          {steps.map((s, i) => <StepRow key={s.key + i} step={s} now={now} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Tool-call part renderer: the grouped Steps timeline, with a plain
+// fallback card for any unexpected tool part.
 function ToolCard({ toolName, argsText, result, isError }) {
   const [open, setOpen] = useState(false);
+  if (toolName === "__hc_steps") {
+    let steps = [];
+    try { steps = JSON.parse(argsText || "[]"); } catch { steps = []; }
+    if (steps.length) return <StepsTimeline steps={steps} />;
+    return null;
+  }
   return (
     <div className={"hc-tool" + (isError ? " err" : "")}>
       <button type="button" onClick={() => setOpen(!open)}>
@@ -115,6 +260,36 @@ function AssistantMessage() {
   );
 }
 
+// The one prominent interruption: only blocking decisions / approvals
+// / missing information surface here, with one-tap actions. Everything
+// else (process, informational notices) stays out of the way.
+function NeedsHelp({ card, onAct }) {
+  const [answer, setAnswer] = useState("");
+  const isQuestion = card.kind === "question" || card.status === "question";
+  return (
+    <section className="hc-needshelp" aria-label="需要你幫忙">
+      <div className="hc-needshelp-title">🙋 需要你幫忙</div>
+      <div className="hc-needshelp-what">{card.title || "Bot 需要你做決定才能繼續"}</div>
+      {card.body && <div className="hc-needshelp-body">{card.body}</div>}
+      {isQuestion ? (
+        <div className="hc-needshelp-actions">
+          <input value={answer} onChange={(e) => setAnswer(e.target.value)}
+            placeholder="補上資料或選一個方案…" aria-label="你的回答"
+            onKeyDown={(e) => { if (e.key === "Enter" && answer.trim()) onAct(card.id, "answer", answer.trim()); }} />
+          <button className="hc-needshelp-primary" disabled={!answer.trim()}
+            onClick={() => onAct(card.id, "answer", answer.trim())}>送出，繼續工作</button>
+        </div>
+      ) : (
+        <div className="hc-needshelp-actions">
+          <button className="hc-needshelp-primary" onClick={() => onAct(card.id, "approve")}>核准，繼續工作</button>
+          <button onClick={() => onAct(card.id, "reject")}>拒絕</button>
+          <button className="hc-needshelp-quiet" onClick={() => onAct(card.id, "approve-always")}>以後同類都核准</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function App() {
   const [bot, setBot] = useState("assistant");
   const [threads, setThreads] = useState([]);
@@ -143,7 +318,7 @@ function App() {
         body: m.body || "",
         jobId: m.job_id,
         status: m.status,
-        tools: [],
+        steps: stepsFromEvents(m.steps),
       }))
     );
     if (data.running_job) attachJob(data.running_job.id, true);
@@ -154,9 +329,12 @@ function App() {
       if (list.length) loadThread(list[0].id);
       else { setThreadId(null); setMessages([]); }
     }).catch((e) => setNotice(e.message));
-    api("/api/inbox").then((cards) =>
-      setApprovals((cards || []).filter((c) => c.severity === "blocking" || c.kind === "approval"))
+    const loadApprovals = () => api("/api/inbox").then((cards) =>
+      setApprovals((cards || []).filter((c) => !c.severity || c.severity === "blocking"))
     ).catch(() => {});
+    loadApprovals();
+    const poll = setInterval(loadApprovals, 15000);
+    return () => clearInterval(poll);
   }, [bot]);
 
   const attachJob = useCallback((jobId, reconnect = false) => {
@@ -167,9 +345,9 @@ function App() {
     const upsert = (fn) =>
       setMessages((prev) => {
         const idx = prev.findIndex((m) => m.jobId === jobId && m.role === "assistant");
-        if (idx < 0) return [...prev, fn({ id: "job-" + jobId, role: "assistant", body: "", jobId, tools: [], status: "running" })];
+        if (idx < 0) return [...prev, fn({ id: "job-" + jobId, role: "assistant", body: "", jobId, steps: [], status: "running" })];
         const next = [...prev];
-        next[idx] = fn({ ...next[idx], tools: [...(next[idx].tools || [])] });
+        next[idx] = fn({ ...next[idx], steps: [...(next[idx].steps || [])] });
         return next;
       });
     es.onmessage = (ev) => {
@@ -177,13 +355,10 @@ function App() {
       try { e = JSON.parse(ev.data); } catch { return; }
       if (e.type === "text") upsert((m) => ({ ...m, body: m.body + (e.text || "") }));
       else if (e.type === "tool")
-        upsert((m) => {
-          const tools = m.tools.filter((t) => t.id !== e.tool + e.phase);
-          tools.push({ id: e.tool + e.phase, name: e.label || e.tool, phase: e.phase, result: e.phase === "end" ? "完成" : "" });
-          return { ...m, tools };
-        });
-      else if (e.type === "status" || e.type === "notice")
-        upsert((m) => ({ ...m, body: m.body || e.label || "思考中…" }));
+        upsert((m) => ({ ...m, steps: applyToolEvent(m.steps || [], e) }));
+      else if (e.type === "status" || e.type === "notice") {
+        /* process chatter stays out of the result bubble */
+      }
       else if (e.type === "done" || e.type === "error") {
         es.close();
         setRunning(false);
@@ -197,7 +372,7 @@ function App() {
 
   const send = useCallback(async (text, attachments) => {
     const paths = (attachments || []).map((a) => attachPaths.current.get(a.id)).filter(Boolean);
-    setMessages((p) => [...p, { id: "u-" + Date.now(), role: "user", body: text, tools: [] }]);
+    setMessages((p) => [...p, { id: "u-" + Date.now(), role: "user", body: text, steps: [] }]);
     const data = await api("/api/jobs", {
       method: "POST",
       body: JSON.stringify({ text, bot, conversation_id: threadId || "", attachments: paths }),
@@ -212,10 +387,11 @@ function App() {
       id: m.id,
       role: m.role,
       content: [
-        ...(m.tools || []).map((t) => ({
-          type: "tool-call", toolCallId: t.id, toolName: t.name,
-          argsText: "", result: t.result || undefined,
-        })),
+        ...((m.role === "assistant" && (m.steps || []).length) ? [{
+          type: "tool-call", toolCallId: "steps-" + m.id, toolName: "__hc_steps",
+          argsText: JSON.stringify(m.steps),
+          result: m.steps.every((s) => s.status !== "running") ? "done" : undefined,
+        }] : []),
         { type: "text", text: m.body || (m.status === "running" ? "思考中…" : "") },
       ],
       status: m.status === "error" ? { type: "incomplete", reason: "error" } : undefined,
@@ -284,8 +460,10 @@ function App() {
     },
   });
 
-  const actApproval = async (id, act) => {
-    await api(`/api/inbox/${id}/${act}`, { method: "POST", body: "{}" }).catch((e) => setNotice(e.message));
+  const actApproval = async (id, act, answer) => {
+    await api(`/api/inbox/${id}/${act}`, {
+      method: "POST", body: JSON.stringify(answer ? { answer } : {}),
+    }).catch((e) => setNotice(e.message));
     setApprovals((p) => p.filter((c) => c.id !== id));
   };
 
@@ -325,11 +503,7 @@ function App() {
         <main className="hc-main">
           {notice && <div className="hc-notice">{notice}</div>}
           {approvals.map((c) => (
-            <div key={c.id} className="hc-approval">
-              <span>⚠️ {c.title || c.summary || "需要你核准"}</span>
-              <button onClick={() => actApproval(c.id, "approve")}>核准</button>
-              <button onClick={() => actApproval(c.id, "reject")}>拒絕</button>
-            </div>
+            <NeedsHelp key={c.id} card={c} onAct={actApproval} />
           ))}
           <ThreadPrimitive.Root className="hc-thread-root">
             <ThreadPrimitive.Viewport className="hc-viewport">
